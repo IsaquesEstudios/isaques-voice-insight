@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
+import { temAcesso } from "@/components/assinatura-gate";
 import { createPortalSession, getMinhaAssinatura } from "@/lib/payments.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { PLANO_PADRAO, nomePlano, valorPlano } from "@/lib/planos";
@@ -32,7 +33,7 @@ export function FaturamentoSection() {
     enabled: !!env,
   });
 
-  const ativa = assinatura.data && ["active", "trialing", "past_due"].includes(assinatura.data.status);
+  const ativa = temAcesso(assinatura.data ?? null);
 
   const abrirPortal = async () => {
     if (!env) return;
