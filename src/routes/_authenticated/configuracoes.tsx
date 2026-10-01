@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
 import { deleteGeminiCredential, getGeminiCredentialStatus, saveGeminiCredential } from "@/lib/whatsapp-ai.functions";
+import { FaturamentoSection } from "@/components/faturamento-section";
 
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -82,9 +83,7 @@ function ConfiguracoesPage() {
             {active === "perfil" && <PerfilSection />}
             {active === "api" && <ApiKeysSection />}
             {active === "notificacoes" && <NotificacoesSection />}
-            {active === "faturamento" && (
-              <PlaceholderSection title="Faturamento" desc="Em breve." />
-            )}
+            {active === "faturamento" && <FaturamentoSection />}
             {active === "empresa" && <PlaceholderSection title="Empresa" desc="Em breve." />}
             {active === "webhooks" && <PlaceholderSection title="Webhooks" desc="Em breve." />}
           </div>
