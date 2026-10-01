@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Subscriptions (`assinaturas`) and affiliate tables live in the external DB (chatDb); the Stripe webhook writes them server-side. Why: login and all app data are external.
