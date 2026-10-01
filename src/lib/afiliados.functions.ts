@@ -19,10 +19,12 @@ async function db() {
   return chatDb;
 }
 
-function novoCodigo() {
+/** Código = 6 primeiros caracteres do ID da conta + 4 aleatórios (identifica o dono do link). */
+function novoCodigo(userId: string) {
+  const conta = userId.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 6);
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return conta + Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
 const ATIVOS = new Set(["active", "trialing", "past_due"]);
