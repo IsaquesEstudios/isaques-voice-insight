@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, MailCheck, X } from 
 
 import { getSupabaseBrowser } from "@/integrations/supabase/browser";
 import { BrandLogo } from "@/components/brand-logo";
+import { useCapturarRef } from "@/components/referral-capture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/")({
 
 function LoginHomePage() {
   const navigate = useNavigate();
+  useCapturarRef();
   const [tab, setTabState] = useState<"signin" | "signup">("signin");
   const [mode, setMode] = useState<"auth" | "forgot" | "confirm-email">("auth");
   const [pendingEmail, setPendingEmail] = useState("");

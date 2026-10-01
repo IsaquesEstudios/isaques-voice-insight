@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { CreditCard, ExternalLink } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
+import { createPortalSession, getMinhaAssinatura } from "@/lib/payments.functions";
+import { getStripeEnvironment } from "@/lib/stripe";
+import { PLANO_PADRAO, nomePlano, valorPlano } from "@/lib/planos";
+
+function ambiente() {
+  try {
+    return getStripeEnvironment();
+  } catch {
+    return null;
+  }
+}
+
+export function FaturamentoSection() {
+  const env = ambiente();
+  const assinaturaFn = useServerFn(getMinhaAssinatura);
+  const portalFn = useServerFn(createPortalSession);
+  const [checkout, setCheckout] = useState(false);
+
+  const assinatura = useQuery({
+    queryKey: ["minha-assinatura", env],
+    queryFn: () => assinaturaFn({ data: { environment: env! } }),
+    enabled: !!env,
+  });
+
+  const ativa = assinatura.data && ["active", "trialing", "past_due"].includes(assinatura.data.status);
+
+  const abrirPortal = async () => {
+    if (!env) return;
+    const r = await portalFn({ data: { returnUrl: window.location.href, environment: env } });
+    if ("error" in r) return toast.error(r.error);
+    window.open(r.url, "_blank");
+  };
+
+  return (
+    <Card className="border-border bg-card/20 backdrop-blur-2xl">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">Faturamento</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <PaymentTestModeBanner />
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-background/40 p-4">
+          <div>
+            <p className="text-sm font-medium">{nomePlano(PLANO_PADRAO)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {valorPlano(PLANO_PADRAO).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês
+              {ativa && assinatura.data?.currentPeriodEnd
+                ? ` · ${assinatura.data.cancelAtPeriodEnd ? "termina" : "renova"} em ${new Date(assinatura.data.currentPeriodEnd).toLocaleDateString("pt-BR")}`
+                : ""}
+            </p>
+          </div>
+          {ativa ? (
+            <Button variant="outline" onClick={abrirPortal}>
+              <ExternalLink />Gerenciar assinatura
+            </Button>
+          ) : (
+            <Button disabled={!env || checkout} onClick={() => setCheckout(true)}>
+              <CreditCard />Assinar
+            </Button>
+          )}
+        </div>
+        {checkout && !ativa ? (
+          <StripeEmbeddedCheckout
+            priceId={PLANO_PADRAO}
+            returnUrl={`${window.location.origin}/configuracoes?checkout=ok`}
+          />
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}

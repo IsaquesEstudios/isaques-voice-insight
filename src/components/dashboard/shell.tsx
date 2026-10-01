@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import { ReferralClaim } from "@/components/referral-capture";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
@@ -12,6 +13,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <AppSidebar />
         <SidebarInset className="flex min-w-0 flex-1 flex-col bg-transparent">
           
+          <ReferralClaim />
           <Topbar />
           <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
         </SidebarInset>

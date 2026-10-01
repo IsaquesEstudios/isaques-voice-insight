@@ -13,6 +13,7 @@ import {
   BrainCircuit,
   FileText,
   Send,
+  Gift,
 } from "lucide-react";
 
 import {
@@ -77,6 +78,7 @@ const groups: NavGroup[] = [
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Configurações / API", url: "/configuracoes", icon: Settings },
+      { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
   },
 ];
