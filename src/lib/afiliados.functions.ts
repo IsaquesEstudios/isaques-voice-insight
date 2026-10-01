@@ -73,7 +73,7 @@ export const getPainelAfiliado = createServerFn({ method: "POST" })
     if (!links || links.length === 0) {
       const { data: criado, error } = await chatDb
         .from("afiliado_links")
-        .insert({ user_id: userId, codigo: novoCodigo(), rotulo: "Link principal" })
+        .insert({ user_id: userId, codigo: novoCodigo(userId), rotulo: "Link principal" })
         .select("id, codigo, rotulo, cliques, created_at")
         .single();
       if (error) throw new Error(error.message);
@@ -182,7 +182,7 @@ export const criarLinkAfiliado = createServerFn({ method: "POST" })
     const chatDb = await db();
     const { error } = await chatDb
       .from("afiliado_links")
-      .insert({ user_id: context.userId, codigo: novoCodigo(), rotulo: data.rotulo });
+      .insert({ user_id: context.userId, codigo: novoCodigo(context.userId), rotulo: data.rotulo });
     if (tabelaAusente(error)) throw new Error(AVISO_SQL);
     if (error) throw new Error(error.message);
     return { ok: true as const };
