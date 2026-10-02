@@ -350,7 +350,26 @@ async function processarEvento(body: string) {
           .update({ nao_lidas: (conversa.nao_lidas ?? 0) + 1 })
           .eq("id", conversa.id);
 
+        // Fluxos rodam antes da IA.
+        let tratadoPeloFluxo = false;
+        if (mensagem.id && (mensagem.type === "text" || mensagem.type === "interactive" || mensagem.type === "button")) {
+          try {
+            const { processarFluxoWhatsapp } = await import("@/lib/whatsapp-fluxos.server");
+            tratadoPeloFluxo = await processarFluxoWhatsapp({
+              userId: numero.user_id,
+              conversaId: conversa.id,
+              phoneNumberId,
+              contatoWaId: waId,
+              texto: texto ?? "",
+              waMessageId: mensagem.id,
+            });
+          } catch (e) {
+            console.error("whatsapp fluxo", e instanceof Error ? e.message : e);
+          }
+        }
+
         if (
+          !tratadoPeloFluxo &&
           (mensagem.type === "text" || mensagem.type === "audio") &&
           mensagem.id &&
           numero.whatsapp_ai_agent_id

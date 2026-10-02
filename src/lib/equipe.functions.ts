@@ -2,9 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
-import { MODULOS_EQUIPE } from "@/lib/equipe";
-
-const modulosValidos = MODULOS_EQUIPE.map((m) => m.id) as [string, ...string[]];
+import { normalizarPermissoes } from "@/lib/equipe";
 
 export type MembroEquipe = {
   id: string;
@@ -15,6 +13,8 @@ export type MembroEquipe = {
   permissoes: string[];
   ativo: boolean;
   tem_acesso: boolean;
+  avaliacao_media: number | null;
+  avaliacao_total: number;
   created_at: string;
 };
 
@@ -35,7 +35,7 @@ export const getMeuAcesso = createServerFn({ method: "GET" })
     isOwner: context.isOwner,
     nome: context.memberName,
     funcao: context.memberRole,
-    permissoes: context.memberPermissions ?? [],
+    permissoes: normalizarPermissoes(context.memberPermissions ?? []),
   }));
 
 export const listarEquipe = createServerFn({ method: "GET" })
@@ -51,8 +51,28 @@ export const listarEquipe = createServerFn({ method: "GET" })
       if (/equipe_membros/.test(error.message)) return { pendenteSql: true as const, itens: [] as MembroEquipe[] };
       throw new Error(error.message);
     }
+    const banco = await db();
+    const { data: notas } = await banco
+      .from("whatsapp_avaliacoes")
+      .select("membro_id, nota")
+      .eq("user_id", context.userId);
+    const soma = new Map<string, { s: number; n: number }>();
+    for (const r of (notas ?? []) as { membro_id: string | null; nota: number }[]) {
+      if (!r.membro_id) continue;
+      const a = soma.get(r.membro_id) ?? { s: 0, n: 0 };
+      a.s += r.nota; a.n += 1; soma.set(r.membro_id, a);
+    }
     const itens = ((data ?? []) as (MembroEquipe & { member_user_id: string | null })[]).map(
-      ({ member_user_id, ...m }) => ({ ...m, tem_acesso: Boolean(member_user_id) }),
+      ({ member_user_id, ...m }) => {
+        const a = soma.get(m.id);
+        return {
+          ...m,
+          permissoes: normalizarPermissoes(m.permissoes ?? []),
+          tem_acesso: Boolean(member_user_id),
+          avaliacao_media: a ? Math.round((a.s / a.n) * 10) / 10 : null,
+          avaliacao_total: a?.n ?? 0,
+        };
+      },
     );
     return { pendenteSql: false as const, itens };
   });
@@ -63,7 +83,7 @@ const membroSchema = z.object({
   funcao: z.string().trim().min(2, "Informe a função.").max(80),
   email: z.union([z.string().trim().email("E-mail inválido."), z.literal("")]).optional(),
   telefone: z.string().trim().max(20).optional(),
-  permissoes: z.array(z.enum(modulosValidos)),
+  permissoes: z.array(z.string().max(60)).max(50).transform(normalizarPermissoes),
   ativo: z.boolean().default(true),
   redirectTo: z.string().url().optional(),
 });

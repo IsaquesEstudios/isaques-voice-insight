@@ -148,7 +148,7 @@ export function WhatsappAgentsSection() {
                 <Input value="Gemini" disabled />
                 {geminiStatus.data && !geminiStatus.data.configured ? (
                   <p className="text-sm font-medium text-destructive">
-                    A chave da API do Gemini não está configurada. Preencha em Configurações → API e chaves antes de salvar o assistente.
+                    A chave da API do Gemini não está configurada. Preencha em menu Outros → API antes de salvar o assistente.
                   </p>
                 ) : null}
               </Field>

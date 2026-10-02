@@ -239,7 +239,7 @@ function AtaPage() {
       {data.status === "no_key" && (
         <Aviso
           titulo="Resumo indisponível"
-          texto="O organizador ainda não cadastrou a chave do Gemini em Configurações → API e chaves. A transcrição completa está abaixo."
+          texto="O organizador ainda não cadastrou a chave do Gemini em menu Outros → API. A transcrição completa está abaixo."
         />
       )}
       {data.status === "error" && (

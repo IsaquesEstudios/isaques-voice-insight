@@ -1,15 +1,63 @@
-// Módulos que o administrador pode liberar para cada colaborador.
-export const MODULOS_EQUIPE = [
-  { id: "whatsapp", nome: "WhatsApp / Conversas", paths: ["/whatsapp", "/whatsapp-numeros"] },
-  { id: "disparos", nome: "Campanhas, Modelos e Disparos", paths: ["/campanhas", "/whatsapp-disparos", "/whatsapp-templates"] },
-  { id: "atendente_ia", nome: "Assistentes / Atendente IA", paths: ["/assistentes", "/atendente-ia", "/whatsapp-assistentes"] },
-  { id: "telefonia", nome: "Telefonia / Ligações", paths: ["/ligacao"] },
-  { id: "reunioes", nome: "Reuniões", paths: ["/reunioes"] },
-  { id: "afiliados", nome: "Ganhe conosco / Afiliados", paths: ["/ganhe-conosco"] },
-  { id: "configuracoes", nome: "Configurações da conta", paths: ["/configuracoes"] },
-] as const;
+type PaginaEquipe = { id: string; nome: string; paths: readonly string[] };
+type SecaoEquipe = { id: string; nome: string; paginas: readonly PaginaEquipe[] };
 
-export type ModuloEquipe = (typeof MODULOS_EQUIPE)[number]["id"];
+// Seções do menu e páginas que o administrador pode liberar para cada colaborador.
+export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
+  {
+    id: "ligacao",
+    nome: "Ligação",
+    paginas: [
+      { id: "ligacao.ligacao", nome: "Ligação", paths: ["/ligacao"] },
+      { id: "ligacao.recepcionista", nome: "Recepcionista", paths: ["/atendente-ia"] },
+      { id: "ligacao.campanhas", nome: "Campanhas", paths: ["/campanhas"] },
+    ],
+  },
+  {
+    id: "whatsapp",
+    nome: "WhatsApp",
+    paginas: [
+      { id: "whatsapp.numeros", nome: "Números de WhatsApp", paths: ["/whatsapp-numeros"] },
+      { id: "whatsapp.modelos", nome: "Modelos", paths: ["/whatsapp-templates"] },
+      { id: "whatsapp.disparos", nome: "Disparos", paths: ["/whatsapp-disparos"] },
+      { id: "whatsapp.conversas", nome: "Conversas", paths: ["/whatsapp"] },
+      { id: "whatsapp.fluxos", nome: "Fluxos", paths: ["/whatsapp-fluxos"] },
+    ],
+  },
+  {
+    id: "outros",
+    nome: "Outros",
+    paginas: [
+      { id: "outros.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
+      { id: "outros.assistentes", nome: "Assistentes Virtuais", paths: ["/assistentes", "/whatsapp-assistentes"] },
+      { id: "outros.afiliados", nome: "Ganhe conosco", paths: ["/ganhe-conosco"] },
+      { id: "outros.api", nome: "API", paths: ["/chaves-api"] },
+      { id: "outros.configuracoes", nome: "Configurações", paths: ["/configuracoes"] },
+    ],
+  },
+];
+
+export const PAGINAS_EQUIPE: PaginaEquipe[] = SECOES_EQUIPE.flatMap((s) => [...s.paginas]);
+
+/** Conversão das permissões antigas (por grupo) para páginas. */
+const LEGADO: Record<string, string[]> = {
+  whatsapp: ["whatsapp.conversas", "whatsapp.numeros"],
+  disparos: ["ligacao.campanhas", "whatsapp.disparos", "whatsapp.modelos"],
+  atendente_ia: ["outros.assistentes", "ligacao.recepcionista"],
+  telefonia: ["ligacao.ligacao"],
+  reunioes: ["outros.reunioes"],
+  afiliados: ["outros.afiliados"],
+  configuracoes: ["outros.configuracoes", "outros.api"],
+};
+
+export function normalizarPermissoes(lista: readonly string[]): string[] {
+  const validas = new Set<string>(PAGINAS_EQUIPE.map((p) => p.id));
+  const out = new Set<string>();
+  for (const p of lista) {
+    if (validas.has(p)) out.add(p);
+    else for (const n of LEGADO[p] ?? []) out.add(n);
+  }
+  return [...out];
+}
 
 /** Páginas exclusivas do administrador. */
 export const PATHS_SO_ADMIN = ["/equipe"];
@@ -21,7 +69,7 @@ export function podeAcessar(
   if (!acesso || acesso.isOwner) return true;
   const casa = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   if (PATHS_SO_ADMIN.some(casa)) return false;
-  const modulo = MODULOS_EQUIPE.find((m) => m.paths.some(casa));
-  if (!modulo) return true; // Dashboard e páginas gerais
-  return acesso.permissoes.includes(modulo.id);
+  const pagina = PAGINAS_EQUIPE.find((m) => m.paths.some((p) => pathname === p));
+  if (!pagina) return true; // Dashboard e páginas gerais
+  return normalizarPermissoes(acesso.permissoes).includes(pagina.id);
 }

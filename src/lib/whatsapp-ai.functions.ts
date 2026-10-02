@@ -205,13 +205,21 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
 
     const { data: controle } = await chatDb
       .from("whatsapp_ai_conversation_controls")
-      .select("manual_takeover")
+      .select("*")
       .eq("conversation_id", conversa.id)
       .eq("user_id", context.userId)
-      .maybeSingle<{ manual_takeover: boolean }>();
+      .maybeSingle<{ manual_takeover: boolean; atendente_membro_id?: string | null }>();
 
     let atendente = ctx.memberName ?? "nossa equipe";
     let area = ctx.memberRole ?? "Atendimento";
+    if (controle?.atendente_membro_id) {
+      const { data: m } = await chatDb
+        .from("equipe_membros" as never)
+        .select("nome, funcao")
+        .eq("id", controle.atendente_membro_id)
+        .maybeSingle<{ nome: string; funcao: string }>();
+      if (m) { atendente = m.nome; area = m.funcao; }
+    }
     if (numero.whatsapp_ai_agent_id && !controle?.manual_takeover) {
       const { data: agente } = await chatDb
         .from("whatsapp_ai_agents")
@@ -256,11 +264,33 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
       criado_em: agora,
     });
     await chatDb.from("whatsapp_conversas").update({ ultima_mensagem: texto, ultima_em: agora }).eq("id", conversa.id);
-    // Próximo contato do cliente volta a ser atendido pela IA.
-    await chatDb.from("whatsapp_ai_conversation_controls").upsert({
+    // Próximo contato do cliente volta a ser atendido pela IA (ou pelo fluxo, que recomeça).
+    let pediuAvaliacao = false;
+    try {
+      const { encerrarFluxoWhatsapp } = await import("@/lib/whatsapp-fluxos.server");
+      pediuAvaliacao = await encerrarFluxoWhatsapp({
+        userId: context.userId,
+        conversaId: conversa.id,
+        phoneNumberId: conversa.phone_number_id,
+        contatoWaId: conversa.contato_wa_id,
+        token: conta.access_token,
+      });
+    } catch (e) {
+      console.error("encerrar fluxo", e instanceof Error ? e.message : e);
+    }
+    const { error: ctrlErr } = await chatDb.from("whatsapp_ai_conversation_controls").upsert({
       user_id: context.userId,
       conversation_id: conversa.id,
       manual_takeover: false,
+      atendente_membro_id: null,
     });
+    if (ctrlErr) {
+      await chatDb.from("whatsapp_ai_conversation_controls").upsert({
+        user_id: context.userId,
+        conversation_id: conversa.id,
+        manual_takeover: false,
+      });
+    }
+    void pediuAvaliacao;
     return { ok: true as const };
   });

@@ -14,17 +14,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
-import { deleteGeminiCredential, getGeminiCredentialStatus, saveGeminiCredential } from "@/lib/whatsapp-ai.functions";
 import { FaturamentoSection } from "@/components/faturamento-section";
 
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
     meta: [
-      { title: "Configurações / API — Omniasyn" },
-      { name: "description", content: "Gerencie seu perfil, integrações e chaves de API na Omniasyn." },
-      { property: "og:title", content: "Configurações / API — Omniasyn" },
-      { property: "og:description", content: "Gerencie seu perfil, integrações e chaves de API." },
+      { title: "Configurações — Omniasyn" },
+      { name: "description", content: "Gerencie seu perfil, empresa e faturamento na Omniasyn." },
+      { property: "og:title", content: "Configurações — Omniasyn" },
+      { property: "og:description", content: "Perfil, empresa e faturamento da sua conta." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -32,12 +31,11 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
 });
 
-type SectionId = "perfil" | "empresa" | "api" | "webhooks" | "notificacoes" | "faturamento";
+type SectionId = "perfil" | "empresa" | "webhooks" | "notificacoes" | "faturamento";
 
 const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "perfil", label: "Perfil", icon: User },
   { id: "empresa", label: "Empresa", icon: Building2 },
-  { id: "api", label: "API & Chaves", icon: Key },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
   { id: "notificacoes", label: "Notificações", icon: Bell },
   { id: "faturamento", label: "Faturamento", icon: CreditCard },
@@ -81,7 +79,6 @@ function ConfiguracoesPage() {
 
           <div className="space-y-6">
             {active === "perfil" && <PerfilSection />}
-            {active === "api" && <ApiKeysSection />}
             {active === "notificacoes" && <NotificacoesSection />}
             {active === "faturamento" && <FaturamentoSection />}
             {active === "empresa" && <PlaceholderSection title="Empresa" desc="Em breve." />}
@@ -90,64 +87,6 @@ function ConfiguracoesPage() {
         </div>
       </div>
     </DashboardShell>
-  );
-}
-
-function ApiKeysSection() {
-  const queryClient = useQueryClient();
-  const getStatus = useServerFn(getGeminiCredentialStatus);
-  const saveCredential = useServerFn(saveGeminiCredential);
-  const removeCredential = useServerFn(deleteGeminiCredential);
-  const [apiKey, setApiKey] = useState("");
-  const [show, setShow] = useState(false);
-  const status = useQuery({ queryKey: ["gemini-credential"], queryFn: () => getStatus() });
-  const save = useMutation({
-    mutationFn: () => saveCredential({ data: { apiKey } }),
-    onSuccess: () => {
-      setApiKey("");
-      toast.success("Chave Gemini salva com segurança.");
-      queryClient.invalidateQueries({ queryKey: ["gemini-credential"] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-  const remove = useMutation({
-    mutationFn: () => removeCredential(),
-    onSuccess: () => {
-      toast.success("Chave Gemini removida.");
-      queryClient.invalidateQueries({ queryKey: ["gemini-credential"] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  return (
-    <Card className="border-border bg-card/20 backdrop-blur-2xl">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">API & Chaves</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-background/40 p-4">
-          <div>
-            <p className="text-sm font-medium">Google Gemini</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {status.data?.configured ? `Configurada · final ${status.data.lastFour}` : "Nenhuma chave configurada"}
-            </p>
-          </div>
-          {status.data?.configured ? <Check className="text-success" /> : <Key className="text-muted-foreground" />}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="gemini-key">{status.data?.configured ? "Substituir chave" : "Chave da API Gemini"}</Label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Input id="gemini-key" type={show ? "text" : "password"} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Cole sua chave do Google AI Studio" className="pr-10" autoComplete="off" />
-              <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0" aria-label={show ? "Ocultar chave" : "Mostrar chave"} onClick={() => setShow((value) => !value)}>{show ? <EyeOff /> : <Eye />}</Button>
-            </div>
-            <Button disabled={!apiKey.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="animate-spin" /> : <Check />}Salvar</Button>
-          </div>
-          <p className="text-xs text-muted-foreground">A chave é validada e armazenada criptografada. Ela nunca volta a aparecer por inteiro.</p>
-        </div>
-        {status.data?.configured ? <div className="flex justify-end"><Button variant="outline" disabled={remove.isPending} onClick={() => remove.mutate()}><Trash2 />Remover chave</Button></div> : null}
-      </CardContent>
-    </Card>
   );
 }
 

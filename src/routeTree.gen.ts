@@ -16,6 +16,7 @@ import { Route as ReuniaoCodeRouteImport } from './routes/reuniao.$code'
 import { Route as AtaCodeRouteImport } from './routes/ata.$code'
 import { Route as AuthenticatedWhatsappTemplatesRouteImport } from './routes/_authenticated/whatsapp-templates'
 import { Route as AuthenticatedWhatsappNumerosRouteImport } from './routes/_authenticated/whatsapp-numeros'
+import { Route as AuthenticatedWhatsappFluxosRouteImport } from './routes/_authenticated/whatsapp-fluxos'
 import { Route as AuthenticatedWhatsappDisparosRouteImport } from './routes/_authenticated/whatsapp-disparos'
 import { Route as AuthenticatedWhatsappAssistentesRouteImport } from './routes/_authenticated/whatsapp-assistentes'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
@@ -27,6 +28,7 @@ import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
+import { Route as AuthenticatedChavesApiRouteImport } from './routes/_authenticated/chaves-api'
 import { Route as AuthenticatedCampanhasRouteImport } from './routes/_authenticated/campanhas'
 import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenticated/atendente-ia'
 import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
@@ -69,6 +71,12 @@ const AuthenticatedWhatsappNumerosRoute =
   AuthenticatedWhatsappNumerosRouteImport.update({
     id: '/whatsapp-numeros',
     path: '/whatsapp-numeros',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWhatsappFluxosRoute =
+  AuthenticatedWhatsappFluxosRouteImport.update({
+    id: '/whatsapp-fluxos',
+    path: '/whatsapp-fluxos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedWhatsappDisparosRoute =
@@ -130,6 +138,11 @@ const AuthenticatedConfiguracoesRoute =
     path: '/configuracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedChavesApiRoute = AuthenticatedChavesApiRouteImport.update({
+  id: '/chaves-api',
+  path: '/chaves-api',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCampanhasRoute = AuthenticatedCampanhasRouteImport.update({
   id: '/campanhas',
   path: '/campanhas',
@@ -177,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/campanhas': typeof AuthenticatedCampanhasRoute
+  '/chaves-api': typeof AuthenticatedChavesApiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -188,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
+  '/whatsapp-fluxos': typeof AuthenticatedWhatsappFluxosRoute
   '/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
@@ -203,6 +218,7 @@ export interface FileRoutesByTo {
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/campanhas': typeof AuthenticatedCampanhasRoute
+  '/chaves-api': typeof AuthenticatedChavesApiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -214,6 +230,7 @@ export interface FileRoutesByTo {
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
+  '/whatsapp-fluxos': typeof AuthenticatedWhatsappFluxosRoute
   '/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
@@ -231,6 +248,7 @@ export interface FileRoutesById {
   '/_authenticated/assistentes': typeof AuthenticatedAssistentesRoute
   '/_authenticated/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/_authenticated/campanhas': typeof AuthenticatedCampanhasRoute
+  '/_authenticated/chaves-api': typeof AuthenticatedChavesApiRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -242,6 +260,7 @@ export interface FileRoutesById {
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/_authenticated/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/_authenticated/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
+  '/_authenticated/whatsapp-fluxos': typeof AuthenticatedWhatsappFluxosRoute
   '/_authenticated/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/_authenticated/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
@@ -259,6 +278,7 @@ export interface FileRouteTypes {
     | '/assistentes'
     | '/atendente-ia'
     | '/campanhas'
+    | '/chaves-api'
     | '/configuracoes'
     | '/crm'
     | '/dashboard'
@@ -270,6 +290,7 @@ export interface FileRouteTypes {
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
+    | '/whatsapp-fluxos'
     | '/whatsapp-numeros'
     | '/whatsapp-templates'
     | '/ata/$code'
@@ -285,6 +306,7 @@ export interface FileRouteTypes {
     | '/assistentes'
     | '/atendente-ia'
     | '/campanhas'
+    | '/chaves-api'
     | '/configuracoes'
     | '/crm'
     | '/dashboard'
@@ -296,6 +318,7 @@ export interface FileRouteTypes {
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
+    | '/whatsapp-fluxos'
     | '/whatsapp-numeros'
     | '/whatsapp-templates'
     | '/ata/$code'
@@ -312,6 +335,7 @@ export interface FileRouteTypes {
     | '/_authenticated/assistentes'
     | '/_authenticated/atendente-ia'
     | '/_authenticated/campanhas'
+    | '/_authenticated/chaves-api'
     | '/_authenticated/configuracoes'
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
@@ -323,6 +347,7 @@ export interface FileRouteTypes {
     | '/_authenticated/whatsapp'
     | '/_authenticated/whatsapp-assistentes'
     | '/_authenticated/whatsapp-disparos'
+    | '/_authenticated/whatsapp-fluxos'
     | '/_authenticated/whatsapp-numeros'
     | '/_authenticated/whatsapp-templates'
     | '/ata/$code'
@@ -394,6 +419,13 @@ declare module '@tanstack/react-router' {
       path: '/whatsapp-numeros'
       fullPath: '/whatsapp-numeros'
       preLoaderRoute: typeof AuthenticatedWhatsappNumerosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp-fluxos': {
+      id: '/_authenticated/whatsapp-fluxos'
+      path: '/whatsapp-fluxos'
+      fullPath: '/whatsapp-fluxos'
+      preLoaderRoute: typeof AuthenticatedWhatsappFluxosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/whatsapp-disparos': {
@@ -473,6 +505,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/chaves-api': {
+      id: '/_authenticated/chaves-api'
+      path: '/chaves-api'
+      fullPath: '/chaves-api'
+      preLoaderRoute: typeof AuthenticatedChavesApiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/campanhas': {
       id: '/_authenticated/campanhas'
       path: '/campanhas'
@@ -529,6 +568,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAssistentesRoute: typeof AuthenticatedAssistentesRoute
   AuthenticatedAtendenteIaRoute: typeof AuthenticatedAtendenteIaRoute
   AuthenticatedCampanhasRoute: typeof AuthenticatedCampanhasRoute
+  AuthenticatedChavesApiRoute: typeof AuthenticatedChavesApiRoute
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
@@ -540,6 +580,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedWhatsappAssistentesRoute: typeof AuthenticatedWhatsappAssistentesRoute
   AuthenticatedWhatsappDisparosRoute: typeof AuthenticatedWhatsappDisparosRoute
+  AuthenticatedWhatsappFluxosRoute: typeof AuthenticatedWhatsappFluxosRoute
   AuthenticatedWhatsappNumerosRoute: typeof AuthenticatedWhatsappNumerosRoute
   AuthenticatedWhatsappTemplatesRoute: typeof AuthenticatedWhatsappTemplatesRoute
 }
@@ -548,6 +589,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAssistentesRoute: AuthenticatedAssistentesRoute,
   AuthenticatedAtendenteIaRoute: AuthenticatedAtendenteIaRoute,
   AuthenticatedCampanhasRoute: AuthenticatedCampanhasRoute,
+  AuthenticatedChavesApiRoute: AuthenticatedChavesApiRoute,
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
@@ -559,6 +601,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
   AuthenticatedWhatsappAssistentesRoute: AuthenticatedWhatsappAssistentesRoute,
   AuthenticatedWhatsappDisparosRoute: AuthenticatedWhatsappDisparosRoute,
+  AuthenticatedWhatsappFluxosRoute: AuthenticatedWhatsappFluxosRoute,
   AuthenticatedWhatsappNumerosRoute: AuthenticatedWhatsappNumerosRoute,
   AuthenticatedWhatsappTemplatesRoute: AuthenticatedWhatsappTemplatesRoute,
 }
