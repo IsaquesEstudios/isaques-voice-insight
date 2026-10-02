@@ -545,6 +545,7 @@ type ConversaLista = {
   ultima_em: string;
   nao_lidas: number;
   manual_takeover: boolean;
+  atendente_nome: string | null;
 };
 
 export const listarConversasWhatsapp = createServerFn({ method: "POST" })
@@ -614,21 +615,31 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
       if (tabelaAusente(error)) return { itens: [], proximo: null };
       throw new Error(error.message);
     }
-    const conversations = (linhas ?? []) as Omit<ConversaLista, "manual_takeover">[];
+    const conversations = (linhas ?? []) as Omit<ConversaLista, "manual_takeover" | "atendente_nome">[];
     const ids = conversations.map((conversation) => conversation.id);
     if (ids.length === 0) return { itens: [], proximo: null };
     const { data: controls } = await chatDb
       .from("whatsapp_ai_conversation_controls")
-      .select("conversation_id, manual_takeover")
+      .select("*")
       .eq("user_id", context.userId)
       .in("conversation_id", ids);
-    const manualById = new Map(
-      (controls ?? []).map((control) => [control.conversation_id, control.manual_takeover]),
-    );
+    const ctrls = (controls ?? []) as { conversation_id: string; manual_takeover: boolean; atendente_membro_id?: string | null }[];
+    const manualById = new Map(ctrls.map((control) => [control.conversation_id, control.manual_takeover]));
+    const membroIds = [...new Set(ctrls.map((c) => c.atendente_membro_id).filter((x): x is string => Boolean(x)))];
+    const nomes = new Map<string, string>();
+    if (membroIds.length) {
+      const { data: membros } = await chatDb
+        .from("equipe_membros" as never)
+        .select("id, nome")
+        .in("id", membroIds);
+      for (const m of (membros ?? []) as { id: string; nome: string }[]) nomes.set(m.id, m.nome);
+    }
+    const atendenteById = new Map(ctrls.map((c) => [c.conversation_id, c.atendente_membro_id ? nomes.get(c.atendente_membro_id) ?? null : null]));
     return {
       itens: conversations.map((conversation) => ({
         ...conversation,
         manual_takeover: manualById.get(conversation.id) ?? false,
+        atendente_nome: atendenteById.get(conversation.id) ?? null,
       })),
       proximo:
         conversations.length === LIMITE_CONVERSAS

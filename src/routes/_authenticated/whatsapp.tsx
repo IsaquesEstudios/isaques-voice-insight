@@ -1002,6 +1002,9 @@ function WhatsappPage() {
                       <p className="truncate text-xs text-muted-foreground">
                         {conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                       </p>
+                      {conversaSelecionada?.atendente_nome ? (
+                        <p className="truncate text-xs font-medium text-primary">Atendente: {conversaSelecionada.atendente_nome}</p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                     <AlertDialog>
