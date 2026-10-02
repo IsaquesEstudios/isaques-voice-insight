@@ -27,6 +27,7 @@ import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
+import { Route as AuthenticatedChavesApiRouteImport } from './routes/_authenticated/chaves-api'
 import { Route as AuthenticatedCampanhasRouteImport } from './routes/_authenticated/campanhas'
 import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenticated/atendente-ia'
 import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
@@ -130,6 +131,11 @@ const AuthenticatedConfiguracoesRoute =
     path: '/configuracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedChavesApiRoute = AuthenticatedChavesApiRouteImport.update({
+  id: '/chaves-api',
+  path: '/chaves-api',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCampanhasRoute = AuthenticatedCampanhasRouteImport.update({
   id: '/campanhas',
   path: '/campanhas',
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/campanhas': typeof AuthenticatedCampanhasRoute
+  '/chaves-api': typeof AuthenticatedChavesApiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -203,6 +210,7 @@ export interface FileRoutesByTo {
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/campanhas': typeof AuthenticatedCampanhasRoute
+  '/chaves-api': typeof AuthenticatedChavesApiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -231,6 +239,7 @@ export interface FileRoutesById {
   '/_authenticated/assistentes': typeof AuthenticatedAssistentesRoute
   '/_authenticated/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/_authenticated/campanhas': typeof AuthenticatedCampanhasRoute
+  '/_authenticated/chaves-api': typeof AuthenticatedChavesApiRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -259,6 +268,7 @@ export interface FileRouteTypes {
     | '/assistentes'
     | '/atendente-ia'
     | '/campanhas'
+    | '/chaves-api'
     | '/configuracoes'
     | '/crm'
     | '/dashboard'
@@ -285,6 +295,7 @@ export interface FileRouteTypes {
     | '/assistentes'
     | '/atendente-ia'
     | '/campanhas'
+    | '/chaves-api'
     | '/configuracoes'
     | '/crm'
     | '/dashboard'
@@ -312,6 +323,7 @@ export interface FileRouteTypes {
     | '/_authenticated/assistentes'
     | '/_authenticated/atendente-ia'
     | '/_authenticated/campanhas'
+    | '/_authenticated/chaves-api'
     | '/_authenticated/configuracoes'
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
@@ -473,6 +485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/chaves-api': {
+      id: '/_authenticated/chaves-api'
+      path: '/chaves-api'
+      fullPath: '/chaves-api'
+      preLoaderRoute: typeof AuthenticatedChavesApiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/campanhas': {
       id: '/_authenticated/campanhas'
       path: '/campanhas'
@@ -529,6 +548,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAssistentesRoute: typeof AuthenticatedAssistentesRoute
   AuthenticatedAtendenteIaRoute: typeof AuthenticatedAtendenteIaRoute
   AuthenticatedCampanhasRoute: typeof AuthenticatedCampanhasRoute
+  AuthenticatedChavesApiRoute: typeof AuthenticatedChavesApiRoute
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
@@ -548,6 +568,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAssistentesRoute: AuthenticatedAssistentesRoute,
   AuthenticatedAtendenteIaRoute: AuthenticatedAtendenteIaRoute,
   AuthenticatedCampanhasRoute: AuthenticatedCampanhasRoute,
+  AuthenticatedChavesApiRoute: AuthenticatedChavesApiRoute,
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
