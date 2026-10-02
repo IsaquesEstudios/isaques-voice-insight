@@ -11,6 +11,8 @@ import {
   Hash,
   MessageCircle,
   Users,
+  KeyRound,
+  Workflow,
   FileText,
   Send,
   Gift,
@@ -71,6 +73,7 @@ const groups: NavGroup[] = [
       { title: "Números de WhatsApp", url: "/whatsapp-numeros", icon: Hash },
       { title: "Modelos", url: "/whatsapp-templates", icon: FileText },
       { title: "Disparos", url: "/whatsapp-disparos", icon: Send },
+      { title: "Fluxos", url: "/whatsapp-fluxos", icon: Workflow },
       { title: "WhatsApp", url: "/whatsapp", icon: MessageCircle },
     ],
   },
@@ -79,8 +82,9 @@ const groups: NavGroup[] = [
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Equipe", url: "/equipe", icon: Users },
-      { title: "Configurações / API", url: "/configuracoes", icon: Settings },
       { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
+      { title: "API", url: "/chaves-api", icon: KeyRound },
+      { title: "Configurações", url: "/configuracoes", icon: Settings },
     ],
   },
 ];

@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { MODULOS_EQUIPE } from "@/lib/equipe";
+import { PAGINAS_EQUIPE, SECOES_EQUIPE } from "@/lib/equipe";
 import { excluirMembroEquipe, listarEquipe, salvarMembroEquipe, type MembroEquipe } from "@/lib/equipe.functions";
 
 export const Route = createFileRoute("/_authenticated/equipe")({
@@ -38,11 +38,12 @@ type Form = {
   email: string;
   telefone: string;
   permissoes: string[];
+  secoes: string[];
   ativo: boolean;
   temAcesso: boolean;
 };
 
-const vazio: Form = { id: null, nome: "", funcao: "", email: "", telefone: "", permissoes: ["whatsapp"], ativo: true, temAcesso: false };
+const vazio: Form = { id: null, nome: "", funcao: "", email: "", telefone: "", permissoes: ["whatsapp.conversas"], secoes: ["whatsapp"], ativo: true, temAcesso: false };
 
 function mascaraTelefone(v: string) {
   const d = v.replace(/\D/g, "").slice(0, 13);
@@ -91,7 +92,7 @@ function EquipePage() {
   });
 
   const editar = (m: MembroEquipe) =>
-    setForm({ id: m.id, nome: m.nome, funcao: m.funcao, email: m.email ?? "", telefone: m.telefone ? mascaraTelefone(m.telefone) : "", permissoes: m.permissoes, ativo: m.ativo, temAcesso: m.tem_acesso });
+    setForm({ id: m.id, nome: m.nome, funcao: m.funcao, email: m.email ?? "", telefone: m.telefone ? mascaraTelefone(m.telefone) : "", permissoes: m.permissoes, secoes: SECOES_EQUIPE.filter((sec) => sec.paginas.some((pg) => m.permissoes.includes(pg.id))).map((sec) => sec.id), ativo: m.ativo, temAcesso: m.tem_acesso });
 
   return (
     <DashboardShell>
@@ -140,8 +141,9 @@ function EquipePage() {
                   <div className="flex flex-wrap gap-1.5">
                     {!m.ativo ? <Badge variant="destructive">Desativado</Badge> : m.tem_acesso ? <Badge>Com acesso ao painel</Badge> : <Badge variant="secondary">Sem login (sem e-mail)</Badge>}
                   </div>
+                  {m.avaliacao_media !== null ? <p className="text-xs font-medium text-foreground">Avaliação média: {m.avaliacao_media.toLocaleString("pt-BR")}/10 ({m.avaliacao_total})</p> : null}
                   <p className="text-xs text-muted-foreground">
-                    Vê: {m.permissoes.length ? MODULOS_EQUIPE.filter((x) => m.permissoes.includes(x.id)).map((x) => x.nome).join(", ") : "apenas o início"}
+                    Vê: {m.permissoes.length ? PAGINAS_EQUIPE.filter((x) => m.permissoes.includes(x.id)).map((x) => x.nome).join(", ") : "apenas o início"}
                   </p>
                 </CardContent>
               </Card>
@@ -175,16 +177,38 @@ function EquipePage() {
               </p>
               <div className="space-y-2">
                 <Label>Seções que pode ver</Label>
-                <div className="grid gap-2 rounded-lg border border-border/60 p-3 sm:grid-cols-2">
-                  {MODULOS_EQUIPE.map((m) => (
-                    <label key={m.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={form.permissoes.includes(m.id)}
-                        onCheckedChange={(c) => setForm({ ...form, permissoes: c ? [...form.permissoes, m.id] : form.permissoes.filter((p) => p !== m.id) })}
-                      />
-                      {m.nome}
-                    </label>
-                  ))}
+                <div className="space-y-2">
+                  {SECOES_EQUIPE.map((sec) => {
+                    const aberta = form.secoes.includes(sec.id);
+                    return (
+                      <div key={sec.id} className="rounded-lg border border-border/60 p-3">
+                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                          <Checkbox
+                            checked={aberta}
+                            onCheckedChange={(c) => setForm({
+                              ...form,
+                              secoes: c ? [...form.secoes, sec.id] : form.secoes.filter((x) => x !== sec.id),
+                              permissoes: c ? form.permissoes : form.permissoes.filter((p) => !sec.paginas.some((pg) => pg.id === p)),
+                            })}
+                          />
+                          {sec.nome}
+                        </label>
+                        {aberta ? (
+                          <div className="mt-3 grid gap-2 pl-6 sm:grid-cols-2">
+                            {sec.paginas.map((pg) => (
+                              <label key={pg.id} className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                                <Checkbox
+                                  checked={form.permissoes.includes(pg.id)}
+                                  onCheckedChange={(c) => setForm({ ...form, permissoes: c ? [...form.permissoes, pg.id] : form.permissoes.filter((p) => p !== pg.id) })}
+                                />
+                                {pg.nome}
+                              </label>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
               {form.id ? (
