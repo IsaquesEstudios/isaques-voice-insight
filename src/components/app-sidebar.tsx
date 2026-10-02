@@ -10,7 +10,7 @@ import {
   Settings,
   Hash,
   MessageCircle,
-  BrainCircuit,
+  Users,
   FileText,
   Send,
   Gift,
@@ -28,6 +28,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { BrandLogo } from "@/components/brand-logo";
+import { useMeuAcesso } from "@/hooks/use-meu-acesso";
+import { podeAcessar } from "@/lib/equipe";
 
 
 type NavItem = {
@@ -67,7 +69,6 @@ const groups: NavGroup[] = [
     label: "WhatsApp",
     items: [
       { title: "Números de WhatsApp", url: "/whatsapp-numeros", icon: Hash },
-      { title: "Assistente de IA", url: "/whatsapp-assistentes", icon: BrainCircuit },
       { title: "Modelos", url: "/whatsapp-templates", icon: FileText },
       { title: "Disparos", url: "/whatsapp-disparos", icon: Send },
       { title: "WhatsApp", url: "/whatsapp", icon: MessageCircle },
@@ -77,6 +78,7 @@ const groups: NavGroup[] = [
     label: "Outros",
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
+      { title: "Equipe", url: "/equipe", icon: Users },
       { title: "Configurações / API", url: "/configuracoes", icon: Settings },
       { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
@@ -85,6 +87,10 @@ const groups: NavGroup[] = [
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
+  const acesso = useMeuAcesso();
+  const visiveis = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => podeAcessar(i.url, acesso.data)) }))
+    .filter((g) => g.items.length > 0);
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
@@ -99,7 +105,7 @@ export function AppSidebar() {
 
 
       <SidebarContent>
-        {groups.map((group) => (
+        {visiveis.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
