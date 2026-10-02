@@ -24,7 +24,7 @@ import {
   listarNumerosWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { endWhatsappConversation, setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { salvarCacheImagemWhatsapp } from "@/lib/whatsapp.functions";
 import {
   alternarTagConversa,

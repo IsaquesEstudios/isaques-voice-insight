@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bot, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -202,4 +202,18 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function AgentSelect({ value, onValueChange, options }: { value: string; onValueChange: (value: string) => void; options: [string, string][] }) {
   return <Select value={value} onValueChange={onValueChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{options.map(([itemValue, label]) => <SelectItem key={itemValue} value={itemValue}>{label}</SelectItem>)}</SelectContent></Select>;
+}
+async function lerArquivoInstrucoes(file: File): Promise<string> {
+  const nome = file.name.toLowerCase();
+  if (file.size > 10 * 1024 * 1024) throw new Error("Arquivo muito grande (máximo 10 MB).");
+  if (nome.endsWith(".txt") || nome.endsWith(".md") || file.type === "text/plain") return file.text();
+  if (nome.endsWith(".docx")) {
+    const mammoth = await import("mammoth");
+    const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return value;
+  }
+  if (nome.endsWith(".doc")) {
+    throw new Error("Arquivos .doc antigos não podem ser lidos. No Word, use Salvar como → .docx e envie de novo.");
+  }
+  throw new Error("Formato não suportado. Envie .txt ou .docx.");
 }
