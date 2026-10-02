@@ -9,126 +9,62 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
-import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenticated/atendente-ia'
-import { Route as AuthenticatedCampanhasRouteImport } from './routes/_authenticated/campanhas'
-import { Route as AuthenticatedChavesApiRouteImport } from './routes/_authenticated/chaves-api'
-import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
-import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
-import { Route as AuthenticatedGanheConoscoRouteImport } from './routes/_authenticated/ganhe-conosco'
-import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
-import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
-import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
-import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
-import { Route as AuthenticatedWhatsappAssistentesRouteImport } from './routes/_authenticated/whatsapp-assistentes'
-import { Route as AuthenticatedWhatsappDisparosRouteImport } from './routes/_authenticated/whatsapp-disparos'
-import { Route as AuthenticatedWhatsappNumerosRouteImport } from './routes/_authenticated/whatsapp-numeros'
-import { Route as AuthenticatedWhatsappTemplatesRouteImport } from './routes/_authenticated/whatsapp-templates'
-import { Route as AtaCodeRouteImport } from './routes/ata.$code'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as ReuniaoCodeRouteImport } from './routes/reuniao.$code'
+import { Route as AtaCodeRouteImport } from './routes/ata.$code'
+import { Route as AuthenticatedWhatsappTemplatesRouteImport } from './routes/_authenticated/whatsapp-templates'
+import { Route as AuthenticatedWhatsappNumerosRouteImport } from './routes/_authenticated/whatsapp-numeros'
+import { Route as AuthenticatedWhatsappFluxosRouteImport } from './routes/_authenticated/whatsapp-fluxos'
+import { Route as AuthenticatedWhatsappDisparosRouteImport } from './routes/_authenticated/whatsapp-disparos'
+import { Route as AuthenticatedWhatsappAssistentesRouteImport } from './routes/_authenticated/whatsapp-assistentes'
+import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
+import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
+import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
+import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
+import { Route as AuthenticatedGanheConoscoRouteImport } from './routes/_authenticated/ganhe-conosco'
+import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
+import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
+import { Route as AuthenticatedChavesApiRouteImport } from './routes/_authenticated/chaves-api'
+import { Route as AuthenticatedCampanhasRouteImport } from './routes/_authenticated/campanhas'
+import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenticated/atendente-ia'
+import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
 import { Route as ApiPublicTranscriptRouteImport } from './routes/api/public/transcript'
-import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
-import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
+import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAssistentesRoute =
-  AuthenticatedAssistentesRouteImport.update({
-    id: '/assistentes',
-    path: '/assistentes',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAtendenteIaRoute =
-  AuthenticatedAtendenteIaRouteImport.update({
-    id: '/atendente-ia',
-    path: '/atendente-ia',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCampanhasRoute = AuthenticatedCampanhasRouteImport.update({
-  id: '/campanhas',
-  path: '/campanhas',
-  getParentRoute: () => AuthenticatedRouteRoute,
+const ReuniaoCodeRoute = ReuniaoCodeRouteImport.update({
+  id: '/reuniao/$code',
+  path: '/reuniao/$code',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedChavesApiRoute = AuthenticatedChavesApiRouteImport.update({
-  id: '/chaves-api',
-  path: '/chaves-api',
-  getParentRoute: () => AuthenticatedRouteRoute,
+const AtaCodeRoute = AtaCodeRouteImport.update({
+  id: '/ata/$code',
+  path: '/ata/$code',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedConfiguracoesRoute =
-  AuthenticatedConfiguracoesRouteImport.update({
-    id: '/configuracoes',
-    path: '/configuracoes',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
-  id: '/crm',
-  path: '/crm',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedEquipeRoute = AuthenticatedEquipeRouteImport.update({
-  id: '/equipe',
-  path: '/equipe',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedGanheConoscoRoute =
-  AuthenticatedGanheConoscoRouteImport.update({
-    id: '/ganhe-conosco',
-    path: '/ganhe-conosco',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedHistoricoRoute = AuthenticatedHistoricoRouteImport.update({
-  id: '/historico',
-  path: '/historico',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedLigacaoRoute = AuthenticatedLigacaoRouteImport.update({
-  id: '/ligacao',
-  path: '/ligacao',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedReunioesRoute = AuthenticatedReunioesRouteImport.update({
-  id: '/reunioes',
-  path: '/reunioes',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
-  id: '/whatsapp',
-  path: '/whatsapp',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedWhatsappAssistentesRoute =
-  AuthenticatedWhatsappAssistentesRouteImport.update({
-    id: '/whatsapp-assistentes',
-    path: '/whatsapp-assistentes',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedWhatsappDisparosRoute =
-  AuthenticatedWhatsappDisparosRouteImport.update({
-    id: '/whatsapp-disparos',
-    path: '/whatsapp-disparos',
+const AuthenticatedWhatsappTemplatesRoute =
+  AuthenticatedWhatsappTemplatesRouteImport.update({
+    id: '/whatsapp-templates',
+    path: '/whatsapp-templates',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedWhatsappNumerosRoute =
@@ -137,31 +73,102 @@ const AuthenticatedWhatsappNumerosRoute =
     path: '/whatsapp-numeros',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedWhatsappTemplatesRoute =
-  AuthenticatedWhatsappTemplatesRouteImport.update({
-    id: '/whatsapp-templates',
-    path: '/whatsapp-templates',
+const AuthenticatedWhatsappFluxosRoute =
+  AuthenticatedWhatsappFluxosRouteImport.update({
+    id: '/whatsapp-fluxos',
+    path: '/whatsapp-fluxos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AtaCodeRoute = AtaCodeRouteImport.update({
-  id: '/ata/$code',
-  path: '/ata/$code',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedWhatsappDisparosRoute =
+  AuthenticatedWhatsappDisparosRouteImport.update({
+    id: '/whatsapp-disparos',
+    path: '/whatsapp-disparos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWhatsappAssistentesRoute =
+  AuthenticatedWhatsappAssistentesRouteImport.update({
+    id: '/whatsapp-assistentes',
+    path: '/whatsapp-assistentes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
+  id: '/whatsapp',
+  path: '/whatsapp',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ReuniaoCodeRoute = ReuniaoCodeRouteImport.update({
-  id: '/reuniao/$code',
-  path: '/reuniao/$code',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedReunioesRoute = AuthenticatedReunioesRouteImport.update({
+  id: '/reunioes',
+  path: '/reunioes',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLigacaoRoute = AuthenticatedLigacaoRouteImport.update({
+  id: '/ligacao',
+  path: '/ligacao',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHistoricoRoute = AuthenticatedHistoricoRouteImport.update({
+  id: '/historico',
+  path: '/historico',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedGanheConoscoRoute =
+  AuthenticatedGanheConoscoRouteImport.update({
+    id: '/ganhe-conosco',
+    path: '/ganhe-conosco',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEquipeRoute = AuthenticatedEquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedConfiguracoesRoute =
+  AuthenticatedConfiguracoesRouteImport.update({
+    id: '/configuracoes',
+    path: '/configuracoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedChavesApiRoute = AuthenticatedChavesApiRouteImport.update({
+  id: '/chaves-api',
+  path: '/chaves-api',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCampanhasRoute = AuthenticatedCampanhasRouteImport.update({
+  id: '/campanhas',
+  path: '/campanhas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAtendenteIaRoute =
+  AuthenticatedAtendenteIaRouteImport.update({
+    id: '/atendente-ia',
+    path: '/atendente-ia',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAssistentesRoute =
+  AuthenticatedAssistentesRouteImport.update({
+    id: '/assistentes',
+    path: '/assistentes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicTranscriptRoute = ApiPublicTranscriptRouteImport.update({
   id: '/api/public/transcript',
   path: '/api/public/transcript',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicCronWhatsappDisparosRoute =
-  ApiPublicCronWhatsappDisparosRouteImport.update({
-    id: '/api/public/cron/whatsapp-disparos',
-    path: '/api/public/cron/whatsapp-disparos',
+const ApiPublicWebhooksWhatsappRoute =
+  ApiPublicWebhooksWhatsappRouteImport.update({
+    id: '/api/public/webhooks/whatsapp',
+    path: '/api/public/webhooks/whatsapp',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicPaymentsWebhookRoute =
@@ -170,10 +177,10 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicWebhooksWhatsappRoute =
-  ApiPublicWebhooksWhatsappRouteImport.update({
-    id: '/api/public/webhooks/whatsapp',
-    path: '/api/public/webhooks/whatsapp',
+const ApiPublicCronWhatsappDisparosRoute =
+  ApiPublicCronWhatsappDisparosRouteImport.update({
+    id: '/api/public/cron/whatsapp-disparos',
+    path: '/api/public/cron/whatsapp-disparos',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -195,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
+  '/whatsapp-fluxos': typeof AuthenticatedWhatsappFluxosRoute
   '/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
@@ -222,6 +230,7 @@ export interface FileRoutesByTo {
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
+  '/whatsapp-fluxos': typeof AuthenticatedWhatsappFluxosRoute
   '/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
@@ -251,6 +260,7 @@ export interface FileRoutesById {
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/_authenticated/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/_authenticated/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
+  '/_authenticated/whatsapp-fluxos': typeof AuthenticatedWhatsappFluxosRoute
   '/_authenticated/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/_authenticated/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
+    | '/whatsapp-fluxos'
     | '/whatsapp-numeros'
     | '/whatsapp-templates'
     | '/ata/$code'
@@ -307,6 +318,7 @@ export interface FileRouteTypes {
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
+    | '/whatsapp-fluxos'
     | '/whatsapp-numeros'
     | '/whatsapp-templates'
     | '/ata/$code'
@@ -335,6 +347,7 @@ export interface FileRouteTypes {
     | '/_authenticated/whatsapp'
     | '/_authenticated/whatsapp-assistentes'
     | '/_authenticated/whatsapp-disparos'
+    | '/_authenticated/whatsapp-fluxos'
     | '/_authenticated/whatsapp-numeros'
     | '/_authenticated/whatsapp-templates'
     | '/ata/$code'
@@ -359,11 +372,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -373,137 +386,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/assistentes': {
-      id: '/_authenticated/assistentes'
-      path: '/assistentes'
-      fullPath: '/assistentes'
-      preLoaderRoute: typeof AuthenticatedAssistentesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/atendente-ia': {
-      id: '/_authenticated/atendente-ia'
-      path: '/atendente-ia'
-      fullPath: '/atendente-ia'
-      preLoaderRoute: typeof AuthenticatedAtendenteIaRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/campanhas': {
-      id: '/_authenticated/campanhas'
-      path: '/campanhas'
-      fullPath: '/campanhas'
-      preLoaderRoute: typeof AuthenticatedCampanhasRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/chaves-api': {
-      id: '/_authenticated/chaves-api'
-      path: '/chaves-api'
-      fullPath: '/chaves-api'
-      preLoaderRoute: typeof AuthenticatedChavesApiRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/configuracoes': {
-      id: '/_authenticated/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/crm': {
-      id: '/_authenticated/crm'
-      path: '/crm'
-      fullPath: '/crm'
-      preLoaderRoute: typeof AuthenticatedCrmRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/equipe': {
-      id: '/_authenticated/equipe'
-      path: '/equipe'
-      fullPath: '/equipe'
-      preLoaderRoute: typeof AuthenticatedEquipeRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/ganhe-conosco': {
-      id: '/_authenticated/ganhe-conosco'
-      path: '/ganhe-conosco'
-      fullPath: '/ganhe-conosco'
-      preLoaderRoute: typeof AuthenticatedGanheConoscoRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/historico': {
-      id: '/_authenticated/historico'
-      path: '/historico'
-      fullPath: '/historico'
-      preLoaderRoute: typeof AuthenticatedHistoricoRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/ligacao': {
-      id: '/_authenticated/ligacao'
-      path: '/ligacao'
-      fullPath: '/ligacao'
-      preLoaderRoute: typeof AuthenticatedLigacaoRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/reunioes': {
-      id: '/_authenticated/reunioes'
-      path: '/reunioes'
-      fullPath: '/reunioes'
-      preLoaderRoute: typeof AuthenticatedReunioesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/whatsapp': {
-      id: '/_authenticated/whatsapp'
-      path: '/whatsapp'
-      fullPath: '/whatsapp'
-      preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/whatsapp-assistentes': {
-      id: '/_authenticated/whatsapp-assistentes'
-      path: '/whatsapp-assistentes'
-      fullPath: '/whatsapp-assistentes'
-      preLoaderRoute: typeof AuthenticatedWhatsappAssistentesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/whatsapp-disparos': {
-      id: '/_authenticated/whatsapp-disparos'
-      path: '/whatsapp-disparos'
-      fullPath: '/whatsapp-disparos'
-      preLoaderRoute: typeof AuthenticatedWhatsappDisparosRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/whatsapp-numeros': {
-      id: '/_authenticated/whatsapp-numeros'
-      path: '/whatsapp-numeros'
-      fullPath: '/whatsapp-numeros'
-      preLoaderRoute: typeof AuthenticatedWhatsappNumerosRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/whatsapp-templates': {
-      id: '/_authenticated/whatsapp-templates'
-      path: '/whatsapp-templates'
-      fullPath: '/whatsapp-templates'
-      preLoaderRoute: typeof AuthenticatedWhatsappTemplatesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/ata/$code': {
-      id: '/ata/$code'
-      path: '/ata/$code'
-      fullPath: '/ata/$code'
-      preLoaderRoute: typeof AtaCodeRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reuniao/$code': {
@@ -513,6 +400,139 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReuniaoCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ata/$code': {
+      id: '/ata/$code'
+      path: '/ata/$code'
+      fullPath: '/ata/$code'
+      preLoaderRoute: typeof AtaCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/whatsapp-templates': {
+      id: '/_authenticated/whatsapp-templates'
+      path: '/whatsapp-templates'
+      fullPath: '/whatsapp-templates'
+      preLoaderRoute: typeof AuthenticatedWhatsappTemplatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp-numeros': {
+      id: '/_authenticated/whatsapp-numeros'
+      path: '/whatsapp-numeros'
+      fullPath: '/whatsapp-numeros'
+      preLoaderRoute: typeof AuthenticatedWhatsappNumerosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp-fluxos': {
+      id: '/_authenticated/whatsapp-fluxos'
+      path: '/whatsapp-fluxos'
+      fullPath: '/whatsapp-fluxos'
+      preLoaderRoute: typeof AuthenticatedWhatsappFluxosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp-disparos': {
+      id: '/_authenticated/whatsapp-disparos'
+      path: '/whatsapp-disparos'
+      fullPath: '/whatsapp-disparos'
+      preLoaderRoute: typeof AuthenticatedWhatsappDisparosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp-assistentes': {
+      id: '/_authenticated/whatsapp-assistentes'
+      path: '/whatsapp-assistentes'
+      fullPath: '/whatsapp-assistentes'
+      preLoaderRoute: typeof AuthenticatedWhatsappAssistentesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp': {
+      id: '/_authenticated/whatsapp'
+      path: '/whatsapp'
+      fullPath: '/whatsapp'
+      preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reunioes': {
+      id: '/_authenticated/reunioes'
+      path: '/reunioes'
+      fullPath: '/reunioes'
+      preLoaderRoute: typeof AuthenticatedReunioesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ligacao': {
+      id: '/_authenticated/ligacao'
+      path: '/ligacao'
+      fullPath: '/ligacao'
+      preLoaderRoute: typeof AuthenticatedLigacaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/historico': {
+      id: '/_authenticated/historico'
+      path: '/historico'
+      fullPath: '/historico'
+      preLoaderRoute: typeof AuthenticatedHistoricoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ganhe-conosco': {
+      id: '/_authenticated/ganhe-conosco'
+      path: '/ganhe-conosco'
+      fullPath: '/ganhe-conosco'
+      preLoaderRoute: typeof AuthenticatedGanheConoscoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/equipe': {
+      id: '/_authenticated/equipe'
+      path: '/equipe'
+      fullPath: '/equipe'
+      preLoaderRoute: typeof AuthenticatedEquipeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/crm': {
+      id: '/_authenticated/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/configuracoes': {
+      id: '/_authenticated/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/chaves-api': {
+      id: '/_authenticated/chaves-api'
+      path: '/chaves-api'
+      fullPath: '/chaves-api'
+      preLoaderRoute: typeof AuthenticatedChavesApiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/campanhas': {
+      id: '/_authenticated/campanhas'
+      path: '/campanhas'
+      fullPath: '/campanhas'
+      preLoaderRoute: typeof AuthenticatedCampanhasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/atendente-ia': {
+      id: '/_authenticated/atendente-ia'
+      path: '/atendente-ia'
+      fullPath: '/atendente-ia'
+      preLoaderRoute: typeof AuthenticatedAtendenteIaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/assistentes': {
+      id: '/_authenticated/assistentes'
+      path: '/assistentes'
+      fullPath: '/assistentes'
+      preLoaderRoute: typeof AuthenticatedAssistentesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/transcript': {
       id: '/api/public/transcript'
       path: '/api/public/transcript'
@@ -520,11 +540,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTranscriptRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/cron/whatsapp-disparos': {
-      id: '/api/public/cron/whatsapp-disparos'
-      path: '/api/public/cron/whatsapp-disparos'
-      fullPath: '/api/public/cron/whatsapp-disparos'
-      preLoaderRoute: typeof ApiPublicCronWhatsappDisparosRouteImport
+    '/api/public/webhooks/whatsapp': {
+      id: '/api/public/webhooks/whatsapp'
+      path: '/api/public/webhooks/whatsapp'
+      fullPath: '/api/public/webhooks/whatsapp'
+      preLoaderRoute: typeof ApiPublicWebhooksWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/payments/webhook': {
@@ -534,11 +554,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/webhooks/whatsapp': {
-      id: '/api/public/webhooks/whatsapp'
-      path: '/api/public/webhooks/whatsapp'
-      fullPath: '/api/public/webhooks/whatsapp'
-      preLoaderRoute: typeof ApiPublicWebhooksWhatsappRouteImport
+    '/api/public/cron/whatsapp-disparos': {
+      id: '/api/public/cron/whatsapp-disparos'
+      path: '/api/public/cron/whatsapp-disparos'
+      fullPath: '/api/public/cron/whatsapp-disparos'
+      preLoaderRoute: typeof ApiPublicCronWhatsappDisparosRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -560,6 +580,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedWhatsappAssistentesRoute: typeof AuthenticatedWhatsappAssistentesRoute
   AuthenticatedWhatsappDisparosRoute: typeof AuthenticatedWhatsappDisparosRoute
+  AuthenticatedWhatsappFluxosRoute: typeof AuthenticatedWhatsappFluxosRoute
   AuthenticatedWhatsappNumerosRoute: typeof AuthenticatedWhatsappNumerosRoute
   AuthenticatedWhatsappTemplatesRoute: typeof AuthenticatedWhatsappTemplatesRoute
 }
@@ -580,6 +601,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
   AuthenticatedWhatsappAssistentesRoute: AuthenticatedWhatsappAssistentesRoute,
   AuthenticatedWhatsappDisparosRoute: AuthenticatedWhatsappDisparosRoute,
+  AuthenticatedWhatsappFluxosRoute: AuthenticatedWhatsappFluxosRoute,
   AuthenticatedWhatsappNumerosRoute: AuthenticatedWhatsappNumerosRoute,
   AuthenticatedWhatsappTemplatesRoute: AuthenticatedWhatsappTemplatesRoute,
 }

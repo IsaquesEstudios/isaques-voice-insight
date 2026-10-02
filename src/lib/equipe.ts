@@ -1,5 +1,8 @@
+type PaginaEquipe = { id: string; nome: string; paths: readonly string[] };
+type SecaoEquipe = { id: string; nome: string; paginas: readonly PaginaEquipe[] };
+
 // Seções do menu e páginas que o administrador pode liberar para cada colaborador.
-export const SECOES_EQUIPE = [
+export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
   {
     id: "ligacao",
     nome: "Ligação",
@@ -31,9 +34,9 @@ export const SECOES_EQUIPE = [
       { id: "outros.configuracoes", nome: "Configurações", paths: ["/configuracoes"] },
     ],
   },
-] as const;
+];
 
-export const PAGINAS_EQUIPE = SECOES_EQUIPE.flatMap((s) => s.paginas);
+export const PAGINAS_EQUIPE: PaginaEquipe[] = SECOES_EQUIPE.flatMap((s) => [...s.paginas]);
 
 /** Conversão das permissões antigas (por grupo) para páginas. */
 const LEGADO: Record<string, string[]> = {
