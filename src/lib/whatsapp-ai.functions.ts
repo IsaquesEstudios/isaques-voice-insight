@@ -12,7 +12,7 @@ const agentSchema = z.object({
   emojiUsage: z.enum(["nunca", "raramente", "frequente"]),
   responseLength: z.enum(["curtas", "medias", "detalhadas"]),
   restrictions: z.string().trim().max(3000),
-  knowledge: z.string().trim().max(30000),
+  knowledge: z.string().trim().max(60000),
 });
 
 const tabelaAusente = (error: { code?: string | null; message?: string | null } | null) => {

@@ -159,7 +159,35 @@ export function WhatsappAgentsSection() {
             </div>
             <Field label="Missão"><Textarea rows={2} value={form.mission} placeholder="Ajudar clientes a escolher o produto ideal." onChange={(e) => setForm({ ...form, mission: e.target.value })} /></Field>
             <Field label="Não deve"><Textarea rows={3} value={form.restrictions} placeholder="Prometer descontos, pedir dados sensíveis..." onChange={(e) => setForm({ ...form, restrictions: e.target.value })} /></Field>
-            <Field label="Inteligência"><Textarea rows={8} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} /></Field>
+            <Field label="Inteligência">
+              <Textarea rows={8} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" asChild>
+                  <label className="cursor-pointer">
+                    <Upload />Importar instruções de arquivo
+                    <input
+                      type="file"
+                      accept=".txt,.md,.docx,.doc,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          const texto = await lerArquivoInstrucoes(file);
+                          if (!texto.trim()) throw new Error("O arquivo não tem texto.");
+                          setForm((atual) => atual ? { ...atual, knowledge: [atual.knowledge.trim(), texto.trim()].filter(Boolean).join("\n\n").slice(0, 60000) } : atual);
+                          toast.success(`Instruções de "${file.name}" adicionadas à inteligência.`);
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Não foi possível ler o arquivo.");
+                        }
+                      }}
+                    />
+                  </label>
+                </Button>
+                <span className="text-xs text-muted-foreground">.txt ou .docx (Word) · {form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
+              </div>
+            </Field>
           </div> : null}
           <DialogFooter><Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button disabled={!form || save.isPending || (geminiStatus.data ? !geminiStatus.data.configured : false)} onClick={() => form && save.mutate(form)}>{save.isPending ? <Loader2 className="animate-spin" /> : null}Salvar assistente</Button></DialogFooter>
         </DialogContent>
