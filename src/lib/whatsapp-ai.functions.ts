@@ -178,3 +178,89 @@ export const setWhatsappConversationTakeover = createServerFn({ method: "POST" }
     if (error) throw new Error(`Não foi possível alterar o atendimento: ${error.message}`);
     return { ok: true as const };
   });
+const AREA_LABEL: Record<string, string> = { suporte: "Suporte", vendas: "Vendas", educacao: "Educação" };
+
+/** Encerra o atendimento: avisa o cliente quem atendeu e devolve a conversa à IA. */
+export const endWhatsappConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ conversationId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const ctx = context as typeof context & { memberName?: string | null; memberRole?: string | null };
+    const { data: conversa } = await chatDb
+      .from("whatsapp_conversas")
+      .select("id, phone_number_id, contato_wa_id")
+      .eq("id", data.conversationId)
+      .eq("user_id", context.userId)
+      .maybeSingle<{ id: string; phone_number_id: string; contato_wa_id: string }>();
+    if (!conversa) throw new Error("Conversa não encontrada.");
+
+    const { data: numero } = await chatDb
+      .from("whatsapp_numeros")
+      .select("waba_id, whatsapp_ai_agent_id")
+      .eq("phone_number_id", conversa.phone_number_id)
+      .eq("user_id", context.userId)
+      .maybeSingle<{ waba_id: string; whatsapp_ai_agent_id: string | null }>();
+    if (!numero) throw new Error("Número não está mais conectado.");
+
+    const { data: controle } = await chatDb
+      .from("whatsapp_ai_conversation_controls")
+      .select("manual_takeover")
+      .eq("conversation_id", conversa.id)
+      .eq("user_id", context.userId)
+      .maybeSingle<{ manual_takeover: boolean }>();
+
+    let atendente = ctx.memberName ?? "nossa equipe";
+    let area = ctx.memberRole ?? "Atendimento";
+    if (numero.whatsapp_ai_agent_id && !controle?.manual_takeover) {
+      const { data: agente } = await chatDb
+        .from("whatsapp_ai_agents")
+        .select("name, area")
+        .eq("id", numero.whatsapp_ai_agent_id)
+        .maybeSingle<{ name: string; area: string }>();
+      if (agente) {
+        atendente = agente.name;
+        area = AREA_LABEL[agente.area] ?? agente.area;
+      }
+    }
+    const texto = `✅ Atendimento encerrado.\nVocê foi atendido(a) por ${atendente} — ${area}.\nObrigado pelo contato! Se precisar de algo, é só enviar uma nova mensagem.`;
+
+    const { data: conta } = await chatDb
+      .from("whatsapp_accounts")
+      .select("access_token")
+      .eq("user_id", context.userId)
+      .eq("waba_id", numero.waba_id)
+      .maybeSingle<{ access_token: string | null }>();
+    if (!conta?.access_token) throw new Error("A autorização da Meta expirou. Conecte o WhatsApp novamente.");
+
+    const res = await fetch(`https://graph.facebook.com/v26.0/${conversa.phone_number_id}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${conta.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: conversa.contato_wa_id, type: "text", text: { body: texto } }),
+    });
+    const json = (await res.json()) as { messages?: { id: string }[]; error?: { message?: string; code?: number } };
+    if (!res.ok) {
+      const codigo = json.error?.code ? ` (código ${json.error.code})` : "";
+      throw new Error(`${json.error?.message ?? "A Meta recusou a mensagem de encerramento."}${codigo}`);
+    }
+
+    const agora = new Date().toISOString();
+    await chatDb.from("whatsapp_mensagens").insert({
+      conversa_id: conversa.id,
+      user_id: context.userId,
+      wa_message_id: json.messages?.[0]?.id ?? null,
+      direcao: "saida",
+      tipo: "text",
+      texto,
+      status: "enviada",
+      criado_em: agora,
+    });
+    await chatDb.from("whatsapp_conversas").update({ ultima_mensagem: texto, ultima_em: agora }).eq("id", conversa.id);
+    // Próximo contato do cliente volta a ser atendido pela IA.
+    await chatDb.from("whatsapp_ai_conversation_controls").upsert({
+      user_id: context.userId,
+      conversation_id: conversa.id,
+      manual_takeover: false,
+    });
+    return { ok: true as const };
+  });
