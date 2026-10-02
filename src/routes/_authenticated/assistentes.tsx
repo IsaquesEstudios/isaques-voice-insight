@@ -1,21 +1,25 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { LivekitAgentsSection } from "@/components/assistants/livekit-agents-section";
+import { WhatsappAgentsSection } from "@/components/assistants/whatsapp-agents-section";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/assistentes")({
+  validateSearch: (search) =>
+    z.object({ aba: z.enum(["voz", "whatsapp"]).optional() }).parse(search),
   head: () => ({
     meta: [
       { title: "Assistentes Virtuais — Omniasyn" },
       {
         name: "description",
-        content:
-          "Crie e gerencie seus agentes de voz na infraestrutura Omniasyn (LiveKit).",
+        content: "Crie e gerencie seus atendentes de IA de voz e de WhatsApp em um só lugar.",
       },
       { property: "og:title", content: "Assistentes Virtuais — Omniasyn" },
       {
         property: "og:description",
-        content: "Crie e gerencie seus agentes de voz na infraestrutura Omniasyn.",
+        content: "Atendentes de IA de voz e de WhatsApp na Omniasyn.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,6 +29,8 @@ export const Route = createFileRoute("/_authenticated/assistentes")({
 });
 
 function AssistentesPage() {
+  const { aba } = Route.useSearch();
+  const navigate = useNavigate({ from: "/assistentes" });
   return (
     <DashboardShell>
       <div className="space-y-6">
@@ -33,11 +39,25 @@ function AssistentesPage() {
             Assistentes Virtuais
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Gerencie os agentes de voz da sua plataforma.
+            Configure todos os seus atendentes de IA: ligações e WhatsApp.
           </p>
         </div>
 
-        <LivekitAgentsSection />
+        <Tabs
+          value={aba ?? "voz"}
+          onValueChange={(v) => navigate({ search: { aba: v as "voz" | "whatsapp" } })}
+        >
+          <TabsList>
+            <TabsTrigger value="voz">Voz (ligações)</TabsTrigger>
+            <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
+          </TabsList>
+          <TabsContent value="voz" className="mt-6">
+            <LivekitAgentsSection />
+          </TabsContent>
+          <TabsContent value="whatsapp" className="mt-6">
+            <WhatsappAgentsSection />
+          </TabsContent>
+        </Tabs>
       </div>
     </DashboardShell>
   );

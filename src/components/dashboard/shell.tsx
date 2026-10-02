@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
+import { Lock } from "lucide-react";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { AssinaturaGate } from "@/components/assinatura-gate";
 import { Topbar } from "@/components/dashboard/topbar";
 import { ReferralClaim } from "@/components/referral-capture";
+import { Button } from "@/components/ui/button";
+import { useMeuAcesso } from "@/hooks/use-meu-acesso";
+import { podeAcessar } from "@/lib/equipe";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (l) => l.pathname });
   const protegido = pathname.startsWith("/whatsapp");
+  const acesso = useMeuAcesso();
+  const liberado = podeAcessar(pathname, acesso.data);
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
@@ -20,7 +26,18 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <ReferralClaim />
           <Topbar />
           <main className="flex-1 p-4 md:p-6 lg:p-8">
-            {protegido ? <AssinaturaGate>{children}</AssinaturaGate> : children}
+            {!liberado ? (
+              <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-24 text-center">
+                <div className="grid h-14 w-14 place-items-center rounded-lg bg-muted text-muted-foreground"><Lock /></div>
+                <p className="font-semibold">Você não tem acesso a esta seção</p>
+                <p className="text-sm text-muted-foreground">Peça ao administrador da conta para liberar.</p>
+                <Button asChild variant="outline"><Link to="/dashboard">Ir para o início</Link></Button>
+              </div>
+            ) : protegido ? (
+              <AssinaturaGate>{children}</AssinaturaGate>
+            ) : (
+              children
+            )}
           </main>
         </SidebarInset>
       </div>

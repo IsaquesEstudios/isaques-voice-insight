@@ -61,10 +61,37 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
       throw new Error("Unauthorized: Invalid token");
     }
 
+    // Colaborador: passa a operar com os dados da conta do administrador.
+    let ownerId = data.user.id;
+    let membro: { nome: string; funcao: string; permissoes: string[] } | null = null;
+    try {
+      const { supabaseAdmin } = await import("./admin.server");
+      const { data: m } = await supabaseAdmin
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .from("equipe_membros" as any)
+        .select("owner_id, nome, funcao, permissoes, ativo")
+        .eq("member_user_id", data.user.id)
+        .maybeSingle();
+      const row = m as unknown as { owner_id: string; nome: string; funcao: string; permissoes: string[]; ativo: boolean } | null;
+      if (row) {
+        if (!row.ativo) throw new Error("Unauthorized: Acesso do colaborador desativado");
+        ownerId = row.owner_id;
+        membro = { nome: row.nome, funcao: row.funcao, permissoes: row.permissoes ?? [] };
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith("Unauthorized")) throw e;
+      // Tabela de equipe ainda não criada: segue como dono da conta.
+    }
+
     return next({
       context: {
         supabase,
-        userId: data.user.id,
+        userId: ownerId,
+        authUserId: data.user.id,
+        isOwner: !membro,
+        memberName: membro?.nome ?? null,
+        memberRole: membro?.funcao ?? null,
+        memberPermissions: membro?.permissoes ?? null,
         claims: { sub: data.user.id, email: data.user.email } as Record<string, unknown>,
       },
     });

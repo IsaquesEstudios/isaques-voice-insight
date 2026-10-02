@@ -69,6 +69,7 @@
     "libphonenumber-js": "^1.13.9",
     "livekit-client": "^2.22.0",
     "lucide-react": "^0.575.0",
+    "mammoth": "^1.13.0",
     "motion": "^13.4.0",
     "nanoid": "^6.0.1",
     "papaparse": "^5.7.0",

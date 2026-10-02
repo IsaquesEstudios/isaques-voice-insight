@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Subscriptions (`assinaturas`) and affiliate tables live in the external DB (chatDb); the Stripe webhook writes them server-side. Why: login and all app data are external.
+- Collaborators: the external auth middleware maps a member login to the owner account (context.userId = owner), so all data stays scoped to the owner; module visibility uses src/lib/equipe.ts. Why: one account, many staff logins.

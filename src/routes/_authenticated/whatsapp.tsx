@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Play, Search, Smartphone, Square, Trash2, UserRound, X } from "lucide-react";
+import { Bot, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -23,7 +23,8 @@ import {
   listarMensagensWhatsapp,
   listarNumerosWhatsapp,
 } from "@/lib/whatsapp.functions";
-import { setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
+import { endWhatsappConversation, setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
+import { AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { salvarCacheImagemWhatsapp } from "@/lib/whatsapp.functions";
 import {
   alternarTagConversa,
@@ -738,6 +739,19 @@ function WhatsappPage() {
     },
     onError: (erro: Error) => toast.error(erro.message),
   });
+  const encerrarAtendimento = useServerFn(endWhatsappConversation);
+  const encerrarMutation = useMutation({
+    mutationFn: () => {
+      if (!selecionada) throw new Error("Selecione uma conversa.");
+      return encerrarAtendimento({ data: { conversationId: selecionada } });
+    },
+    onSuccess: () => {
+      toast.success("Atendimento encerrado e cliente avisado.");
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-mensagens"] });
+    },
+    onError: (erro: Error) => toast.error(erro.message),
+  });
 
 
   const lista = useMemo(() => {
@@ -989,6 +1003,27 @@ function WhatsappPage() {
                         {conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                       </p>
                     </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="outline" size="sm" disabled={encerrarMutation.isPending}>
+                          {encerrarMutation.isPending ? <Loader2 className="animate-spin" /> : <CircleCheck />}
+                          Encerrar atendimento
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Encerrar este atendimento?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            O cliente receberá uma mensagem informando que o atendimento foi encerrado, com o nome do atendente e a área. Se ele escrever de novo, a IA volta a atender.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => encerrarMutation.mutate()}>Encerrar</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                     {possuiIa ? (
                       <Button
                         variant={conversaSelecionada?.manual_takeover ? "secondary" : "outline"}
@@ -1000,6 +1035,7 @@ function WhatsappPage() {
                         {conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
                       </Button>
                     ) : null}
+                    </div>
                   </div>
                   <div className="min-h-0 flex-1">
                     <Virtuoso
