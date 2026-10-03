@@ -17,8 +17,8 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { AlertTriangle, Bold, Bot, Code, Italic, List, ListOrdered, Loader2, MessageSquareText, Play, Plus, Save, Star, Strikethrough, Trash2, Workflow } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowLeft, Bold, Bot, Code, Italic, List, ListOrdered, Loader2, MessageSquareText, Play, Plus, Save, Star, Strikethrough, Trash2, Workflow } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";

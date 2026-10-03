@@ -34,6 +34,8 @@ export function AssinaturaGate({ children }: { children: ReactNode }) {
     queryKey: ["minha-assinatura", env],
     queryFn: () => fn({ data: { environment: env! } }),
     enabled: !!env,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   // Pagamentos ainda não configurados nesta versão: não bloqueia ninguém.
