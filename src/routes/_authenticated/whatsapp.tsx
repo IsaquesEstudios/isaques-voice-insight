@@ -658,6 +658,26 @@ function WhatsappPage() {
     return [...doBanco, ...locais].sort((a, b) => a.criado_em.localeCompare(b.criado_em));
   }, [listaMensagens, pendentes, selecionada]);
 
+  // Avisa quando a Meta informa que uma mensagem enviada não foi entregue.
+  const falhasAvisadas = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const falhas = listaMensagens.filter((m) => m.direcao === "saida" && m.status === "failed");
+    if (!falhasAvisadas.current) {
+      falhasAvisadas.current = new Set(falhas.map((m) => m.id));
+      return;
+    }
+    for (const m of falhas) {
+      if (falhasAvisadas.current.has(m.id)) continue;
+      falhasAvisadas.current.add(m.id);
+      toast.error("Mensagem não entregue", {
+        description:
+          "O contato não fala com você há mais de 24h. Use um modelo aprovado em Disparos para retomar a conversa.",
+        duration: 10000,
+      });
+    }
+  }, [listaMensagens]);
+
+
   const inputImagemRef = useRef<HTMLInputElement>(null);
   const inputDocumentoRef = useRef<HTMLInputElement>(null);
   const gravadorRef = useRef<MediaRecorder | null>(null);
@@ -1080,6 +1100,9 @@ function WhatsappPage() {
                             <span className="mt-1 block text-[10px] text-muted-foreground">
                               {hora(m.criado_em)}
                               {m.status === "enviando" ? " · enviando..." : m.status === "falhou" ? " · não enviada" : ""}
+                              {m.status === "failed" ? (
+                                <span className="font-medium text-destructive"> · não entregue (janela de 24h expirada — use um modelo aprovado)</span>
+                              ) : null}
                             </span>
                           </MessageContent>
                         </Message>
