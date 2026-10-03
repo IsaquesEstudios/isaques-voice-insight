@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CreditCard, ExternalLink } from "lucide-react";
+import { CreditCard, ExternalLink, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +45,7 @@ export function FaturamentoSection() {
   return (
     <Card className="border-border bg-card/20 backdrop-blur-2xl">
       <CardHeader>
-        <CardTitle className="text-base font-semibold">Faturamento</CardTitle>
+        <CardTitle className="text-base font-semibold">Assinatura</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <PaymentTestModeBanner />
@@ -70,10 +70,19 @@ export function FaturamentoSection() {
           )}
         </div>
         {checkout && !ativa ? (
-          <StripeEmbeddedCheckout
-            priceId={PLANO_PADRAO}
-            returnUrl={`${window.location.origin}/configuracoes?checkout=ok`}
-          />
+          <div className="fixed inset-0 z-50 bg-background">
+            <div className="absolute right-4 top-4 z-10">
+              <Button variant="outline" onClick={() => setCheckout(false)}>
+                <X />Fechar
+              </Button>
+            </div>
+            <div className="h-full overflow-auto">
+              <StripeEmbeddedCheckout
+                priceId={PLANO_PADRAO}
+                returnUrl={`${window.location.origin}/configuracoes?checkout=ok`}
+              />
+            </div>
+          </div>
         ) : null}
       </CardContent>
     </Card>
