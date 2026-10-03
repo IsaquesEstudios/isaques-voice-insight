@@ -63,8 +63,6 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         ui_mode: "embedded_page",
         return_url: data.returnUrl,
         customer: customerId,
-        automatic_tax: { enabled: true },
-        customer_update: { address: "auto" },
         metadata: { userId, managed_payments: "false" },
         ...(isRecurring && { subscription_data: { metadata: { userId } } }),
       });
