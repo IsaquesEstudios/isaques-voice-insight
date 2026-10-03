@@ -17,14 +17,16 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { AlertTriangle, ArrowLeft, Bold, Bot, Code, Italic, List, ListOrdered, Loader2, MessageSquareText, Play, Plus, Save, Star, Strikethrough, Trash2, Workflow } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Bold, Bot, Code, Italic, List, ListOrdered, Loader2, MessageSquareText, Play, Plus, Phone, Save, Settings, Star, Strikethrough, Trash2, Workflow } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -283,7 +285,7 @@ function FluxosPage() {
               key={selecionado}
               fluxo={atual}
               membros={fluxos.data?.membros ?? []}
-              numeros={(numeros.data ?? []).map((n) => ({ id: n.phone_number_id, nome: n.display_phone_number ?? n.verified_name ?? n.phone_number_id }))}
+              numeros={(numeros.data ?? []).map((n) => ({ id: n.phone_number_id, nome: n.display_phone_number ?? n.verified_name ?? n.phone_number_id, ia: !!n.whatsapp_ai_agent_id }))}
               onSalvo={(id) => setSelecionado(id)}
               onExcluido={() => setSelecionado(null)}
               onVoltar={() => setSelecionado(null)}
@@ -305,7 +307,7 @@ function Editor({
 }: {
   fluxo: { id: string; nome: string; ativo: boolean; numeros: string[]; definicao: FluxoDefinicao } | null;
   membros: { id: string; nome: string; funcao: string }[];
-  numeros: { id: string; nome: string }[];
+  numeros: { id: string; nome: string; ia: boolean }[];
   onSalvo: (id: string) => void;
   onExcluido: () => void;
   onVoltar: () => void;
@@ -320,6 +322,8 @@ function Editor({
   const [nodes, setNodes, onNodesChange] = useNodesState<RFNode>(def.nodes.map((n) => ({ ...n, data: { ...n.data } })) as RFNode[]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(def.edges.map((e) => ({ ...e, sourceHandle: e.sourceHandle ?? undefined })));
   const [selId, setSelId] = useState<string | null>(null);
+  const [confirmarIa, setConfirmarIa] = useState<string | null>(null);
+  const [confirmarExcluir, setConfirmarExcluir] = useState(false);
 
   const nodesView = useMemo(() => nodes.map((n) => (n.type === "menu" ? { ...n, data: { ...n.data, __membros: membros } } : n)), [nodes, membros]);
   const sel = nodes.find((n) => n.id === selId) ?? null;
@@ -368,41 +372,74 @@ function Editor({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const alternarNumero = (id: string, comIa: boolean) => {
+    if (nums.includes(id)) {
+      const prox = nums.filter((x) => x !== id);
+      setNums(prox);
+      setAtivo(prox.length > 0);
+      return;
+    }
+    if (comIa) return setConfirmarIa(id);
+    setNums([...nums, id]);
+    setAtivo(true);
+  };
+
+  const blocos: { tipo: TipoNo; icone: typeof Play; desc: string }[] = [
+    { tipo: "mensagem", icone: MessageSquareText, desc: "Envia um texto formatado ao cliente." },
+    { tipo: "menu", icone: ListOrdered, desc: "Opções numeradas que levam a pessoas ou blocos." },
+    { tipo: "ia", icone: Bot, desc: "A IA escolhe o atendente pela resposta do cliente." },
+    { tipo: "avaliacao", icone: Star, desc: "Pede uma nota de 1 a 10 ao final." },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col gap-3 bg-background p-3">
-      <Card className="border-border/60 bg-card/70">
-        <CardContent className="flex flex-wrap items-end gap-4 p-3">
+    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+      <header className="flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-card/70 px-3">
+        <div className="flex items-center gap-2">
+          <Button disabled={salvarM.isPending} onClick={() => salvarM.mutate()}>{salvarM.isPending ? <Loader2 className="animate-spin" /> : <Save />}Salvar</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline"><Settings />Configurações</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="z-[60] w-56">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger><Phone className="mr-2 h-4 w-4" />Números ({nums.length})</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="z-[60] w-64">
+                  {numeros.length === 0 ? <p className="px-2 py-1.5 text-sm text-muted-foreground">Nenhum número conectado</p> : null}
+                  {numeros.map((n) => (
+                    <DropdownMenuCheckboxItem
+                      key={n.id}
+                      checked={nums.includes(n.id)}
+                      onSelect={(e) => e.preventDefault()}
+                      onCheckedChange={() => alternarNumero(n.id, n.ia)}
+                    >
+                      <span className="flex-1">{n.nome}</span>
+                      {n.ia ? <Bot className="ml-2 h-3.5 w-3.5 text-muted-foreground" /> : null}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              {fluxo ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmarExcluir(true)}>
+                    <Trash2 className="mr-2 h-4 w-4" />Excluir fluxo
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <span className={cn("ml-1 rounded-full px-2 py-0.5 text-xs", ativo ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>
+            {ativo ? `Ativo em ${nums.length} número(s)` : "Sem números — inativo"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input aria-label="Nome do fluxo" className="h-9 w-56" value={nome} onChange={(e) => setNome(e.target.value)} />
           <Button variant="ghost" onClick={onVoltar}><ArrowLeft />Voltar</Button>
-          <div className="min-w-[200px] flex-1 space-y-1.5"><Label>Nome do fluxo</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} /></div>
-          <div className="space-y-1.5">
-            <Label>Números</Label>
-            <div className="flex flex-wrap gap-3">
-              {numeros.length === 0 ? <span className="text-sm text-muted-foreground">Nenhum número conectado</span> : null}
-              {numeros.map((n) => (
-                <label key={n.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={nums.includes(n.id)} onCheckedChange={(c) => setNums(c ? [...nums, n.id] : nums.filter((x) => x !== n.id))} />
-                  {n.nome}
-                </label>
-              ))}
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm"><Switch checked={ativo} onCheckedChange={setAtivo} />Ativo</label>
-          <div className="flex gap-2">
-            {fluxo ? <Button variant="outline" size="icon" aria-label="Excluir fluxo" disabled={excluirM.isPending} onClick={() => confirm("Excluir este fluxo?") && excluirM.mutate()}><Trash2 /></Button> : null}
-            <Button disabled={salvarM.isPending} onClick={() => salvarM.mutate()}>{salvarM.isPending ? <Loader2 className="animate-spin" /> : <Save />}Salvar</Button>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      </header>
 
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => adicionar("mensagem")}><MessageSquareText />Mensagem automática</Button>
-        <Button size="sm" variant="outline" onClick={() => adicionar("menu")}><ListOrdered />Menu de opções</Button>
-        <Button size="sm" variant="outline" onClick={() => adicionar("ia")}><Bot />Direcionar por IA</Button>
-        <Button size="sm" variant="outline" onClick={() => adicionar("avaliacao")}><Star />Avaliação</Button>
-      </div>
-
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_360px]">
-        <div className="min-h-[400px] overflow-hidden rounded-xl border border-border/60 bg-muted/20">
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[1fr_280px]">
+        <div className="min-h-[400px] bg-muted/20">
           <ReactFlow
             nodes={nodesView}
             edges={edges}
@@ -411,7 +448,6 @@ function Editor({
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             onNodeClick={(_, n) => setSelId(n.id)}
-            onPaneClick={() => setSelId(null)}
             deleteKeyCode={["Backspace", "Delete"]}
             onNodesDelete={(ds) => ds.some((d) => d.type === "inicio") && toast.error("O bloco de início não pode ser removido.")}
             fitView
@@ -420,19 +456,27 @@ function Editor({
             <Controls />
           </ReactFlow>
         </div>
+        <aside className="space-y-2 overflow-auto border-l border-border/60 bg-card/70 p-3">
+          <p className="px-1 text-sm font-semibold">Adicionar bloco</p>
+          {blocos.map((b) => (
+            <button key={b.tipo} onClick={() => adicionar(b.tipo)} className="flex w-full items-start gap-3 rounded-lg border border-border/60 bg-background p-3 text-left transition hover:border-primary/60">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><b.icone className="h-4 w-4" /></div>
+              <div>
+                <p className="text-sm font-medium">{TITULOS[b.tipo]}</p>
+                <p className="text-xs text-muted-foreground">{b.desc}</p>
+              </div>
+            </button>
+          ))}
+          <p className="px-1 pt-2 text-xs text-muted-foreground">Ligue os blocos arrastando da bolinha da direita até o próximo. Clique em um bloco para editar.</p>
+        </aside>
+      </div>
 
-        <Card className="min-h-0 overflow-auto border-border/60 bg-card/70">
-          <CardContent className="space-y-4 p-4">
-            {!sel ? (
-              <p className="text-sm text-muted-foreground">Clique em um bloco para editar. Ligue os blocos arrastando da bolinha da direita para o próximo bloco.</p>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">{TITULOS[sel.type as TipoNo]}</p>
-                  {sel.type !== "inicio" ? (
-                    <Button size="icon" variant="ghost" aria-label="Remover bloco" onClick={() => { setNodes((ns) => ns.filter((n) => n.id !== sel.id)); setEdges((es) => es.filter((e) => e.source !== sel.id && e.target !== sel.id)); setSelId(null); }}><Trash2 /></Button>
-                  ) : null}
-                </div>
+      <Dialog open={!!sel} onOpenChange={(o) => !o && setSelId(null)}>
+        <DialogContent className="z-[60] max-h-[90vh] overflow-auto sm:max-w-xl">
+          {sel ? (
+            <>
+              <DialogHeader><DialogTitle>{TITULOS[sel.type as TipoNo]}</DialogTitle></DialogHeader>
+              <div className="space-y-4">
                 {sel.type === "inicio" ? <p className="text-sm text-muted-foreground">Ponto de partida: toda nova conversa (ou depois de encerrar o atendimento) começa aqui.</p> : null}
                 {sel.type === "mensagem" ? <EditorMensagem value={String(sel.data.texto ?? "")} onChange={(texto) => atualizar({ texto })} /> : null}
                 {sel.type === "menu" ? <EditorMenu data={sel.data} membros={membros} onChange={atualizar} /> : null}
@@ -454,11 +498,43 @@ function Editor({
                     <p className="text-xs text-muted-foreground">O cliente responde com uma nota de 1 a 10, que fica ligada ao atendente e aparece na página Equipe.</p>
                   </div>
                 ) : null}
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              </div>
+              <DialogFooter className="gap-2">
+                {sel.type !== "inicio" ? (
+                  <Button variant="outline" className="text-destructive" onClick={() => { setNodes((ns) => ns.filter((n) => n.id !== sel.id)); setEdges((es) => es.filter((e) => e.source !== sel.id && e.target !== sel.id)); setSelId(null); }}><Trash2 />Remover bloco</Button>
+                ) : null}
+                <Button onClick={() => setSelId(null)}>Concluir</Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!confirmarIa} onOpenChange={(o) => !o && setConfirmarIa(null)}>
+        <AlertDialogContent className="z-[60]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Este número tem atendimento por IA</AlertDialogTitle>
+            <AlertDialogDescription>A IA deste número será substituída por este fluxo. O fluxo passa a responder primeiro as novas conversas.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (confirmarIa) { setNums([...nums, confirmarIa]); setAtivo(true); } setConfirmarIa(null); }}>Usar o fluxo</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmarExcluir} onOpenChange={setConfirmarExcluir}>
+        <AlertDialogContent className="z-[60]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir este fluxo?</AlertDialogTitle>
+            <AlertDialogDescription>Essa ação não pode ser desfeita.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => excluirM.mutate()}>Excluir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
