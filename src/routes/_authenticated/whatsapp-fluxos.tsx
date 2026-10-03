@@ -232,9 +232,6 @@ function FluxosPage() {
   const [selecionado, setSelecionado] = useState<string | "novo" | null>(null);
 
   const lista = fluxos.data?.fluxos ?? [];
-  useEffect(() => {
-    if (selecionado === null && lista.length) setSelecionado(lista[0].id);
-  }, [lista, selecionado]);
   const atual = lista.find((f) => f.id === selecionado) ?? null;
 
   return (
@@ -254,45 +251,45 @@ function FluxosPage() {
           <Card><CardContent className="p-8 text-center text-sm text-destructive">{(fluxos.error as Error).message}</CardContent></Card>
         ) : fluxos.data?.pendenteSql ? (
           <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Os fluxos ainda não foram ativados no banco de dados. Rode o arquivo de configuração dos fluxos no seu banco externo.</CardContent></Card>
+        ) : lista.length === 0 ? (
+          <Card className="border-border/60 bg-card/70">
+            <CardContent className="flex flex-col items-center gap-3 p-12 text-center">
+              <div className="grid h-14 w-14 place-items-center rounded-lg bg-primary/10 text-primary"><Workflow /></div>
+              <p className="font-semibold">Crie seu primeiro fluxo</p>
+              <p className="max-w-md text-sm text-muted-foreground">O fluxo responde antes da IA. Quando ele direciona o cliente para alguém da Equipe, essa pessoa assume a conversa.</p>
+            </CardContent>
+          </Card>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-            <Card className="h-fit border-border/60 bg-card/70 p-2">
-              {lista.length === 0 && selecionado !== "novo" ? (
-                <p className="p-3 text-sm text-muted-foreground">Nenhum fluxo ainda.</p>
-              ) : null}
-              {lista.map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => setSelecionado(f.id)}
-                  className={cn("flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm", selecionado === f.id ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted")}
-                >
-                  <span className="truncate">{f.nome}</span>
-                  <span className={cn("h-2 w-2 shrink-0 rounded-full", f.ativo ? "bg-success" : "bg-muted-foreground/40")} />
-                </button>
-              ))}
-            </Card>
-            {selecionado ? (
-              <ReactFlowProvider>
-                <Editor
-                  key={selecionado}
-                  fluxo={atual}
-                  membros={fluxos.data?.membros ?? []}
-                  numeros={(numeros.data ?? []).map((n) => ({ id: n.phone_number_id, nome: n.display_phone_number ?? n.verified_name ?? n.phone_number_id }))}
-                  onSalvo={(id) => setSelecionado(id)}
-                  onExcluido={() => setSelecionado(null)}
-                />
-              </ReactFlowProvider>
-            ) : (
-              <Card className="border-border/60 bg-card/70">
-                <CardContent className="flex flex-col items-center gap-3 p-12 text-center">
-                  <div className="grid h-14 w-14 place-items-center rounded-lg bg-primary/10 text-primary"><Workflow /></div>
-                  <p className="font-semibold">Crie seu primeiro fluxo</p>
-                  <p className="max-w-md text-sm text-muted-foreground">O fluxo responde antes da IA. Quando ele direciona o cliente para alguém da Equipe, essa pessoa assume a conversa.</p>
-                </CardContent>
-              </Card>
-            )}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {lista.map((f) => (
+              <button key={f.id} onClick={() => setSelecionado(f.id)} className="text-left">
+                <Card className="border-border/60 bg-card/70 transition hover:border-primary/60">
+                  <CardContent className="flex items-center gap-3 p-4">
+                    <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary"><Workflow className="h-5 w-5" /></div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{f.nome}</p>
+                      <p className="text-xs text-muted-foreground">{f.ativo ? "Ativo" : "Inativo"} · {f.numeros.length} número(s)</p>
+                    </div>
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", f.ativo ? "bg-success" : "bg-muted-foreground/40")} />
+                  </CardContent>
+                </Card>
+              </button>
+            ))}
           </div>
         )}
+        {selecionado ? (
+          <ReactFlowProvider>
+            <Editor
+              key={selecionado}
+              fluxo={atual}
+              membros={fluxos.data?.membros ?? []}
+              numeros={(numeros.data ?? []).map((n) => ({ id: n.phone_number_id, nome: n.display_phone_number ?? n.verified_name ?? n.phone_number_id }))}
+              onSalvo={(id) => setSelecionado(id)}
+              onExcluido={() => setSelecionado(null)}
+              onVoltar={() => setSelecionado(null)}
+            />
+          </ReactFlowProvider>
+        ) : null}
       </div>
     </DashboardShell>
   );
@@ -304,12 +301,14 @@ function Editor({
   numeros,
   onSalvo,
   onExcluido,
+  onVoltar,
 }: {
   fluxo: { id: string; nome: string; ativo: boolean; numeros: string[]; definicao: FluxoDefinicao } | null;
   membros: { id: string; nome: string; funcao: string }[];
   numeros: { id: string; nome: string }[];
   onSalvo: (id: string) => void;
   onExcluido: () => void;
+  onVoltar: () => void;
 }) {
   const qc = useQueryClient();
   const salvar = useServerFn(salvarFluxoWhatsapp);
@@ -370,9 +369,10 @@ function Editor({
   });
 
   return (
-    <div className="space-y-3">
+    <div className="fixed inset-0 z-50 flex flex-col gap-3 bg-background p-3">
       <Card className="border-border/60 bg-card/70">
-        <CardContent className="flex flex-wrap items-end gap-4 p-4">
+        <CardContent className="flex flex-wrap items-end gap-4 p-3">
+          <Button variant="ghost" onClick={onVoltar}><ArrowLeft />Voltar</Button>
           <div className="min-w-[200px] flex-1 space-y-1.5"><Label>Nome do fluxo</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} /></div>
           <div className="space-y-1.5">
             <Label>Números</Label>
@@ -401,8 +401,8 @@ function Editor({
         <Button size="sm" variant="outline" onClick={() => adicionar("avaliacao")}><Star />Avaliação</Button>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[1fr_340px]">
-        <div className="h-[calc(100dvh-22rem)] min-h-[480px] overflow-hidden rounded-xl border border-border/60 bg-background">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_360px]">
+        <div className="min-h-[400px] overflow-hidden rounded-xl border border-border/60 bg-muted/20">
           <ReactFlow
             nodes={nodesView}
             edges={edges}
@@ -416,12 +416,12 @@ function Editor({
             onNodesDelete={(ds) => ds.some((d) => d.type === "inicio") && toast.error("O bloco de início não pode ser removido.")}
             fitView
           >
-            <Background />
+            <Background gap={20} />
             <Controls />
           </ReactFlow>
         </div>
 
-        <Card className="h-fit border-border/60 bg-card/70">
+        <Card className="min-h-0 overflow-auto border-border/60 bg-card/70">
           <CardContent className="space-y-4 p-4">
             {!sel ? (
               <p className="text-sm text-muted-foreground">Clique em um bloco para editar. Ligue os blocos arrastando da bolinha da direita para o próximo bloco.</p>
