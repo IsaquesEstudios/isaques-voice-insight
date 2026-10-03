@@ -79,15 +79,14 @@ export function FaturamentoSection() {
               className="relative max-h-[90vh] w-full max-w-4xl overflow-auto rounded-2xl bg-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="absolute right-4 top-4 z-10">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="border-border bg-white text-foreground hover:bg-white/80"
+              <div className="sticky top-0 z-20 flex justify-end bg-white/95 px-4 py-3">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white shadow hover:bg-neutral-700"
                   onClick={() => setCheckout(false)}
                 >
-                  <X />Fechar
-                </Button>
+                  <X className="h-4 w-4" />Fechar
+                </button>
               </div>
               <StripeEmbeddedCheckout
                 priceId={PLANO_PADRAO}
