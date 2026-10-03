@@ -112,18 +112,33 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
     // Com e-mail, o colaborador recebe um convite para criar a senha e entrar no painel.
     let memberUserId = atual?.member_user_id ?? null;
     let convidado = false;
+    let linkConvite: string | null = null;
     if (email && !memberUserId) {
       const { data: convite, error } = await banco.auth.admin.inviteUserByEmail(email, {
         redirectTo: data.redirectTo,
       });
-      if (error) {
-        throw new Error(
-          /already|registered|exists/i.test(error.message)
-            ? "Este e-mail já tem uma conta no painel. Use outro e-mail para o colaborador."
-            : `Não foi possível enviar o convite: ${error.message}`,
-        );
+      const msg = error ? String(error.message ?? "") : "";
+      if (error && /already|registered|exists/i.test(msg)) {
+        throw new Error("Este e-mail já tem uma conta no painel. Use outro e-mail para o colaborador.");
       }
-      memberUserId = convite.user?.id ?? null;
+      if (error) {
+        // O envio de e-mail falhou (ex.: servidor de e-mail do banco não configurado ou limite atingido).
+        // Gera o link de convite para o administrador repassar manualmente.
+        console.error("inviteUserByEmail falhou", { status: (error as { status?: number }).status, code: (error as { code?: string }).code, msg });
+        const { data: gerado, error: erroLink } = await banco.auth.admin.generateLink({
+          type: "invite",
+          email,
+          options: { redirectTo: data.redirectTo },
+        });
+        if (erroLink || !gerado?.user) {
+          const det = String(erroLink?.message || msg || "").replace(/^\{\}$/, "");
+          throw new Error(`Não foi possível criar o acesso do colaborador${det ? `: ${det}` : ". Verifique o envio de e-mails do banco."}`);
+        }
+        memberUserId = gerado.user.id;
+        linkConvite = gerado.properties?.action_link ?? null;
+      } else {
+        memberUserId = convite.user?.id ?? null;
+      }
       convidado = true;
     }
 
@@ -141,7 +156,7 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
       ? await banco.from("equipe_membros").update(registro).eq("id", data.id).eq("owner_id", context.userId)
       : await banco.from("equipe_membros").insert(registro);
     if (error) throw new Error(`Não foi possível salvar: ${error.message}`);
-    return { ok: true as const, convidado };
+    return { ok: true as const, convidado: convidado && !linkConvite, linkConvite };
   });
 
 export const excluirMembroEquipe = createServerFn({ method: "POST" })
