@@ -14,7 +14,7 @@ export function StripeEmbeddedCheckout({ priceId, returnUrl }: { priceId: string
   }, [criar, priceId, returnUrl]);
 
   return (
-    <div id="checkout">
+    <div id="checkout" className="w-full">
       <EmbeddedCheckoutProvider stripe={getStripe()} options={{ fetchClientSecret }}>
         <EmbeddedCheckout />
       </EmbeddedCheckoutProvider>
