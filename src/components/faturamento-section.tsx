@@ -45,7 +45,7 @@ export function FaturamentoSection() {
   return (
     <Card className="border-border bg-card/20 backdrop-blur-2xl">
       <CardHeader>
-        <CardTitle className="text-base font-semibold">Faturamento</CardTitle>
+        <CardTitle className="text-base font-semibold">Assinatura</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <PaymentTestModeBanner />

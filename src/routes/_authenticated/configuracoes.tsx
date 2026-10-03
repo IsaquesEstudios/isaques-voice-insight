@@ -38,7 +38,7 @@ const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "empresa", label: "Empresa", icon: Building2 },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
   { id: "notificacoes", label: "Notificações", icon: Bell },
-  { id: "faturamento", label: "Faturamento", icon: CreditCard },
+  { id: "faturamento", label: "Assinatura", icon: CreditCard },
 ];
 
 function ConfiguracoesPage() {
