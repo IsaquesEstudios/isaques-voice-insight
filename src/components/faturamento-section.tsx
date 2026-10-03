@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -69,8 +70,8 @@ export function FaturamentoSection() {
             </Button>
           )}
         </div>
-        {checkout && !ativa ? (
-          <div className="fixed inset-0 z-50 bg-background">
+        {checkout && !ativa ? createPortal(
+          <div className="fixed inset-0 z-[100] bg-background">
             <div className="absolute right-4 top-4 z-10">
               <Button variant="outline" onClick={() => setCheckout(false)}>
                 <X />Fechar
@@ -82,7 +83,8 @@ export function FaturamentoSection() {
                 returnUrl={`${window.location.origin}/configuracoes?checkout=ok`}
               />
             </div>
-          </div>
+          </div>,
+          document.body,
         ) : null}
       </CardContent>
     </Card>
