@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Message, MessageContent } from "@/components/ai-elements/message";
 import { PromptInput, PromptInputBody, PromptInputFooter, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Textarea } from "@/components/ui/textarea";
 import { getSupabaseBrowser } from "@/integrations/supabase/browser";
@@ -1064,41 +1063,38 @@ function WhatsappPage() {
                       }}
                       itemContent={(_i, m) => (
                         <div className="px-4 py-1.5">
-                        <Message from={m.direcao === "saida" ? "user" : "assistant"}>
-                          <MessageContent className={m.direcao === "entrada" ? "rounded-lg bg-muted px-4 py-3" : ""}>
+                        <div className={`flex w-full ${m.direcao === "saida" ? "justify-end" : "justify-start"}`}>
+                          <div className={`relative w-fit max-w-[85%] min-w-0 px-3 py-2 text-sm shadow-sm sm:max-w-[75%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
                             {m.media_id ? (
                               <div className="mb-1">
                                 <MidiaMensagem mensagem={m} />
                               </div>
                             ) : null}
                             {m.tipo === "audio" && !m.media_id ? (
-                              <span className="flex min-w-56 items-center gap-2 py-1 text-xs text-muted-foreground">
-                                <Mic className="h-4 w-4 text-primary" />
+                              <span className="flex min-w-56 items-center gap-2 py-1 text-xs">
+                                <Mic className="h-4 w-4" />
                                 Áudio recebido sem arquivo disponível
                               </span>
                             ) : !(m.tipo === "audio" && /^\s*\[?audio\]?\s*$/i.test(m.texto ?? "")) ? (
                               <span className="whitespace-pre-wrap break-words">{m.texto}</span>
                             ) : null}
-                            <span className="mt-1 block text-[10px] text-muted-foreground">
+                            <span className={`ml-3 inline-flex items-center whitespace-nowrap align-bottom text-[10px] ${m.direcao === "saida" ? "text-whatsapp-meta" : "text-muted-foreground"}`}>
                               {hora(m.criado_em)}
                               {m.status === "enviando" ? " · enviando..." : ""}
-                              {m.status === "falhou" ? (
-                                <span className="font-medium text-destructive"> · não enviada</span>
-                              ) : null}
-                              {m.status === "failed" ? (
-                                <span className="font-medium text-destructive">
-                                  {" · não entregue (janela de 24h expirada — use um modelo aprovado)"}
-                                </span>
-                              ) : null}
                               {m.direcao === "saida" && (m.status === "sent" || m.status === "delivered") ? (
-                                <Check className="ml-1 inline h-3 w-3" />
+                                <CheckCheck className="ml-1 size-3.5" />
                               ) : null}
                               {m.direcao === "saida" && (m.status === "read") ? (
-                                <CheckCheck className="ml-1 inline h-3 w-3 text-primary" />
+                                <CheckCheck className="ml-1 size-3.5 text-primary" />
                               ) : null}
                             </span>
-                          </MessageContent>
-                        </Message>
+                            {m.status === "falhou" || m.status === "failed" ? (
+                              <span className="mt-1 block break-words text-right text-[11px] font-medium text-destructive">
+                                {m.status === "falhou" ? "não enviada" : "não entregue (janela de 24h expirada — use um modelo aprovado)"}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                         </div>
                       )}
                     />
