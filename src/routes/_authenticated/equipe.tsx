@@ -76,7 +76,10 @@ function EquipePage() {
         },
       }),
     onSuccess: (r) => {
-      toast.success(r.convidado ? "Colaborador salvo. Enviamos um convite por e-mail para ele criar a senha." : "Colaborador salvo.");
+      if (r.linkConvite) {
+        void navigator.clipboard?.writeText(r.linkConvite).catch(() => null);
+        toast.success("Colaborador salvo. Não conseguimos enviar o e-mail, então copiamos o link de acesso: envie para ele pelo WhatsApp.", { duration: 12000 });
+      } else toast.success(r.convidado ? "Colaborador salvo. Enviamos um convite por e-mail para ele criar a senha." : "Colaborador salvo.");
       setForm(null);
       qc.invalidateQueries({ queryKey: ["equipe"] });
     },
