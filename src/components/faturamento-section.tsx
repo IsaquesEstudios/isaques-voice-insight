@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CreditCard, ExternalLink, X } from "lucide-react";
@@ -27,14 +27,30 @@ export function FaturamentoSection() {
   const assinaturaFn = useServerFn(getMinhaAssinatura);
   const portalFn = useServerFn(createPortalSession);
   const [checkout, setCheckout] = useState(false);
+  const qc = useQueryClient();
+  const [voltouDoPagamento] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("checkout") === "ok",
+  );
 
   const assinatura = useQuery({
     queryKey: ["minha-assinatura", env],
     queryFn: () => assinaturaFn({ data: { environment: env! } }),
     enabled: !!env,
+    staleTime: 0,
+    // Após o pagamento, o Stripe avisa o servidor em alguns segundos: consulta até liberar.
+    refetchInterval: (q) => (voltouDoPagamento && !temAcesso(q.state.data ?? null) ? 2000 : false),
   });
 
   const ativa = temAcesso(assinatura.data ?? null);
+  const jaAtiva = useRef(ativa);
+  useEffect(() => {
+    if (ativa && !jaAtiva.current) {
+      // Assinatura acabou de ser liberada: atualiza todas as páginas.
+      qc.invalidateQueries();
+      if (voltouDoPagamento) toast.success("Assinatura ativa! Todas as seções foram liberadas.");
+    }
+    jaAtiva.current = ativa;
+  }, [ativa, qc, voltouDoPagamento]);
 
   const abrirPortal = async () => {
     if (!env) return;
