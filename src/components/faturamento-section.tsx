@@ -71,17 +71,24 @@ export function FaturamentoSection() {
           )}
         </div>
         {checkout && !ativa ? createPortal(
-          <div className="fixed inset-0 z-[100] overflow-auto bg-white">
-            <div className="fixed right-4 top-4 z-10">
-              <Button
-                variant="outline"
-                className="border-border bg-white text-foreground hover:bg-white/80"
-                onClick={() => setCheckout(false)}
-              >
-                <X />Fechar
-              </Button>
-            </div>
-            <div className="mx-auto flex min-h-full w-full max-w-4xl items-center justify-center">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onClick={() => setCheckout(false)}
+          >
+            <div
+              className="relative max-h-[90vh] w-full max-w-4xl overflow-auto rounded-2xl bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="absolute right-4 top-4 z-10">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-border bg-white text-foreground hover:bg-white/80"
+                  onClick={() => setCheckout(false)}
+                >
+                  <X />Fechar
+                </Button>
+              </div>
               <StripeEmbeddedCheckout
                 priceId={PLANO_PADRAO}
                 returnUrl={`${window.location.origin}/configuracoes?checkout=ok`}
