@@ -132,7 +132,7 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
         });
         if (erroLink || !gerado?.user) {
           const det = String(erroLink?.message || msg || "").replace(/^\{\}$/, "");
-          throw new Error(`Não foi possível criar o acesso do colaborador${det ? `: ${det}` : ". Verifique o envio de e-mails do banco."}`);
+          throw new Error(`Não foi possível criar o acesso do colaborador${det ? `: ${det}` : ". O banco recusou criar o login (erro interno ao salvar o novo usuário)."}`);
         }
         memberUserId = gerado.user.id;
         linkConvite = gerado.properties?.action_link ?? null;
