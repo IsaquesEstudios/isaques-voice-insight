@@ -370,7 +370,7 @@ async function processarEvento(body: string) {
 
         if (
           !tratadoPeloFluxo &&
-          (mensagem.type === "text" || mensagem.type === "audio") &&
+          (mensagem.type === "text" || mensagem.type === "audio" || mensagem.type === "image") &&
           mensagem.id &&
           numero.whatsapp_ai_agent_id
         ) {
