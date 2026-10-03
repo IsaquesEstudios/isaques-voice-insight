@@ -69,7 +69,7 @@ async function responderComIa(input: {
           .maybeSingle(),
         chatDb
           .from("whatsapp_ai_agents")
-          .select("name, area, mission, tone, emoji_usage, response_length, restrictions, knowledge")
+          .select("name, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge")
           .eq("id", input.agentId)
           .eq("user_id", input.userId)
           .maybeSingle(),
@@ -118,7 +118,7 @@ async function responderComIa(input: {
 
     let { data: history, error: historyError }: { data: unknown[] | null; error: { message: string } | null } = await chatDb
       .from("whatsapp_mensagens")
-      .select("direcao, texto, tipo, media_id, media_mime")
+      .select("direcao, texto, tipo, media_id, media_mime, criado_em")
       .eq("conversa_id", input.conversationId)
       .eq("user_id", input.userId)
       .order("criado_em", { ascending: false })
@@ -126,7 +126,7 @@ async function responderComIa(input: {
     if (historyError) {
       ({ data: history, error: historyError } = await chatDb
         .from("whatsapp_mensagens")
-        .select("direcao, texto")
+        .select("direcao, texto, criado_em")
         .eq("conversa_id", input.conversationId)
         .eq("user_id", input.userId)
         .order("criado_em", { ascending: false })
@@ -140,9 +140,20 @@ async function responderComIa(input: {
       tipo?: string | null;
       media_id?: string | null;
       media_mime?: string | null;
+      criado_em?: string | null;
       media?: { kind: "audio" | "image"; mimeType: string; data: string };
     };
-    const ordered = [...((history ?? []) as Hist[])].reverse();
+    const todas = [...((history ?? []) as Hist[])].reverse();
+    // Conversa nova: depois de "Atendimento encerrado" ou de 24h sem mensagens.
+    let inicio = 0;
+    for (let i = 1; i < todas.length; i++) {
+      const ant = Date.parse(todas[i - 1].criado_em ?? "");
+      const atual = Date.parse(todas[i].criado_em ?? "");
+      if (!Number.isNaN(ant) && !Number.isNaN(atual) && atual - ant > 24 * 60 * 60 * 1000) inicio = i;
+      if (todas[i - 1].direcao !== "entrada" && (todas[i - 1].texto ?? "").includes("Atendimento encerrado")) inicio = i;
+    }
+    const ordered = todas.slice(inicio);
+    const jaCumprimentou = ordered.some((m) => m.direcao !== "entrada");
 
     // Áudios e imagens recebidos desde a última resposta: baixa da Meta e envia ao Gemini.
     let lastOut = -1;
@@ -183,6 +194,7 @@ async function responderComIa(input: {
       apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
       agent,
       history: ordered,
+      jaCumprimentou,
     });
 
     const sendResponse = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
