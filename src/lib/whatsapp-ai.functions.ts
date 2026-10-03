@@ -11,6 +11,7 @@ const agentSchema = z.object({
   tone: z.enum(["acolhedor", "formal", "descontraido", "tecnico"]),
   emojiUsage: z.enum(["nunca", "raramente", "frequente"]),
   responseLength: z.enum(["curtas", "medias", "detalhadas"]),
+  language: z.enum(["pt-BR", "en", "es", "fr", "it", "de"]).default("pt-BR"),
   restrictions: z.string().trim().max(3000),
   knowledge: z.string().trim().max(60000),
 });
@@ -51,7 +52,7 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       mission: data.mission,
       tone: data.tone,
       emoji_usage: data.emojiUsage,
-      language: "pt-BR",
+      language: data.language,
       response_length: data.responseLength,
       restrictions: data.restrictions,
       knowledge: data.knowledge,

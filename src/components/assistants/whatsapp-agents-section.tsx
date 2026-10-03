@@ -25,6 +25,7 @@ type FormState = {
   tone: "acolhedor" | "formal" | "descontraido" | "tecnico";
   emojiUsage: "nunca" | "raramente" | "frequente";
   responseLength: "curtas" | "medias" | "detalhadas";
+  language: "pt-BR" | "en" | "es" | "fr" | "it" | "de";
   restrictions: string;
   knowledge: string;
 };
@@ -37,6 +38,7 @@ const emptyForm: FormState = {
   tone: "acolhedor",
   emojiUsage: "raramente",
   responseLength: "medias",
+  language: "pt-BR",
   restrictions: "",
   knowledge: "",
 };
@@ -50,6 +52,7 @@ function agentToForm(agent: Agent): FormState {
     tone: agent.tone as FormState["tone"],
     emojiUsage: agent.emoji_usage as FormState["emojiUsage"],
     responseLength: agent.response_length as FormState["responseLength"],
+    language: ((agent as { language?: string }).language ?? "pt-BR") as FormState["language"],
     restrictions: agent.restrictions,
     knowledge: agent.knowledge,
   };
@@ -156,6 +159,7 @@ export function WhatsappAgentsSection() {
               <Field label="Tom"><AgentSelect value={form.tone} onValueChange={(tone) => setForm({ ...form, tone: tone as FormState["tone"] })} options={[['acolhedor','Acolhedor'],['formal','Formal'],['descontraido','Descontraído'],['tecnico','Técnico']]} /></Field>
               <Field label="Emojis"><AgentSelect value={form.emojiUsage} onValueChange={(emojiUsage) => setForm({ ...form, emojiUsage: emojiUsage as FormState["emojiUsage"] })} options={[['nunca','Nunca'],['raramente','Raramente'],['frequente','Com frequência']]} /></Field>
               <Field label="Tamanho das respostas"><AgentSelect value={form.responseLength} onValueChange={(responseLength) => setForm({ ...form, responseLength: responseLength as FormState["responseLength"] })} options={[['curtas','Curtas'],['medias','Médias'],['detalhadas','Detalhadas']]} /></Field>
+              <Field label="Idioma"><AgentSelect value={form.language} onValueChange={(language) => setForm({ ...form, language: language as FormState["language"] })} options={[["pt-BR","Português (Brasil)"],["en","Inglês"],["es","Espanhol"],["fr","Francês"],["it","Italiano"],["de","Alemão"]]} /></Field>
             </div>
             <Field label="Missão"><Textarea rows={2} value={form.mission} placeholder="Ajudar clientes a escolher o produto ideal." onChange={(e) => setForm({ ...form, mission: e.target.value })} /></Field>
             <Field label="Não deve"><Textarea rows={3} value={form.restrictions} placeholder="Prometer descontos, pedir dados sensíveis..." onChange={(e) => setForm({ ...form, restrictions: e.target.value })} /></Field>

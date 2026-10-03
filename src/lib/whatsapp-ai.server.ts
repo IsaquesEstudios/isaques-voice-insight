@@ -7,6 +7,7 @@ type AiAgent = {
   tone: string;
   emoji_usage: string;
   response_length: string;
+  language?: string | null;
   restrictions: string;
   knowledge: string;
 };
@@ -54,11 +55,23 @@ export async function decryptApiKey(value: string) {
   return new TextDecoder().decode(decrypted);
 }
 
-function systemInstruction(agent: AiAgent) {
+const IDIOMAS: Record<string, string> = {
+  "pt-BR": "português do Brasil",
+  en: "inglês",
+  es: "espanhol",
+  fr: "francês",
+  it: "italiano",
+  de: "alemão",
+};
+
+function systemInstruction(agent: AiAgent, jaCumprimentou = false) {
   return [
     `Você é ${agent.name}, um assistente de ${agent.area}.`,
     `Sua missão: ${agent.mission}`,
-    `Responda sempre em português do Brasil, com tom ${agent.tone}.`,
+    `Responda sempre em ${IDIOMAS[agent.language ?? "pt-BR"] ?? "português do Brasil"}, com tom ${agent.tone}.`,
+    jaCumprimentou
+      ? "Esta conversa já está em andamento e você já cumprimentou o cliente. NÃO use saudações (oi, olá, bom dia, tudo bem etc.) nem se apresente de novo; responda direto ao assunto."
+      : "Esta é uma conversa nova: cumprimente o cliente uma única vez no início da resposta.",
     `Uso de emojis: ${agent.emoji_usage}. Respostas: ${agent.response_length}.`,
     agent.restrictions ? `Limites obrigatórios: ${agent.restrictions}` : "",
     agent.knowledge ? `Conhecimento e instruções do negócio:\n${agent.knowledge}` : "",
@@ -72,6 +85,7 @@ export async function generateGeminiReply(input: {
   apiKey: string;
   agent: AiAgent;
   history: ConversationMessage[];
+  jaCumprimentou?: boolean;
 }) {
   const contents = input.history
     .filter((message) => message.media || message.texto?.trim())
@@ -113,7 +127,7 @@ export async function generateGeminiReply(input: {
         "x-goog-api-key": input.apiKey,
       },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction(input.agent) }] },
+        system_instruction: { parts: [{ text: systemInstruction(input.agent, input.jaCumprimentou) }] },
         contents,
         generationConfig: { maxOutputTokens: 700 },
       }),
