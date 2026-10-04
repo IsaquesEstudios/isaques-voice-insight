@@ -214,16 +214,19 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
     id: string;
     nome: string | null;
     telefone: string;
-    variaveis: string[] | null;
+    variaveis: string[] | { body: string[]; headerTexto: string[] } | null;
   }[]) {
+    const valores = Array.isArray(contato.variaveis)
+      ? { body: contato.variaveis, headerTexto: [] }
+      : contato.variaveis ?? { body: [], headerTexto: [] };
     const resultado = await enviarTemplate({
       token,
       phoneNumberId: campanha.phone_number_id,
       telefone: contato.telefone,
       templateName: campanha.template_name,
       templateLang: campanha.template_lang,
-      componentes: campanha.componentes ?? {},
-      variaveis: contato.variaveis ?? [],
+      componentes: { ...campanha.componentes, headerTexto: valores.headerTexto },
+      variaveis: valores.body,
     });
     if (resultado.ok) {
       enviados += 1;
