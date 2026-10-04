@@ -149,7 +149,7 @@ export async function generateGeminiReply(input: {
   if (!input.jaCumprimentou) return text;
   // Conversa em andamento: remove saudação inicial que o modelo insiste em repetir.
   const saudacao =
-    /^\s*(ol[áa]|oi+e?|opa|e a[íi]|hey|hello|hi|hola|bom dia|boa tarde|boa noite|buenos d[íi]as|buenas tardes|buenas noches)\b[^\n.!?]*[!.,]?\s*/i;
+    /^\s*(ol[áa]|oi+e?|opa|e a[íi]|hey|hello|hi|hola|bom dia|boa tarde|boa noite|buenos d[íi]as|buenas tardes|buenas noches)(?=[\s,!.;:]|$)[^\n.!?]*[!.,]?\s*/i;
   const semSaudacao = text.replace(saudacao, "").replace(/^\s*(tudo bem\??|como vai\??)\s*/i, "").trim();
   if (!semSaudacao) return text;
   return semSaudacao.charAt(0).toUpperCase() + semSaudacao.slice(1);
