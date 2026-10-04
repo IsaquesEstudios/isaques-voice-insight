@@ -904,6 +904,7 @@ function WhatsappPage() {
                       <ContextMenuTrigger asChild>
                       <button
                         onClick={() => setSelecionada(c.id)}
+                        onMouseEnter={() => preCarregar(c.id)}
                         className={`w-full rounded-lg px-3 py-2 text-left transition-colors ${
                           selecionada === c.id
                             ? "bg-sidebar-accent text-primary"
