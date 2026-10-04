@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
+import { Textarea } from "@/components/ui/textarea";
 import { Bell, Loader2, Play, Plus, Send, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
