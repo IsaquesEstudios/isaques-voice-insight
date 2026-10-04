@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
+import { Textarea } from "@/components/ui/textarea";
 import { Bell, Loader2, Play, Plus, Send, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
@@ -193,6 +194,10 @@ function DisparosPage() {
   const [mapeamentoHeader, setMapeamentoHeader] = useState<string[]>([]);
   const [linkArquivo, setLinkArquivo] = useState("");
   const inputCsv = useRef<HTMLInputElement>(null);
+  const [modoDestino, setModoDestino] = useState<"coluna" | "manual" | "arquivo">("coluna");
+  const [destinoManual, setDestinoManual] = useState("");
+  const [destinoArquivo, setDestinoArquivo] = useState<ContatoLista[]>([]);
+  const inputDestino = useRef<HTMLInputElement>(null);
 
   const numeroCampanha = (numeros.data ?? []).find((n) => n.phone_number_id === phoneNumberId);
   const modelosCampanha = aprovados.filter((t) => t.wabaId === numeroCampanha?.waba_id);
@@ -210,26 +215,34 @@ function DisparosPage() {
     ? contarVariaveis(componenteHeader.text ?? "") : 0;
 
   const contatosValidos = useMemo(() => {
-    if (!colunaTelefone) return [];
-    return linhas
-      .map((linha) => {
+    const valores = (linha: LinhaCsv | undefined, qtd: number, mapa: string[]) =>
+      Array.from({ length: qtd }).map((_, indice) => {
+        const coluna = mapa[indice];
+        return coluna && linha ? (linha[coluna] ?? "").trim() : "";
+      });
+    let destinos: { nome: string | null; telefone: string; linha: LinhaCsv | undefined }[] = [];
+    if (modoDestino === "coluna") {
+      if (!colunaTelefone) return [];
+      const vistos = new Set<string>();
+      for (const linha of linhas) {
         const telefone = normalizarTelefone(linha[colunaTelefone] ?? "");
-        if (!telefone) return null;
-        return {
-          nome: colunaNome ? (linha[colunaNome] ?? null) : null,
-          telefone,
-          variaveis: Array.from({ length: variaveisCampanha }).map((_, indice) => {
-            const coluna = mapeamento[indice];
-            return coluna ? (linha[coluna] ?? "").trim() : "";
-          }),
-          headerTexto: Array.from({ length: variaveisHeader }).map((_, indice) => {
-            const coluna = mapeamentoHeader[indice];
-            return coluna ? (linha[coluna] ?? "").trim() : "";
-          }),
-        };
-      })
-      .filter((c): c is { nome: string | null; telefone: string; variaveis: string[]; headerTexto: string[] } => Boolean(c));
-  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader]);
+        if (!telefone || vistos.has(telefone)) continue;
+        vistos.add(telefone);
+        destinos.push({ nome: colunaNome ? (linha[colunaNome] ?? null) : null, telefone, linha });
+      }
+    } else {
+      const lista = modoDestino === "manual"
+        ? contatosDeLinhas(destinoManual.split("\n").map((l) => l.split(/[;,\t]/)))
+        : destinoArquivo;
+      destinos = lista.map((c, i) => ({ ...c, linha: linhas[i] ?? linhas[0] }));
+    }
+    return destinos.map((d) => ({
+      nome: d.nome,
+      telefone: d.telefone,
+      variaveis: valores(d.linha, variaveisCampanha, mapeamento),
+      headerTexto: valores(d.linha, variaveisHeader, mapeamentoHeader),
+    }));
+  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, destinoManual, destinoArquivo]);
   const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
   const contatosIncompletos = contatosValidos.filter((c) =>
@@ -673,7 +686,7 @@ function DisparosPage() {
             ) : null}
 
             <div className="space-y-2">
-              <Label>Lista de contatos (CSV)</Label>
+              <Label>Dados dos campos (CSV)</Label>
               <input
                 ref={inputCsv}
                 type="file"
@@ -687,42 +700,8 @@ function DisparosPage() {
               />
               <Button type="button" variant="outline" onClick={() => inputCsv.current?.click()}>
                 <UploadCloud className="mr-2 h-4 w-4" />
-                Escolher arquivo
+                {linhas.length ? `${linhas.length} linha(s) · trocar arquivo` : "Escolher arquivo"}
               </Button>
-              {colunas.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Coluna do nome</Label>
-                    <Select value={colunaNome} onValueChange={setColunaNome}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {colunas.map((coluna) => (
-                          <SelectItem key={coluna} value={coluna}>
-                            {coluna}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Coluna do número</Label>
-                    <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {colunas.map((coluna) => (
-                          <SelectItem key={coluna} value={coluna}>
-                            {coluna}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              ) : null}
 
               {(variaveisCampanha > 0 || variaveisHeader > 0) && colunas.length > 0 ? (
                 <div className="space-y-2">
@@ -765,15 +744,62 @@ function DisparosPage() {
                 </div>
               ) : null}
 
-              {linhas.length > 0 ? (
-                <div className="space-y-1 text-xs">
-                  <p className="text-muted-foreground">{contatosValidos.length} número(s) válido(s) de {linhas.length} linha(s).</p>
-                  {camposSemColuna ? <p className="text-destructive">Escolha uma coluna para cada campo do modelo.</p> : null}
-                  {!camposSemColuna && contatosIncompletos > 0 ? (
-                    <p className="text-destructive">{contatosIncompletos} contato(s) têm campos vazios nas colunas escolhidas. Corrija o CSV antes de enviar.</p>
-                  ) : null}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Destino</Label>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  ["coluna", "Coluna do CSV"],
+                  ["manual", "Digitar números"],
+                  ["arquivo", "Outro arquivo"],
+                ] as const).map(([valor, rotulo]) => (
+                  <Button key={valor} type="button" size="sm"
+                    variant={modoDestino === valor ? "default" : "outline"}
+                    onClick={() => setModoDestino(valor)}>
+                    {rotulo}
+                  </Button>
+                ))}
+              </div>
+              {modoDestino === "coluna" ? (
+                colunas.length > 0 ? (
+                  <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
+                    <SelectTrigger><SelectValue placeholder="Coluna com os números" /></SelectTrigger>
+                    <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                  </Select>
+                ) : <p className="text-xs text-muted-foreground">Suba o CSV acima para escolher a coluna com os números.</p>
+              ) : modoDestino === "manual" ? (
+                <Textarea rows={4} value={destinoManual} onChange={(e) => setDestinoManual(e.target.value)}
+                  placeholder={"Um número por linha (nome opcional)\nMaria 11999999999\n21988887777"} />
+              ) : (
+                <div className="space-y-1">
+                  <input ref={inputDestino} type="file" accept=".csv,.docx,text/csv" className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      try {
+                        const lista = await lerListaContatos(file);
+                        setDestinoArquivo(lista);
+                        toast.success(`${lista.length} número(s) carregado(s).`);
+                      } catch { toast.error("Não foi possível ler o arquivo."); }
+                    }} />
+                  <Button type="button" variant="outline" onClick={() => inputDestino.current?.click()}>
+                    <UploadCloud className="mr-2 h-4 w-4" />
+                    {destinoArquivo.length ? `${destinoArquivo.length} número(s) · trocar arquivo` : "Subir lista de números (.csv ou .docx)"}
+                  </Button>
                 </div>
+              )}
+              {modoDestino !== "coluna" && (variaveisCampanha > 0 || variaveisHeader > 0) ? (
+                <p className="text-xs text-muted-foreground">Os campos dinâmicos usam as linhas do CSV acima na mesma ordem; números a mais usam a primeira linha.</p>
               ) : null}
+              <div className="space-y-1 text-xs">
+                <p className="text-muted-foreground">{contatosValidos.length} número(s) válido(s).</p>
+                {camposSemColuna ? <p className="text-destructive">Suba o CSV e escolha uma coluna para cada campo do modelo.</p> : null}
+                {!camposSemColuna && contatosIncompletos > 0 ? (
+                  <p className="text-destructive">{contatosIncompletos} contato(s) têm campos vazios nas colunas escolhidas. Corrija o CSV antes de enviar.</p>
+                ) : null}
+              </div>
             </div>
           </div>
 
