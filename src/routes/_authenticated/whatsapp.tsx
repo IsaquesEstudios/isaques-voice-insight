@@ -1043,11 +1043,11 @@ function WhatsappPage() {
                   </div>
                   <div className="min-h-0 flex-1">
                     <Virtuoso
-                      key={selecionada}
+                      key={`${selecionada}-${exibidas.length > 0 ? "c" : "v"}`}
                       className="h-full"
                       data={exibidas}
                       firstItemIndex={100_000 - totalAntigas}
-                      initialTopMostItemIndex={Math.max(exibidas.length - 1, 0)}
+                      initialTopMostItemIndex={{ index: "LAST", align: "end" }}
                       followOutput="smooth"
                       alignToBottom
                       computeItemKey={(_i, m) => m.id}
