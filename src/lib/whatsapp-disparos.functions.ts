@@ -34,6 +34,12 @@ const campanhaSchema = z.object({
       }),
     )
     .min(1, "Envie ao menos um contato."),
+}).superRefine((campanha, ctx) => {
+  campanha.contatos.forEach((contato, indice) => {
+    if ([...contato.variaveis, ...contato.headerTexto].some((valor) => !valor.trim())) {
+      ctx.addIssue({ code: "custom", path: ["contatos", indice], message: "Preencha todos os campos dinâmicos dos contatos." });
+    }
+  });
 });
 
 export const listarCampanhasWhatsapp = createServerFn({ method: "GET" })

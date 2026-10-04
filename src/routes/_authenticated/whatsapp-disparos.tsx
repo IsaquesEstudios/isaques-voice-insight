@@ -194,7 +194,9 @@ function DisparosPage() {
   const [linkArquivo, setLinkArquivo] = useState("");
   const inputCsv = useRef<HTMLInputElement>(null);
 
-  const templateSelecionado = aprovados.find((t) => t.name === templateCampanha);
+  const numeroCampanha = (numeros.data ?? []).find((n) => n.phone_number_id === phoneNumberId);
+  const modelosCampanha = aprovados.filter((t) => t.wabaId === numeroCampanha?.waba_id);
+  const templateSelecionado = modelosCampanha.find((t) => t.name === templateCampanha);
   const variaveisCampanha = templateSelecionado
     ? contarVariaveis(corpoDoTemplate(templateSelecionado.components))
     : 0;
@@ -569,7 +571,13 @@ function DisparosPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Número remetente</Label>
-                <Select value={phoneNumberId} onValueChange={setPhoneNumberId}>
+                 <Select value={phoneNumberId} onValueChange={(valor) => {
+                   setPhoneNumberId(valor);
+                   setTemplateCampanha("");
+                   setMapeamento([]);
+                   setMapeamentoHeader([]);
+                   setLinkArquivo("");
+                 }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Escolha o número" />
                   </SelectTrigger>
@@ -594,14 +602,14 @@ function DisparosPage() {
                     <SelectValue placeholder="Escolha um modelo aprovado" />
                   </SelectTrigger>
                   <SelectContent>
-                    {aprovados.map((template) => (
+                   {modelosCampanha.map((template) => (
                       <SelectItem key={`${template.wabaId}-${template.id}`} value={template.name}>
                         {template.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {aprovados.length === 0 ? (
+                 {modelosCampanha.length === 0 ? (
                   <p className="text-xs text-destructive">
                     Nenhum modelo aprovado ainda. Crie um em Modelos.
                   </p>
@@ -781,7 +789,7 @@ function DisparosPage() {
                  camposSemColuna ||
                  contatosIncompletos > 0 ||
                  Boolean(headerCampanha && !linkArquivo.trim()) ||
-                !templateCampanha ||
+                 !templateSelecionado ||
                 !phoneNumberId ||
                 nome.trim().length < 2
               }
