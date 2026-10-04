@@ -30,9 +30,16 @@ const campanhaSchema = z.object({
         nome: z.string().trim().max(120).nullable().optional(),
         telefone: z.string().trim().min(8),
         variaveis: z.array(z.string()).default([]),
+        headerTexto: z.array(z.string()).default([]),
       }),
     )
     .min(1, "Envie ao menos um contato."),
+}).superRefine((campanha, ctx) => {
+  campanha.contatos.forEach((contato, indice) => {
+    if ([...contato.variaveis, ...contato.headerTexto].some((valor) => !valor.trim())) {
+      ctx.addIssue({ code: "custom", path: ["contatos", indice], message: "Preencha todos os campos dinâmicos dos contatos." });
+    }
+  });
 });
 
 export const listarCampanhasWhatsapp = createServerFn({ method: "GET" })
@@ -100,7 +107,7 @@ export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
         user_id: context.userId,
         nome: contato.nome ?? null,
         telefone: contato.telefone,
-        variaveis: contato.variaveis,
+        variaveis: { body: contato.variaveis, headerTexto: contato.headerTexto },
         status: "pendente",
       })),
     );
