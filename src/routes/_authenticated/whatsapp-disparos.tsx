@@ -144,6 +144,19 @@ function formatoDoHeader(components: ComponenteTemplate[]) {
     : null;
 }
 
+function textoComCampos(texto: string, valores?: string[]) {
+  return texto.split(/(\{\{\s*\d+\s*\}\})/g).map((parte, indice) => {
+    const numero = parte.match(/^\{\{\s*(\d+)\s*\}\}$/)?.[1];
+    if (!numero) return parte;
+    const valor = valores?.[Number(numero) - 1]?.trim();
+    return (
+      <span key={indice} className="rounded-sm bg-primary/15 px-1 font-semibold text-primary">
+        {valor || `{{${numero}}}`}
+      </span>
+    );
+  });
+}
+
 function DisparosPage() {
   const queryClient = useQueryClient();
   const numeros = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listarNumerosWhatsapp() });
@@ -177,6 +190,7 @@ function DisparosPage() {
   const [colunaNome, setColunaNome] = useState("");
   const [colunaTelefone, setColunaTelefone] = useState("");
   const [mapeamento, setMapeamento] = useState<string[]>([]);
+  const [mapeamentoHeader, setMapeamentoHeader] = useState<string[]>([]);
   const [linkArquivo, setLinkArquivo] = useState("");
   const inputCsv = useRef<HTMLInputElement>(null);
 
@@ -187,6 +201,11 @@ function DisparosPage() {
   const headerCampanha = templateSelecionado
     ? formatoDoHeader(templateSelecionado.components)
     : null;
+  const componenteHeader = templateSelecionado?.components.find((c) => c.type === "HEADER");
+  const componenteFooter = templateSelecionado?.components.find((c) => c.type === "FOOTER");
+  const componenteBotoes = templateSelecionado?.components.find((c) => c.type === "BUTTONS");
+  const variaveisHeader = componenteHeader?.format === "TEXT"
+    ? contarVariaveis(componenteHeader.text ?? "") : 0;
 
   const contatosValidos = useMemo(() => {
     if (!colunaTelefone) return [];
@@ -199,12 +218,21 @@ function DisparosPage() {
           telefone,
           variaveis: Array.from({ length: variaveisCampanha }).map((_, indice) => {
             const coluna = mapeamento[indice];
-            return coluna ? (linha[coluna] ?? "") : "";
+            return coluna ? (linha[coluna] ?? "").trim() : "";
+          }),
+          headerTexto: Array.from({ length: variaveisHeader }).map((_, indice) => {
+            const coluna = mapeamentoHeader[indice];
+            return coluna ? (linha[coluna] ?? "").trim() : "";
           }),
         };
       })
-      .filter((c): c is { nome: string | null; telefone: string; variaveis: string[] } => Boolean(c));
-  }, [linhas, colunaTelefone, colunaNome, mapeamento, variaveisCampanha]);
+      .filter((c): c is { nome: string | null; telefone: string; variaveis: string[]; headerTexto: string[] } => Boolean(c));
+  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader]);
+  const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
+    Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
+  const contatosIncompletos = contatosValidos.filter((c) =>
+    [...c.variaveis, ...c.headerTexto].some((valor) => !valor)).length;
+  const primeiroContato = contatosValidos[0];
 
   function lerCsv(file: File) {
     Papa.parse<LinhaCsv>(file, {
@@ -215,6 +243,8 @@ function DisparosPage() {
         const campos = resultado.meta.fields ?? [];
         setLinhas(dados);
         setColunas(campos);
+        setMapeamento([]);
+        setMapeamentoHeader([]);
         setColunaNome(campos.find((c) => /nome|name/i.test(c)) ?? campos[0] ?? "");
         setColunaTelefone(campos.find((c) => /tel|fone|phone|whats/i.test(c)) ?? campos[1] ?? "");
         toast.success(`${dados.length} contato(s) carregado(s).`);
@@ -244,6 +274,8 @@ function DisparosPage() {
       setColunas([]);
       setAgendamento("");
       setLinkArquivo("");
+      setMapeamento([]);
+      setMapeamentoHeader([]);
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-campanhas"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -552,7 +584,12 @@ function DisparosPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Modelo</Label>
-                <Select value={templateCampanha} onValueChange={setTemplateCampanha}>
+                 <Select value={templateCampanha} onValueChange={(valor) => {
+                   setTemplateCampanha(valor);
+                   setMapeamento([]);
+                   setMapeamentoHeader([]);
+                   setLinkArquivo("");
+                 }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Escolha um modelo aprovado" />
                   </SelectTrigger>
@@ -579,6 +616,42 @@ function DisparosPage() {
                 />
               </div>
             </div>
+
+            {templateSelecionado ? (
+              <div className="space-y-2">
+                <Label>Modelo da mensagem</Label>
+                <div className="rounded-md border bg-muted/40 p-3">
+                  <div className="max-w-full space-y-2 rounded-md border bg-background p-4 text-sm shadow-sm">
+                    {componenteHeader ? (
+                      componenteHeader.format === "TEXT" ? (
+                        <p className="whitespace-pre-wrap break-words font-semibold">
+                          {textoComCampos(componenteHeader.text ?? "", primeiroContato?.headerTexto)}
+                        </p>
+                      ) : (
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {componenteHeader.format === "IMAGE" ? "Imagem" :
+                            componenteHeader.format === "VIDEO" ? "Vídeo" :
+                            componenteHeader.format === "DOCUMENT" ? "Documento" : "Localização"}
+                        </p>
+                      )
+                    ) : null}
+                    <p className="whitespace-pre-wrap break-words">
+                      {textoComCampos(corpoDoTemplate(templateSelecionado.components), primeiroContato?.variaveis)}
+                    </p>
+                    {componenteFooter?.text ? <p className="text-xs text-muted-foreground">{componenteFooter.text}</p> : null}
+                    {componenteBotoes?.buttons?.map((botao, i) => (
+                      <p key={i} className="border-t pt-2 text-center text-xs font-medium text-primary">
+                        {botao.text ?? (botao.type === "COPY_CODE" ? "Copiar código" : botao.type)}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {primeiroContato ? `Prévia com os dados de ${primeiroContato.nome || primeiroContato.telefone}` :
+                      "Os campos destacados serão preenchidos com as colunas do CSV."}
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             {headerCampanha ? (
               <div className="space-y-1.5">
@@ -643,12 +716,23 @@ function DisparosPage() {
                 </div>
               ) : null}
 
-              {variaveisCampanha > 0 && colunas.length > 0 ? (
+              {(variaveisCampanha > 0 || variaveisHeader > 0) && colunas.length > 0 ? (
                 <div className="space-y-2">
-                  <Label className="text-xs">Variáveis do modelo</Label>
+                  <Label>Campos dinâmicos · colunas do CSV</Label>
+                  {Array.from({ length: variaveisHeader }).map((_, indice) => (
+                    <div key={`header-${indice}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                      <Label className="text-xs">Cabeçalho {`{{${indice + 1}}}`}</Label>
+                      <Select value={mapeamentoHeader[indice] ?? ""} onValueChange={(valor) => {
+                        const novo = [...mapeamentoHeader]; novo[indice] = valor; setMapeamentoHeader(novo);
+                      }}>
+                        <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                        <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </div>
+                  ))}
                   {Array.from({ length: variaveisCampanha }).map((_, indice) => (
-                    <div key={indice} className="flex items-center gap-2">
-                      <span className="w-14 text-xs text-muted-foreground">{`{{${indice + 1}}}`}</span>
+                    <div key={indice} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                      <Label className="text-xs">Mensagem {`{{${indice + 1}}}`}</Label>
                       <Select
                         value={mapeamento[indice] ?? ""}
                         onValueChange={(valor) => {
@@ -674,9 +758,13 @@ function DisparosPage() {
               ) : null}
 
               {linhas.length > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {contatosValidos.length} número(s) válido(s) de {linhas.length} linha(s).
-                </p>
+                <div className="space-y-1 text-xs">
+                  <p className="text-muted-foreground">{contatosValidos.length} número(s) válido(s) de {linhas.length} linha(s).</p>
+                  {camposSemColuna ? <p className="text-destructive">Escolha uma coluna para cada campo do modelo.</p> : null}
+                  {!camposSemColuna && contatosIncompletos > 0 ? (
+                    <p className="text-destructive">{contatosIncompletos} contato(s) têm campos vazios nas colunas escolhidas. Corrija o CSV antes de enviar.</p>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </div>
@@ -690,6 +778,9 @@ function DisparosPage() {
               disabled={
                 criarCampanha.isPending ||
                 contatosValidos.length === 0 ||
+                 camposSemColuna ||
+                 contatosIncompletos > 0 ||
+                 Boolean(headerCampanha && !linkArquivo.trim()) ||
                 !templateCampanha ||
                 !phoneNumberId ||
                 nome.trim().length < 2
