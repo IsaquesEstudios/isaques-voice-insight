@@ -557,19 +557,28 @@ function WhatsappPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (ultima) => ultima.proximo,
     enabled: Boolean(numeroFiltro) || numeros.isFetched,
-    refetchInterval: 15_000,
+    refetchInterval: tempoReal ? false : 60_000,
+    staleTime: 30_000,
   });
 
   // Mensagens: últimas 40, buscando as mais antigas ao rolar para cima.
-  const mensagens = useInfiniteQuery({
-    queryKey: ["whatsapp-mensagens", selecionada],
-    queryFn: ({ pageParam }) =>
-      carregarMensagens({ data: { conversaId: selecionada as string, antes: pageParam } }),
+  const opcoesMensagens = (id: string) => ({
+    queryKey: ["whatsapp-mensagens", id],
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      carregarMensagens({ data: { conversaId: id, antes: pageParam } }),
     initialPageParam: null as string | null,
-    getNextPageParam: (primeira) => primeira.anterior,
-    enabled: Boolean(selecionada),
-    refetchInterval: selecionada ? 15_000 : false,
+    getNextPageParam: (primeira: { anterior: string | null }) => primeira.anterior,
+    staleTime: 30_000,
   });
+  const mensagens = useInfiniteQuery({
+    ...opcoesMensagens(selecionada ?? ""),
+    enabled: Boolean(selecionada),
+    refetchInterval: selecionada && !tempoReal ? 60_000 : false,
+  });
+  const preCarregar = (id: string) => {
+    if (id === selecionada) return;
+    queryClient.prefetchInfiniteQuery(opcoesMensagens(id) as any);
+  };
   const listaMensagens = useMemo(
     () => [...(mensagens.data?.pages ?? [])].reverse().flatMap((p) => p.itens),
     [mensagens.data],
@@ -585,26 +594,50 @@ function WhatsappPage() {
   }, [numeroFiltro, numeros.data]);
 
   // Tempo real: o banco avisa assim que chega ou muda uma mensagem.
+  // Agrupa avisos seguidos e recarrega só a conversa afetada (e só a 1ª página).
   useEffect(() => {
     const supabase = getSupabaseBrowser();
+    const conversasAfetadas = new Set<string>();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const aparar = (id: string) =>
+      queryClient.setQueryData(["whatsapp-mensagens", id], (d: any) =>
+        d?.pages?.length > 1 ? { pages: d.pages.slice(0, 1), pageParams: d.pageParams.slice(0, 1) } : d,
+      );
+    const agendar = (conversaId?: string | null, mensagens = true) => {
+      if (conversaId && mensagens) conversasAfetadas.add(conversaId);
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        for (const id of conversasAfetadas) {
+          queryClient.invalidateQueries({ queryKey: ["whatsapp-mensagens", id], refetchType: "active" });
+        }
+        conversasAfetadas.clear();
+        queryClient.setQueriesData({ queryKey: ["whatsapp-conversas"] }, (d: any) =>
+          d?.pages?.length > 1 ? { pages: d.pages.slice(0, 1), pageParams: d.pageParams.slice(0, 1) } : d,
+        );
+        queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"], refetchType: "active" });
+      }, 800);
+    };
     const canal = supabase
       .channel("whatsapp-tempo-real")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "whatsapp_mensagens" },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ["whatsapp-mensagens"] });
-          queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
+        (payload: any) => {
+          const id = payload?.new?.conversa_id ?? payload?.old?.conversa_id ?? null;
+          if (id && id !== selecionadaRef.current) aparar(id);
+          agendar(id);
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "whatsapp_conversas" },
-        () => queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] })
+        () => agendar(null, false)
       )
-      .subscribe();
+      .subscribe((status: string) => setTempoReal(status === "SUBSCRIBED"));
 
     return () => {
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(canal);
     };
   }, [queryClient]);
