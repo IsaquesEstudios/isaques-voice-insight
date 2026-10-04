@@ -82,9 +82,9 @@ const groups: NavGroup[] = [
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Equipe", url: "/equipe", icon: Users },
-      { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
       { title: "API", url: "/chaves-api", icon: KeyRound },
       { title: "Configurações", url: "/configuracoes", icon: Settings },
+      { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
   },
 ];
@@ -124,7 +124,11 @@ export function AppSidebar() {
                         asChild
                         isActive={active}
                         tooltip={item.title}
-                        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
+                        className={
+                          item.url === "/ganhe-conosco"
+                            ? "border border-primary/25 bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary data-[active=true]:bg-primary/20 data-[active=true]:text-primary"
+                            : "data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
+                        }
                       >
                         <Link to={item.url} className="flex items-center gap-3">
                           <item.icon className="h-4 w-4" />
