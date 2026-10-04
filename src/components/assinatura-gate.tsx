@@ -34,14 +34,14 @@ export function AssinaturaGate({ children }: { children: ReactNode }) {
     queryKey: ["minha-assinatura", env],
     queryFn: () => fn({ data: { environment: env! } }),
     enabled: !!env,
-    staleTime: 0,
-    refetchOnMount: "always",
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
   });
 
   // Pagamentos ainda não configurados nesta versão: não bloqueia ninguém.
   if (!env) return <>{children}</>;
 
-  if (q.isLoading) {
+  if (q.data === undefined && q.isLoading) {
     return (
       <div className="flex justify-center py-20 text-muted-foreground">
         <Loader2 className="animate-spin" />
