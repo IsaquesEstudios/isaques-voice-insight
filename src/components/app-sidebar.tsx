@@ -118,17 +118,36 @@ export function AppSidebar() {
                   const active = (item.activePaths ?? [item.url]).some(
                     (path) => pathname === path || pathname.startsWith(`${path}/`)
                   );
+                  if (item.url === "/ganhe-conosco") {
+                    return (
+                      <SidebarMenuItem key={item.url} className="mt-2">
+                        <SidebarMenuButton
+                          asChild
+                          tooltip={item.title}
+                          className="h-auto rounded-xl border border-dashed border-success/50 bg-success/10 py-2.5 text-success hover:bg-success/15 hover:text-success data-[active=true]:bg-success/15 data-[active=true]:text-success"
+                        >
+                          <Link to={item.url} className="flex items-center gap-3">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:text-success">
+                              <item.icon className="h-4 w-4" />
+                            </span>
+                            <span className="flex min-w-0 flex-col leading-tight">
+                              <span className="font-semibold">{item.title}</span>
+                              <span className="truncate text-xs text-muted-foreground">
+                                Fature com a rede de afiliado
+                              </span>
+                            </span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  }
                   return (
                     <SidebarMenuItem key={item.url}>
                       <SidebarMenuButton
                         asChild
                         isActive={active}
                         tooltip={item.title}
-                        className={
-                          item.url === "/ganhe-conosco"
-                            ? "border border-primary/25 bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary data-[active=true]:bg-primary/20 data-[active=true]:text-primary"
-                            : "data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
-                        }
+                        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
                       >
                         <Link to={item.url} className="flex items-center gap-3">
                           <item.icon className="h-4 w-4" />
