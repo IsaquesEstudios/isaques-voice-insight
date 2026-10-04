@@ -146,7 +146,13 @@ export async function generateGeminiReply(input: {
     .join("")
     .trim();
   if (!text) throw new Error("O Gemini não retornou uma resposta.");
-  return text;
+  if (!input.jaCumprimentou) return text;
+  // Conversa em andamento: remove saudação inicial que o modelo insiste em repetir.
+  const saudacao =
+    /^\s*(ol[áa]|oi+e?|opa|e a[íi]|hey|hello|hi|hola|bom dia|boa tarde|boa noite|buenos d[íi]as|buenas tardes|buenas noches)\b[^\n.!?]*[!.,]?\s*/i;
+  const semSaudacao = text.replace(saudacao, "").replace(/^\s*(tudo bem\??|como vai\??)\s*/i, "").trim();
+  if (!semSaudacao) return text;
+  return semSaudacao.charAt(0).toUpperCase() + semSaudacao.slice(1);
 }
 export async function generateMeetingSummary(input: {
   apiKey: string;
