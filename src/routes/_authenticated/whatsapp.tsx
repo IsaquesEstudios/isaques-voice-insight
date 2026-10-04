@@ -525,6 +525,9 @@ function WhatsappPage() {
   const carregarNumeros = useServerFn(listarNumerosWhatsapp);
 
   const [selecionada, setSelecionada] = useState<string | null>(null);
+  const selecionadaRef = useRef<string | null>(null);
+  selecionadaRef.current = selecionada;
+  const [tempoReal, setTempoReal] = useState(false);
   const [numeroFiltro, setNumeroFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [rascunho, setRascunho] = useState("");
