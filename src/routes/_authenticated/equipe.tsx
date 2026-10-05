@@ -178,7 +178,7 @@ function EquipePage() {
                 </div>
               </div>
               <p className="-mt-2 text-xs text-muted-foreground">
-                {form.temAcesso ? "Este colaborador já tem login no painel." : "Com e-mail, o colaborador recebe um convite para criar a senha e entrar no painel. Sem e-mail, ele fica só registrado na equipe."}
+                {form.temAcesso ? "Este colaborador já tem login no painel." : "Com e-mail, o login é criado na hora com uma senha provisória para você enviar a ele. Sem e-mail, ele fica só registrado na equipe."}
               </p>
               <div className="space-y-2">
                 <Label>Seções que pode ver</Label>
