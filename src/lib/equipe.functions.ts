@@ -113,6 +113,12 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
     let memberUserId = atual?.member_user_id ?? null;
     let senhaProvisoria: string | null = null;
     if (email && !memberUserId) {
+      // Perfis antigos sem login (órfãos) com o mesmo e-mail bloqueiam a criação do login: libera o e-mail deles.
+      const { data: perfis } = await banco.from("profiles").select("id").ilike("email", email);
+      for (const p of (perfis ?? []) as { id: string }[]) {
+        const { data: u } = await banco.auth.admin.getUserById(p.id);
+        if (!u?.user) await banco.from("profiles").update({ email: null }).eq("id", p.id);
+      }
       const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
       const bytes = crypto.getRandomValues(new Uint8Array(10));
       const senha = "Om@" + Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join("");
