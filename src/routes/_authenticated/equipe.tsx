@@ -59,6 +59,10 @@ function EquipePage() {
   const salvar = useServerFn(salvarMembroEquipe);
   const excluir = useServerFn(excluirMembroEquipe);
   const [form, setForm] = useState<Form | null>(null);
+  const [acesso, setAcesso] = useState<{ email: string; senha: string } | null>(null);
+  const textoAcesso = acesso
+    ? `Seu acesso ao painel Omniasyn:\nLink: ${typeof window !== "undefined" ? window.location.origin : ""}\nE-mail: ${acesso.email}\nSenha provisória: ${acesso.senha}\n\nTroque a senha em Configurações depois de entrar.`
+    : "";
 
   const equipe = useQuery({ queryKey: ["equipe"], queryFn: () => listar() });
   const salvarM = useMutation({
@@ -76,10 +80,8 @@ function EquipePage() {
         },
       }),
     onSuccess: (r) => {
-      if (r.linkConvite) {
-        void navigator.clipboard?.writeText(r.linkConvite).catch(() => null);
-        toast.success("Colaborador salvo. Não conseguimos enviar o e-mail, então copiamos o link de acesso: envie para ele pelo WhatsApp.", { duration: 12000 });
-      } else toast.success(r.convidado ? "Colaborador salvo. Enviamos um convite por e-mail para ele criar a senha." : "Colaborador salvo.");
+      if (r.senhaProvisoria && r.email) setAcesso({ email: r.email, senha: r.senhaProvisoria });
+      else toast.success("Colaborador salvo.");
       setForm(null);
       qc.invalidateQueries({ queryKey: ["equipe"] });
     },
@@ -226,6 +228,30 @@ function EquipePage() {
             <Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button>
             <Button disabled={!form || salvarM.isPending || form.nome.trim().length < 2 || form.funcao.trim().length < 2} onClick={() => form && salvarM.mutate(form)}>
               {salvarM.isPending ? <Loader2 className="animate-spin" /> : null}Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!acesso} onOpenChange={(o) => !o && setAcesso(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Acesso criado</DialogTitle>
+            <DialogDescription>
+              Envie estes dados ao colaborador. A senha não será mostrada de novo.
+            </DialogDescription>
+          </DialogHeader>
+          <pre className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted p-3 text-sm">{textoAcesso}</pre>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAcesso(null)}>Fechar</Button>
+            <Button
+              onClick={() => {
+                void navigator.clipboard?.writeText(textoAcesso).then(
+                  () => toast.success("Dados de acesso copiados."),
+                  () => toast.error("Não foi possível copiar. Selecione o texto e copie manualmente."),
+                );
+              }}
+            >
+              Copiar acesso
             </Button>
           </DialogFooter>
         </DialogContent>
