@@ -70,7 +70,8 @@ export function podeAcessar(
   pathname: string,
   acesso: { isOwner: boolean; permissoes: string[] } | undefined,
 ): boolean {
-  if (!acesso || acesso.isOwner) return true;
+  if (!acesso) return false; // Só libera depois de conferir as permissões.
+  if (acesso.isOwner) return true;
   const casa = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   if (PATHS_SO_ADMIN.some(casa)) return false;
   const pagina = PAGINAS_EQUIPE.find((m) => m.paths.some((p) => pathname === p));

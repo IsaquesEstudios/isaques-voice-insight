@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -591,10 +592,32 @@ function WhatsappPage() {
     [mensagens.data],
   );
 
+  // Número fixado: aparece primeiro e abre selecionado.
+  const [fixado, setFixado] = useState<string | null>(null);
   useEffect(() => {
-    const primeiroNumero = numeros.data?.[0]?.phone_number_id;
+    setFixado(localStorage.getItem("whatsapp-numero-fixado"));
+  }, []);
+  const fixar = (id: string | null) => {
+    setFixado(id);
+    if (id) localStorage.setItem("whatsapp-numero-fixado", id);
+    else localStorage.removeItem("whatsapp-numero-fixado");
+  };
+  const contarNaoLidas = useServerFn(contarNaoLidasPorNumero);
+  const naoLidas = useQuery({
+    queryKey: ["whatsapp-nao-lidas"],
+    queryFn: () => contarNaoLidas(),
+    refetchInterval: 15_000,
+  });
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ["whatsapp-nao-lidas"] });
+  }, [conversas.data, queryClient]);
+
+  useEffect(() => {
+    const lista = numeros.data ?? [];
+    const fixo = fixado && lista.some((n) => n.phone_number_id === fixado) ? fixado : null;
+    const primeiroNumero = fixo ?? lista[0]?.phone_number_id;
     if (!numeroFiltro && primeiroNumero) setNumeroFiltro(primeiroNumero);
-  }, [numeroFiltro, numeros.data]);
+  }, [numeroFiltro, numeros.data, fixado]);
 
   // Tempo real: o banco avisa assim que chega ou muda uma mensagem.
   // Agrupa avisos seguidos e recarrega só a conversa afetada (e só a 1ª página).
@@ -814,28 +837,48 @@ function WhatsappPage() {
     <DashboardShell>
       <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-3">
         {listaNumeros.length > 0 ? (
-          <div className="flex items-center gap-2 overflow-x-auto border-b border-border/60 pb-3">
-            {listaNumeros.map((numero) => {
+          <div className="flex items-center gap-2 overflow-x-auto border-b border-border/60 pb-3 pt-2">
+            {[...listaNumeros]
+              .sort((a, b) => Number(b.phone_number_id === fixado) - Number(a.phone_number_id === fixado))
+              .map((numero) => {
               const ativo = numeroFiltro === numero.phone_number_id;
               const rotulo = numero.display_phone_number ?? numero.verified_name ?? "Número";
+              const qtd = naoLidas.data?.[numero.phone_number_id] ?? 0;
+              const eFixo = fixado === numero.phone_number_id;
 
               return (
-                <Button
-                  key={numero.id}
-                  type="button"
-                  size="sm"
-                  variant={ativo ? "default" : "outline"}
-                  className="shrink-0"
-                  onClick={() => {
-                    setNumeroFiltro(numero.phone_number_id);
-                    if (conversaSelecionada?.phone_number_id !== numero.phone_number_id) {
-                      setSelecionada(null);
-                    }
-                  }}
-                >
-                  <Smartphone />
-                  {rotulo}
-                </Button>
+                <div key={numero.id} className="relative flex shrink-0 items-center">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={ativo ? "default" : "outline"}
+                    className="shrink-0 rounded-r-none"
+                    onClick={() => {
+                      setNumeroFiltro(numero.phone_number_id);
+                      if (conversaSelecionada?.phone_number_id !== numero.phone_number_id) {
+                        setSelecionada(null);
+                      }
+                    }}
+                  >
+                    <Smartphone />
+                    {rotulo}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={ativo ? "default" : "outline"}
+                    className="rounded-l-none border-l-0 px-2"
+                    title={eFixo ? "Desafixar número" : "Fixar número"}
+                    onClick={() => fixar(eFixo ? null : numero.phone_number_id)}
+                  >
+                    {eFixo ? <PinOff /> : <Pin className="opacity-60" />}
+                  </Button>
+                  {qtd > 0 ? (
+                    <span className="absolute -right-1.5 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                      {qtd > 99 ? "99+" : qtd}
+                    </span>
+                  ) : null}
+                </div>
               );
             })}
           </div>
