@@ -88,7 +88,9 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
         supabase,
         userId: ownerId,
         authUserId: data.user.id,
-        isOwner: !membro,
+        // Colaborador marcado como administrador tem os mesmos poderes do dono (menos remover o dono).
+        isOwner: !membro || membro.permissoes.includes("admin"),
+        isPrincipal: !membro,
         memberName: membro?.nome ?? null,
         memberRole: membro?.funcao ?? null,
         memberPermissions: membro?.permissoes ?? null,

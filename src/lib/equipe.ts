@@ -49,10 +49,14 @@ const LEGADO: Record<string, string[]> = {
   configuracoes: ["outros.configuracoes", "outros.api"],
 };
 
+/** Permissão especial: colaborador com poderes gerais na conta. */
+export const PERM_ADMIN = "admin";
+
 export function normalizarPermissoes(lista: readonly string[]): string[] {
   const validas = new Set<string>(PAGINAS_EQUIPE.map((p) => p.id));
   const out = new Set<string>();
   for (const p of lista) {
+    if (p === PERM_ADMIN) { out.add(p); continue; }
     if (validas.has(p)) out.add(p);
     else for (const n of LEGADO[p] ?? []) out.add(n);
   }

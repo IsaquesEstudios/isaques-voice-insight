@@ -14,7 +14,9 @@ export type MyProfile = {
 export const getMyProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<MyProfile> => {
-    const { supabase, userId, claims } = context;
+    const { supabase, claims } = context;
+    // Perfil de quem está logado (colaborador vê o próprio nome, não o do dono).
+    const userId = context.authUserId;
     const authEmail = (claims as { email?: string } | null)?.email ?? "";
 
     const { data, error } = await supabase
@@ -62,7 +64,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => updateSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { supabase } = context;
+    const userId = context.authUserId;
     const patch: {
       full_name?: string;
       company?: string;
