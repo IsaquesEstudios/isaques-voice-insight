@@ -129,11 +129,14 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
         user_metadata: { full_name: data.nome },
       });
       const msg = error ? String(error.message ?? "") : "";
-      if (error && /already|registered|exists/i.test(msg)) {
-        throw new Error("Este e-mail já tem uma conta no painel. Use outro e-mail para o colaborador.");
+      const status = (error as { status?: number } | null)?.status;
+      if (error && (status === 422 || /already|registered|exists|duplicate|já\s*(está|foi)\s*(cadastrado|em\s*uso)/i.test(msg))) {
+        throw new Error(
+          `Este e-mail (${email}) já está cadastrado no painel. Use outro e-mail para o colaborador ou remova o acesso antigo antes de reutilizá-lo.`,
+        );
       }
       if (error || !criado?.user) {
-        console.error("createUser falhou", { status: (error as { status?: number } | null)?.status, msg });
+        console.error("createUser falhou", { status, msg });
         throw new Error(`Não foi possível criar o acesso do colaborador${msg && msg !== "{}" ? `: ${msg}` : "."}`);
       }
       memberUserId = criado.user.id;
