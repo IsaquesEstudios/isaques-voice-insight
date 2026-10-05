@@ -19,6 +19,7 @@ import {
 import { getSupabaseBrowser } from "@/integrations/supabase/browser";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getMyProfile } from "@/lib/profile.functions";
+import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { useQuery } from "@tanstack/react-query";
 
 function initialsFrom(name: string, email: string) {
@@ -37,6 +38,8 @@ export function Topbar() {
     queryFn: () => getMyProfile(),
   });
 
+  const acesso = useMeuAcesso();
+  const funcao = acesso.data && !acesso.data.isPrincipal ? acesso.data.funcao : null;
   const displayName =
     profile.data?.fullName?.trim() || profile.data?.email || "Minha conta";
   const displayInitials = initialsFrom(
@@ -87,7 +90,7 @@ export function Topbar() {
                   {displayName}
                 </span>
                 <span className="block max-w-[180px] truncate text-[11px] text-muted-foreground">
-                  {profile.data?.email ?? ""}
+                  {funcao ? `${funcao} · ` : ""}{profile.data?.email ?? ""}
                 </span>
               </span>
             </button>

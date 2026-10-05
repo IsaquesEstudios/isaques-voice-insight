@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { PAGINAS_EQUIPE, SECOES_EQUIPE } from "@/lib/equipe";
+import { PAGINAS_EQUIPE, PERM_ADMIN, SECOES_EQUIPE } from "@/lib/equipe";
 import { excluirMembroEquipe, listarEquipe, salvarMembroEquipe, type MembroEquipe } from "@/lib/equipe.functions";
 
 export const Route = createFileRoute("/_authenticated/equipe")({
@@ -144,11 +144,12 @@ function EquipePage() {
                     {m.telefone ? <p>{mascaraTelefone(m.telefone)}</p> : null}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
+                    {m.permissoes.includes(PERM_ADMIN) ? <Badge variant="outline">Administrador</Badge> : null}
                     {!m.ativo ? <Badge variant="destructive">Desativado</Badge> : m.tem_acesso ? <Badge>Com acesso ao painel</Badge> : <Badge variant="secondary">Sem login (sem e-mail)</Badge>}
                   </div>
                   {m.avaliacao_media !== null ? <p className="text-xs font-medium text-foreground">Avaliação média: {m.avaliacao_media.toLocaleString("pt-BR")}/10 ({m.avaliacao_total})</p> : null}
                   <p className="text-xs text-muted-foreground">
-                    Vê: {m.permissoes.length ? PAGINAS_EQUIPE.filter((x) => m.permissoes.includes(x.id)).map((x) => x.nome).join(", ") : "apenas o início"}
+                    Vê: {m.permissoes.includes(PERM_ADMIN) ? "tudo (administrador)" : m.permissoes.length ? PAGINAS_EQUIPE.filter((x) => m.permissoes.includes(x.id)).map((x) => x.nome).join(", ") : "apenas o início"}
                   </p>
                 </CardContent>
               </Card>
@@ -180,6 +181,18 @@ function EquipePage() {
               <p className="-mt-2 text-xs text-muted-foreground">
                 {form.temAcesso ? "Este colaborador já tem login no painel." : "Com e-mail, o login é criado na hora com uma senha provisória para você enviar a ele. Sem e-mail, ele fica só registrado na equipe."}
               </p>
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={form.permissoes.includes(PERM_ADMIN)}
+                  onCheckedChange={(c) => setForm({ ...form, permissoes: c ? [...form.permissoes.filter((p) => p !== PERM_ADMIN), PERM_ADMIN] : form.permissoes.filter((p) => p !== PERM_ADMIN) })}
+                />
+                <span>
+                  <span className="block font-medium">Administrador</span>
+                  <span className="block text-xs text-muted-foreground">Acesso geral à conta, inclusive à Equipe. Não pode excluir nem remover o administrador principal.</span>
+                </span>
+              </label>
+              {!form.permissoes.includes(PERM_ADMIN) ? (
               <div className="space-y-2">
                 <Label>Seções que pode ver</Label>
                 <div className="space-y-2">
@@ -216,6 +229,7 @@ function EquipePage() {
                   })}
                 </div>
               </div>
+              ) : null}
               {form.id ? (
                 <label className="flex items-center justify-between rounded-lg border border-border/60 p-3 text-sm">
                   Acesso ativo

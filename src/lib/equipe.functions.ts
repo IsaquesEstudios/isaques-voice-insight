@@ -33,6 +33,7 @@ export const getMeuAcesso = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => ({
     isOwner: context.isOwner,
+    isPrincipal: context.isPrincipal,
     nome: context.memberName,
     funcao: context.memberRole,
     permissoes: normalizarPermissoes(context.memberPermissions ?? []),
