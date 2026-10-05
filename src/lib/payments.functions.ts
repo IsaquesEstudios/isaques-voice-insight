@@ -63,6 +63,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         ui_mode: "embedded_page",
         return_url: data.returnUrl,
         customer: customerId,
+        allow_promotion_codes: true,
         metadata: { userId, managed_payments: "false" },
         ...(isRecurring && { subscription_data: { metadata: { userId } } }),
       });
