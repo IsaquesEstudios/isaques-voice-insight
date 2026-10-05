@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { AssinaturaGate } from "@/components/assinatura-gate";
@@ -26,7 +26,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <ReferralClaim />
           <Topbar />
           <main className="flex-1 p-4 md:p-6 lg:p-8">
-            {!liberado ? (
+            {!acesso.data && !acesso.isError ? (
+              <div className="flex justify-center py-24 text-muted-foreground"><Loader2 className="animate-spin" /></div>
+            ) : !liberado && !acesso.isError ? (
               <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-24 text-center">
                 <div className="grid h-14 w-14 place-items-center rounded-lg bg-muted text-muted-foreground"><Lock /></div>
                 <p className="font-semibold">Você não tem acesso a esta seção</p>

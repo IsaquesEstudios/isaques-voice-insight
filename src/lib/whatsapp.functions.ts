@@ -754,6 +754,20 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
       throw new Error("A autorização da Meta expirou. Conecte o WhatsApp novamente.");
     }
 
+    // Assinatura em negrito: nome da conta (dono) ou "Nome - função" (colaborador).
+    let assinatura = "";
+    if (context.isPrincipal) {
+      const { data: perfil } = await context.supabase
+        .from("profiles")
+        .select("full_name, company")
+        .eq("id", context.authUserId)
+        .maybeSingle();
+      assinatura = (perfil?.full_name || perfil?.company || "").trim();
+    } else if (context.memberName) {
+      assinatura = context.memberRole ? `${context.memberName} - ${context.memberRole}` : context.memberName;
+    }
+    const corpo = assinatura ? `*${assinatura.replace(/\*/g, "")}*\n\n${data.texto}` : data.texto;
+
     const envioRes = await fetch(`${GRAPH}/${conversa.phone_number_id}/messages`, {
       method: "POST",
       headers: {
@@ -764,7 +778,7 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
         messaging_product: "whatsapp",
         to: conversa.contato_wa_id,
         type: "text",
-        text: { body: data.texto },
+        text: { body: corpo },
       }),
     });
     const envioJson = (await envioRes.json()) as {
