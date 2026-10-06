@@ -272,6 +272,44 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
     })
     .eq("id", campanha.id);
 
+  // Campanha recorrente: ao terminar, agenda a próxima rodada com os mesmos contatos.
+  const repetirDias = Number((campanha.componentes as { repetirDias?: number } | null)?.repetirDias ?? 0);
+  if ((restantes ?? 0) === 0 && repetirDias > 0 && (contatos ?? []).length > 0) {
+    const { data: nova } = await chatDb
+      .from("whatsapp_campanhas")
+      .insert({
+        user_id: campanha.user_id,
+        nome: campanha.nome,
+        phone_number_id: campanha.phone_number_id,
+        template_name: campanha.template_name,
+        template_lang: campanha.template_lang,
+        componentes: campanha.componentes,
+        status: "agendada",
+        agendada_para: new Date(Date.now() + repetirDias * 86_400_000).toISOString(),
+        total: campanha.total,
+      })
+      .select("id")
+      .maybeSingle<{ id: string }>();
+    if (nova) {
+      const { data: todos } = await chatDb
+        .from("whatsapp_campanha_contatos")
+        .select("nome, telefone, variaveis")
+        .eq("campanha_id", campanha.id)
+        .limit(10000);
+      const linhas = ((todos ?? []) as { nome: string | null; telefone: string; variaveis: unknown }[]).map((c) => ({
+        campanha_id: nova.id,
+        user_id: campanha.user_id,
+        nome: c.nome,
+        telefone: c.telefone,
+        variaveis: c.variaveis,
+        status: "pendente",
+      }));
+      for (let i = 0; i < linhas.length; i += 500) {
+        await chatDb.from("whatsapp_campanha_contatos").insert(linhas.slice(i, i + 500) as never);
+      }
+    }
+  }
+
   return { enviados, falhas, restantes: restantes ?? 0 };
 }
 

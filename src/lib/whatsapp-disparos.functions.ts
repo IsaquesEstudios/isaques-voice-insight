@@ -24,6 +24,7 @@ const campanhaSchema = z.object({
   templateLang: z.string().min(2),
   header: headerSchema,
   agendadaPara: z.string().nullable().optional(),
+  repetirDias: z.number().int().min(1).max(365).nullable().optional(),
   contatos: z
     .array(
       z.object({
@@ -91,7 +92,7 @@ export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
         phone_number_id: data.phoneNumberId,
         template_name: data.templateName,
         template_lang: data.templateLang,
-        componentes: { header: data.header ?? null },
+        componentes: { header: data.header ?? null, repetirDias: data.repetirDias ?? null },
         status: agendada ? "agendada" : "enviando",
         agendada_para: agendada,
         total: data.contatos.length,
