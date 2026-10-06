@@ -728,25 +728,6 @@ function DisparosPage() {
                         </Button>
                         {colunas.length > 0 ? (
                           <div className="space-y-2">
-                            <Label>Destinatário · colunas do arquivo</Label>
-                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
-                              <Label className="text-xs">Número do WhatsApp</Label>
-                              <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
-                                <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
-                                <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
-                              </Select>
-                            </div>
-                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
-                              <Label className="text-xs">Nome (opcional)</Label>
-                              <Select value={colunaNome || "__nenhum"} onValueChange={(v) => setColunaNome(v === "__nenhum" ? "" : v)}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="__nenhum">Nenhuma</SelectItem>
-                                  {colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <p className="text-xs text-muted-foreground">{contatosValidos.length} contato(s) válido(s). Cada número recebe os dados da própria linha.</p>
                             <Label>Campos dinâmicos · colunas do arquivo</Label>
                             {Array.from({ length: variaveisHeader }).map((_, indice) => (
                               <div key={`header-${indice}`} className="grid gap-2 sm:grid-cols-2 sm:items-center">
@@ -770,6 +751,23 @@ function DisparosPage() {
                                 </Select>
                               </div>
                             ))}
+                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                              <Label className="text-xs">Nome (opcional)</Label>
+                              <Select value={colunaNome || "__nenhum"} onValueChange={(v) => setColunaNome(v === "__nenhum" ? "" : v)}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__nenhum">Nenhuma</SelectItem>
+                                  {colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                              <Label className="text-xs">Destino (coluna com os números)</Label>
+                              <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
+                                <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                                <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                              </Select>
+                            </div>
                           </div>
                         ) : null}
                         {camposSemColuna ? <p className="text-xs text-destructive">Suba o arquivo e escolha uma coluna para cada campo do modelo.</p> : null}
@@ -777,6 +775,33 @@ function DisparosPage() {
                     ) : (
                       <p className="text-xs text-muted-foreground">Este modelo não tem campos dinâmicos.</p>
                     )}
+
+                    {temCampos && colunaTelefone ? (
+                      <>
+                        <div className="space-y-1.5">
+                          <Label>{contatosValidos.length} contato(s) válido(s)</Label>
+                          {contatosValidos.length > 0 ? (
+                            <div className="rounded-md border text-sm">
+                              {contatosValidos.slice(0, 10).map((c, i) => (
+                                <div key={`${c.telefone}-${i}`} className="flex justify-between gap-3 border-b px-3 py-1.5 last:border-b-0">
+                                  <span className="truncate">{c.nome || "Sem nome"}</span>
+                                  <span className="shrink-0 font-mono text-xs text-muted-foreground">+{c.telefone}</span>
+                                </div>
+                              ))}
+                              {contatosValidos.length > 10 ? (
+                                <p className="px-3 py-1.5 text-xs text-muted-foreground">… e mais {contatosValidos.length - 10}</p>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-destructive">Nenhum número válido nessa coluna.</p>
+                          )}
+                          {contatosIncompletos > 0 ? (
+                            <p className="text-xs text-destructive">{contatosIncompletos} contato(s) têm campos vazios nas colunas escolhidas.</p>
+                          ) : null}
+                        </div>
+                        {blocoAgendamento}
+                      </>
+                    ) : null}
                   </>
                 ) : null}
               </>
@@ -922,26 +947,7 @@ function DisparosPage() {
                   ) : null}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>Dia e horário (vazio = enviar agora)</Label>
-                    <Input type="datetime-local" value={agendamento} onChange={(e) => setAgendamento(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-2">
-                      <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
-                      Repetir o envio
-                    </Label>
-                    {repetir ? (
-                      <div className="flex items-center gap-2 text-sm">
-                        A cada
-                        <Input type="number" min={1} max={365} className="w-20" value={repetirDias}
-                          onChange={(e) => setRepetirDias(Math.max(1, Math.min(365, Number(e.target.value) || 1)))} />
-                        dia(s)
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
+                {blocoAgendamento}
               </>
             ) : null}
           </div>
@@ -954,15 +960,16 @@ function DisparosPage() {
             )}
             {etapa === 1 ? (
               <Button disabled={!phoneNumberId || nome.trim().length < 2} onClick={() => setEtapa(2)}>Próximo</Button>
-            ) : etapa === 2 ? (
+            ) : etapa === 2 && !temCampos ? (
               <Button
-                disabled={!templateSelecionado || camposSemColuna || (temCampos && !colunaTelefone) || Boolean(headerCampanha && !linkArquivo.trim())}
+                disabled={!templateSelecionado || Boolean(headerCampanha && !linkArquivo.trim())}
                 onClick={() => setEtapa(3)}
               >Próximo</Button>
             ) : (
               <Button
                 onClick={() => criarCampanha.mutate()}
-                disabled={criarCampanha.isPending || contatosValidos.length === 0 || contatosIncompletos > 0}
+                disabled={criarCampanha.isPending || contatosValidos.length === 0 || contatosIncompletos > 0 ||
+                  (etapa === 2 && (camposSemColuna || !colunaTelefone || Boolean(headerCampanha && !linkArquivo.trim())))}
               >
                 {criarCampanha.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {agendamento ? "Agendar campanha" : "Disparar agora"}
