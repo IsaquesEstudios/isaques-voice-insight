@@ -198,6 +198,9 @@ function DisparosPage() {
   const [destinoManual, setDestinoManual] = useState("");
   const [destinoArquivo, setDestinoArquivo] = useState<ContatoLista[]>([]);
   const inputDestino = useRef<HTMLInputElement>(null);
+  const [etapa, setEtapa] = useState<1 | 2 | 3>(1);
+  const [repetir, setRepetir] = useState(false);
+  const [repetirDias, setRepetirDias] = useState(10);
 
   const numeroCampanha = (numeros.data ?? []).find((n) => n.phone_number_id === phoneNumberId);
   const modelosCampanha = aprovados.filter((t) => t.wabaId === numeroCampanha?.waba_id);
@@ -278,12 +281,15 @@ function DisparosPage() {
           templateLang: templateSelecionado?.language ?? "pt_BR",
           header: headerCampanha && linkArquivo ? { tipo: headerCampanha, link: linkArquivo } : null,
           agendadaPara: agendamento ? new Date(agendamento).toISOString() : null,
+          repetirDias: repetir && repetirDias >= 1 ? repetirDias : null,
           contatos: contatosValidos,
         },
       }),
     onSuccess: () => {
       toast.success(agendamento ? "Campanha agendada." : "Campanha iniciada.");
       setCampanhaAberta(false);
+      setEtapa(1);
+      setRepetir(false);
       setNome("");
       setLinhas([]);
       setColunas([]);
