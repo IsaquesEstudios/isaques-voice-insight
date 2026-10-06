@@ -406,6 +406,7 @@ function DisparosPage() {
 
 
   const listaNumeros = numeros.data ?? [];
+  const numerosAtivos = listaNumeros.filter((n) => n.status === "conectado");
 
   return (
     <DashboardShell>
@@ -573,262 +574,283 @@ function DisparosPage() {
       </div>
 
       {/* Nova campanha */}
-      <Dialog open={campanhaAberta} onOpenChange={setCampanhaAberta}>
+      <Dialog open={campanhaAberta} onOpenChange={(v) => { setCampanhaAberta(v); if (!v) setEtapa(1); }}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nova campanha</DialogTitle>
-            <DialogDescription>
-              Suba a lista em CSV com nome e número e escolha o modelo aprovado.
-            </DialogDescription>
+            <DialogDescription>Etapa {etapa} de 3 · {etapa === 1 ? "Campanha e remetente" : etapa === 2 ? "Modelo e campos dinâmicos" : "Destinatários e envio"}</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Nome da campanha</Label>
-                <Input value={nome} onChange={(e) => setNome(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Número remetente</Label>
-                 <Select value={phoneNumberId} onValueChange={(valor) => {
-                   setPhoneNumberId(valor);
-                   setTemplateCampanha("");
-                   setMapeamento([]);
-                   setMapeamentoHeader([]);
-                   setLinkArquivo("");
-                 }}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Escolha o número" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {listaNumeros.map((numero) => (
-                      <SelectItem key={numero.phone_number_id} value={numero.phone_number_id}>
-                        {numero.display_phone_number ?? numero.phone_number_id}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Modelo</Label>
-                 <Select value={templateCampanha} onValueChange={(valor) => {
-                   setTemplateCampanha(valor);
-                   setMapeamento([]);
-                   setMapeamentoHeader([]);
-                   setLinkArquivo("");
-                 }}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Escolha um modelo aprovado" />
-                  </SelectTrigger>
-                  <SelectContent>
-                   {modelosCampanha.map((template) => (
-                      <SelectItem key={`${template.wabaId}-${template.id}`} value={template.name}>
-                        {template.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                 {modelosCampanha.length === 0 ? (
-                  <p className="text-xs text-destructive">
-                    Nenhum modelo aprovado ainda. Crie um em Modelos.
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label>Agendar (opcional)</Label>
-                <Input
-                  type="datetime-local"
-                  value={agendamento}
-                  onChange={(e) => setAgendamento(e.target.value)}
-                />
-              </div>
-            </div>
+          <div className="flex gap-2">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className={`h-1.5 flex-1 rounded-full ${n <= etapa ? "bg-primary" : "bg-muted"}`} />
+            ))}
+          </div>
 
-            {templateSelecionado ? (
-              <div className="space-y-2">
-                <Label>Modelo da mensagem</Label>
-                <div className="rounded-md border bg-muted/40 p-3">
-                  <div className="max-w-full space-y-2 rounded-md border bg-background p-4 text-sm shadow-sm">
-                    {componenteHeader ? (
-                      componenteHeader.format === "TEXT" ? (
-                        <p className="whitespace-pre-wrap break-words font-semibold">
-                          {textoComCampos(componenteHeader.text ?? "", primeiroContato?.headerTexto)}
+          <div className="space-y-4">
+            {etapa === 1 ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Nome da campanha</Label>
+                  <Input value={nome} onChange={(e) => setNome(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Número remetente</Label>
+                  <Select value={phoneNumberId} onValueChange={(valor) => {
+                    setPhoneNumberId(valor);
+                    setTemplateCampanha("");
+                    setMapeamento([]);
+                    setMapeamentoHeader([]);
+                    setLinkArquivo("");
+                  }}>
+                    <SelectTrigger><SelectValue placeholder="Escolha o número" /></SelectTrigger>
+                    <SelectContent>
+                      {numerosAtivos.map((numero) => (
+                        <SelectItem key={numero.phone_number_id} value={numero.phone_number_id}>
+                          {numero.display_phone_number ?? numero.phone_number_id}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {numerosAtivos.length === 0 ? (
+                    <p className="text-xs text-destructive">Nenhum número ativo no WhatsApp.</p>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            {etapa === 2 ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Modelo</Label>
+                  <Select value={templateCampanha} onValueChange={(valor) => {
+                    setTemplateCampanha(valor);
+                    setMapeamento([]);
+                    setMapeamentoHeader([]);
+                    setLinkArquivo("");
+                  }}>
+                    <SelectTrigger><SelectValue placeholder="Escolha um modelo aprovado" /></SelectTrigger>
+                    <SelectContent>
+                      {modelosCampanha.map((template) => (
+                        <SelectItem key={`${template.wabaId}-${template.id}`} value={template.name}>{template.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {modelosCampanha.length === 0 ? (
+                    <p className="text-xs text-destructive">Nenhum modelo aprovado para este número. Crie um em Modelos.</p>
+                  ) : null}
+                </div>
+
+                {templateSelecionado ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Mensagem</Label>
+                      <div className="rounded-md border bg-muted/40 p-3">
+                        <div className="max-w-full space-y-2 rounded-md border bg-background p-4 text-sm shadow-sm">
+                          {componenteHeader ? (
+                            componenteHeader.format === "TEXT" ? (
+                              <p className="whitespace-pre-wrap break-words font-semibold">
+                                {textoComCampos(componenteHeader.text ?? "", primeiroContato?.headerTexto)}
+                              </p>
+                            ) : (
+                              <p className="text-xs font-medium text-muted-foreground">
+                                {componenteHeader.format === "IMAGE" ? "Imagem" :
+                                  componenteHeader.format === "VIDEO" ? "Vídeo" :
+                                  componenteHeader.format === "DOCUMENT" ? "Documento" : "Localização"}
+                              </p>
+                            )
+                          ) : null}
+                          <p className="whitespace-pre-wrap break-words">
+                            {textoComCampos(corpoDoTemplate(templateSelecionado.components), primeiroContato?.variaveis)}
+                          </p>
+                          {componenteFooter?.text ? <p className="text-xs text-muted-foreground">{componenteFooter.text}</p> : null}
+                          {componenteBotoes?.buttons?.map((botao, i) => (
+                            <p key={i} className="border-t pt-2 text-center text-xs font-medium text-primary">
+                              {botao.text ?? (botao.type === "COPY_CODE" ? "Copiar código" : botao.type)}
+                            </p>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {primeiroContato && linhas.length ? `Prévia com os dados de ${primeiroContato.nome || primeiroContato.telefone}` :
+                            "Os campos destacados serão preenchidos com as colunas do arquivo."}
                         </p>
-                      ) : (
-                        <p className="text-xs font-medium text-muted-foreground">
-                          {componenteHeader.format === "IMAGE" ? "Imagem" :
-                            componenteHeader.format === "VIDEO" ? "Vídeo" :
-                            componenteHeader.format === "DOCUMENT" ? "Documento" : "Localização"}
-                        </p>
-                      )
+                      </div>
+                    </div>
+
+                    {headerCampanha ? (
+                      <div className="space-y-1.5">
+                        <Label>Link do arquivo do título ({headerCampanha})</Label>
+                        <Input placeholder="https://..." value={linkArquivo} onChange={(e) => setLinkArquivo(e.target.value)} />
+                      </div>
                     ) : null}
-                    <p className="whitespace-pre-wrap break-words">
-                      {textoComCampos(corpoDoTemplate(templateSelecionado.components), primeiroContato?.variaveis)}
-                    </p>
-                    {componenteFooter?.text ? <p className="text-xs text-muted-foreground">{componenteFooter.text}</p> : null}
-                    {componenteBotoes?.buttons?.map((botao, i) => (
-                      <p key={i} className="border-t pt-2 text-center text-xs font-medium text-primary">
-                        {botao.text ?? (botao.type === "COPY_CODE" ? "Copiar código" : botao.type)}
-                      </p>
+
+                    {variaveisCampanha > 0 || variaveisHeader > 0 ? (
+                      <div className="space-y-2">
+                        <Label>Arquivo com os dados dos campos (CSV)</Label>
+                        <input ref={inputCsv} type="file" accept=".csv,text/csv" className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) lerCsv(file);
+                            e.target.value = "";
+                          }} />
+                        <Button type="button" variant="outline" onClick={() => inputCsv.current?.click()}>
+                          <UploadCloud className="mr-2 h-4 w-4" />
+                          {linhas.length ? `${linhas.length} linha(s) · trocar arquivo` : "Escolher arquivo"}
+                        </Button>
+                        {colunas.length > 0 ? (
+                          <div className="space-y-2">
+                            <Label>Campos dinâmicos · colunas do arquivo</Label>
+                            {Array.from({ length: variaveisHeader }).map((_, indice) => (
+                              <div key={`header-${indice}`} className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                                <Label className="text-xs">Cabeçalho {`{{${indice + 1}}}`}</Label>
+                                <Select value={mapeamentoHeader[indice] ?? ""} onValueChange={(valor) => {
+                                  const novo = [...mapeamentoHeader]; novo[indice] = valor; setMapeamentoHeader(novo);
+                                }}>
+                                  <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                                  <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                                </Select>
+                              </div>
+                            ))}
+                            {Array.from({ length: variaveisCampanha }).map((_, indice) => (
+                              <div key={indice} className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                                <Label className="text-xs">Mensagem {`{{${indice + 1}}}`}</Label>
+                                <Select value={mapeamento[indice] ?? ""} onValueChange={(valor) => {
+                                  const novo = [...mapeamento]; novo[indice] = valor; setMapeamento(novo);
+                                }}>
+                                  <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                                  <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                                </Select>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                        {camposSemColuna ? <p className="text-xs text-destructive">Suba o arquivo e escolha uma coluna para cada campo do modelo.</p> : null}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">Este modelo não tem campos dinâmicos.</p>
+                    )}
+                  </>
+                ) : null}
+              </>
+            ) : null}
+
+            {etapa === 3 ? (
+              <>
+                <div className="space-y-2">
+                  <Label>Destinatários</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {([
+                      ...(colunas.length > 0 ? [["coluna", "Coluna do arquivo da etapa 2"]] : []),
+                      ["arquivo", "Subir CSV ou TXT"],
+                      ["manual", "Digitar números"],
+                    ] as [typeof modoDestino, string][]).map(([valor, rotulo]) => (
+                      <Button key={valor} type="button" size="sm"
+                        variant={modoDestino === valor ? "default" : "outline"}
+                        onClick={() => setModoDestino(valor)}>
+                        {rotulo}
+                      </Button>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {primeiroContato ? `Prévia com os dados de ${primeiroContato.nome || primeiroContato.telefone}` :
-                      "Os campos destacados serão preenchidos com as colunas do CSV."}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {headerCampanha ? (
-              <div className="space-y-1.5">
-                <Label>Link do arquivo do título ({headerCampanha})</Label>
-                <Input
-                  placeholder="https://..."
-                  value={linkArquivo}
-                  onChange={(e) => setLinkArquivo(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            <div className="space-y-2">
-              <Label>Dados dos campos (CSV)</Label>
-              <input
-                ref={inputCsv}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) lerCsv(file);
-                  e.target.value = "";
-                }}
-              />
-              <Button type="button" variant="outline" onClick={() => inputCsv.current?.click()}>
-                <UploadCloud className="mr-2 h-4 w-4" />
-                {linhas.length ? `${linhas.length} linha(s) · trocar arquivo` : "Escolher arquivo"}
-              </Button>
-
-              {(variaveisCampanha > 0 || variaveisHeader > 0) && colunas.length > 0 ? (
-                <div className="space-y-2">
-                  <Label>Campos dinâmicos · colunas do CSV</Label>
-                  {Array.from({ length: variaveisHeader }).map((_, indice) => (
-                    <div key={`header-${indice}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
-                      <Label className="text-xs">Cabeçalho {`{{${indice + 1}}}`}</Label>
-                      <Select value={mapeamentoHeader[indice] ?? ""} onValueChange={(valor) => {
-                        const novo = [...mapeamentoHeader]; novo[indice] = valor; setMapeamentoHeader(novo);
-                      }}>
-                        <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                  {modoDestino === "coluna" ? (
+                    colunas.length > 0 ? (
+                      <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
+                        <SelectTrigger><SelectValue placeholder="Coluna com os números" /></SelectTrigger>
                         <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
                       </Select>
+                    ) : <p className="text-xs text-muted-foreground">Escolha outra opção para informar os números.</p>
+                  ) : modoDestino === "manual" ? (
+                    <Textarea rows={4} value={destinoManual} onChange={(e) => setDestinoManual(e.target.value)}
+                      placeholder={"Um número por linha (nome opcional)\nMaria 11999999999\n21988887777"} />
+                  ) : (
+                    <div className="space-y-1">
+                      <input ref={inputDestino} type="file" accept=".csv,.txt,.docx,text/csv,text/plain" className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          try {
+                            const lista = await lerListaContatos(file);
+                            setDestinoArquivo(lista);
+                            toast.success(`${lista.length} número(s) carregado(s).`);
+                          } catch { toast.error("Não foi possível ler o arquivo."); }
+                        }} />
+                      <Button type="button" variant="outline" onClick={() => inputDestino.current?.click()}>
+                        <UploadCloud className="mr-2 h-4 w-4" />
+                        {destinoArquivo.length ? `${destinoArquivo.length} número(s) · trocar arquivo` : "Subir lista de números (.csv ou .txt)"}
+                      </Button>
                     </div>
-                  ))}
-                  {Array.from({ length: variaveisCampanha }).map((_, indice) => (
-                    <div key={indice} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
-                      <Label className="text-xs">Mensagem {`{{${indice + 1}}}`}</Label>
-                      <Select
-                        value={mapeamento[indice] ?? ""}
-                        onValueChange={(valor) => {
-                          const novo = [...mapeamento];
-                          novo[indice] = valor;
-                          setMapeamento(novo);
-                        }}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Coluna do CSV" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {colunas.map((coluna) => (
-                            <SelectItem key={coluna} value={coluna}>
-                              {coluna}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  )}
+                  {modoDestino !== "coluna" && (variaveisCampanha > 0 || variaveisHeader > 0) ? (
+                    <p className="text-xs text-muted-foreground">Os campos dinâmicos usam as linhas do arquivo da etapa 2 na mesma ordem; números a mais usam a primeira linha.</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{contatosValidos.length} contato(s) válido(s)</Label>
+                  {contatosValidos.length > 0 ? (
+                    <div className="max-h-48 overflow-y-auto rounded-md border text-sm">
+                      {contatosValidos.slice(0, 500).map((c, i) => (
+                        <div key={`${c.telefone}-${i}`} className="flex justify-between gap-3 border-b px-3 py-1.5 last:border-b-0">
+                          <span className="truncate">{c.nome || "Sem nome"}</span>
+                          <span className="shrink-0 font-mono text-xs text-muted-foreground">+{c.telefone}</span>
+                        </div>
+                      ))}
+                      {contatosValidos.length > 500 ? (
+                        <p className="px-3 py-1.5 text-xs text-muted-foreground">… e mais {contatosValidos.length - 500}</p>
+                      ) : null}
                     </div>
-                  ))}
+                  ) : null}
+                  {contatosIncompletos > 0 ? (
+                    <p className="text-xs text-destructive">{contatosIncompletos} contato(s) têm campos vazios nas colunas escolhidas. Corrija o arquivo antes de enviar.</p>
+                  ) : null}
                 </div>
-              ) : null}
 
-            </div>
-
-            <div className="space-y-2">
-              <Label>Destino</Label>
-              <div className="flex flex-wrap gap-2">
-                {([
-                  ["coluna", "Coluna do CSV"],
-                  ["manual", "Digitar números"],
-                  ["arquivo", "Outro arquivo"],
-                ] as const).map(([valor, rotulo]) => (
-                  <Button key={valor} type="button" size="sm"
-                    variant={modoDestino === valor ? "default" : "outline"}
-                    onClick={() => setModoDestino(valor)}>
-                    {rotulo}
-                  </Button>
-                ))}
-              </div>
-              {modoDestino === "coluna" ? (
-                colunas.length > 0 ? (
-                  <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
-                    <SelectTrigger><SelectValue placeholder="Coluna com os números" /></SelectTrigger>
-                    <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
-                  </Select>
-                ) : <p className="text-xs text-muted-foreground">Suba o CSV acima para escolher a coluna com os números.</p>
-              ) : modoDestino === "manual" ? (
-                <Textarea rows={4} value={destinoManual} onChange={(e) => setDestinoManual(e.target.value)}
-                  placeholder={"Um número por linha (nome opcional)\nMaria 11999999999\n21988887777"} />
-              ) : (
-                <div className="space-y-1">
-                  <input ref={inputDestino} type="file" accept=".csv,.docx,text/csv" className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!file) return;
-                      try {
-                        const lista = await lerListaContatos(file);
-                        setDestinoArquivo(lista);
-                        toast.success(`${lista.length} número(s) carregado(s).`);
-                      } catch { toast.error("Não foi possível ler o arquivo."); }
-                    }} />
-                  <Button type="button" variant="outline" onClick={() => inputDestino.current?.click()}>
-                    <UploadCloud className="mr-2 h-4 w-4" />
-                    {destinoArquivo.length ? `${destinoArquivo.length} número(s) · trocar arquivo` : "Subir lista de números (.csv ou .docx)"}
-                  </Button>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Dia e horário (vazio = enviar agora)</Label>
+                    <Input type="datetime-local" value={agendamento} onChange={(e) => setAgendamento(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-2">
+                      <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
+                      Repetir o envio
+                    </Label>
+                    {repetir ? (
+                      <div className="flex items-center gap-2 text-sm">
+                        A cada
+                        <Input type="number" min={1} max={365} className="w-20" value={repetirDias}
+                          onChange={(e) => setRepetirDias(Math.max(1, Math.min(365, Number(e.target.value) || 1)))} />
+                        dia(s)
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-              )}
-              {modoDestino !== "coluna" && (variaveisCampanha > 0 || variaveisHeader > 0) ? (
-                <p className="text-xs text-muted-foreground">Os campos dinâmicos usam as linhas do CSV acima na mesma ordem; números a mais usam a primeira linha.</p>
-              ) : null}
-              <div className="space-y-1 text-xs">
-                <p className="text-muted-foreground">{contatosValidos.length} número(s) válido(s).</p>
-                {camposSemColuna ? <p className="text-destructive">Suba o CSV e escolha uma coluna para cada campo do modelo.</p> : null}
-                {!camposSemColuna && contatosIncompletos > 0 ? (
-                  <p className="text-destructive">{contatosIncompletos} contato(s) têm campos vazios nas colunas escolhidas. Corrija o CSV antes de enviar.</p>
-                ) : null}
-              </div>
-            </div>
+              </>
+            ) : null}
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCampanhaAberta(false)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={() => criarCampanha.mutate()}
-              disabled={
-                criarCampanha.isPending ||
-                contatosValidos.length === 0 ||
-                 camposSemColuna ||
-                 contatosIncompletos > 0 ||
-                 Boolean(headerCampanha && !linkArquivo.trim()) ||
-                 !templateSelecionado ||
-                !phoneNumberId ||
-                nome.trim().length < 2
-              }
-            >
-              {criarCampanha.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {agendamento ? "Agendar campanha" : "Disparar agora"}
-            </Button>
+            {etapa > 1 ? (
+              <Button variant="outline" onClick={() => setEtapa((etapa - 1) as 1 | 2)}>Voltar</Button>
+            ) : (
+              <Button variant="outline" onClick={() => setCampanhaAberta(false)}>Cancelar</Button>
+            )}
+            {etapa === 1 ? (
+              <Button disabled={!phoneNumberId || nome.trim().length < 2} onClick={() => setEtapa(2)}>Próximo</Button>
+            ) : etapa === 2 ? (
+              <Button
+                disabled={!templateSelecionado || camposSemColuna || Boolean(headerCampanha && !linkArquivo.trim())}
+                onClick={() => { if (colunas.length === 0 && modoDestino === "coluna") setModoDestino("arquivo"); setEtapa(3); }}
+              >Próximo</Button>
+            ) : (
+              <Button
+                onClick={() => criarCampanha.mutate()}
+                disabled={criarCampanha.isPending || contatosValidos.length === 0 || contatosIncompletos > 0}
+              >
+                {criarCampanha.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {agendamento ? "Agendar campanha" : "Disparar agora"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
