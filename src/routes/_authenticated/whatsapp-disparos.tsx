@@ -293,7 +293,7 @@ function DisparosPage() {
         setMapeamento([]);
         setMapeamentoHeader([]);
         setColunaNome(campos.find((c) => /nome|name/i.test(c)) ?? campos[0] ?? "");
-        setColunaTelefone(campos.find((c) => /tel|fone|phone|whats/i.test(c)) ?? campos[1] ?? "");
+        setColunaTelefone(campos.find((c) => /tel|fone|phone|whats|numero|número|celular/i.test(c)) ?? "");
         toast.success(`${dados.length} contato(s) carregado(s).`);
       },
       error: () => toast.error("Não foi possível ler o arquivo CSV."),
