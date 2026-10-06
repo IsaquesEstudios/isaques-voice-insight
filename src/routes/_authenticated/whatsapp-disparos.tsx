@@ -237,7 +237,7 @@ function DisparosPage() {
         const telefone = colunaTelefone ? normalizarTelefone(l[colunaTelefone] ?? "") : "";
         if (!telefone || vistos.has(telefone)) continue;
         vistos.add(telefone);
-        destinos.push({ nome: colunaNome ? (l[colunaNome] || null) : null, telefone, linha: l });
+        destinos.push({ nome: null, telefone, linha: l });
       }
     } else {
       let lista: ContatoLista[] = [];
@@ -263,7 +263,7 @@ function DisparosPage() {
       variaveis: valores(d.linha, variaveisCampanha, mapeamento),
       headerTexto: valores(d.linha, variaveisHeader, mapeamentoHeader),
     }));
-  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
+  }, [linhas, colunaTelefone, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
   const temCampos = variaveisCampanha > 0 || variaveisHeader > 0;
   const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
@@ -292,7 +292,6 @@ function DisparosPage() {
         setColunas(campos);
         setMapeamento([]);
         setMapeamentoHeader([]);
-        setColunaNome(campos.find((c) => /nome|name/i.test(c)) ?? campos[0] ?? "");
         setColunaTelefone(campos.find((c) => /tel|fone|phone|whats|numero|número|celular/i.test(c)) ?? "");
         toast.success(`${dados.length} contato(s) carregado(s).`);
       },
