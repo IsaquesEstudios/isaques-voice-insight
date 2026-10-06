@@ -437,6 +437,29 @@ function DisparosPage() {
   const listaNumeros = numeros.data ?? [];
   const numerosAtivos = listaNumeros.filter((n) => n.status === "conectado");
 
+  const blocoAgendamento = (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label>Dia e horário (vazio = enviar agora)</Label>
+        <Input type="datetime-local" value={agendamento} onChange={(e) => setAgendamento(e.target.value)} />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="flex items-center gap-2">
+          <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
+          Repetir o envio
+        </Label>
+        {repetir ? (
+          <div className="flex items-center gap-2 text-sm">
+            A cada
+            <Input type="number" min={1} max={365} className="w-20" value={repetirDias}
+              onChange={(e) => setRepetirDias(Math.max(1, Math.min(365, Number(e.target.value) || 1)))} />
+            dia(s)
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+
   return (
     <DashboardShell>
       <div className="space-y-6">
@@ -607,11 +630,11 @@ function DisparosPage() {
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nova campanha</DialogTitle>
-            <DialogDescription>Etapa {etapa} de 3 · {etapa === 1 ? "Campanha e remetente" : etapa === 2 ? "Modelo e campos dinâmicos" : "Destinatários e envio"}</DialogDescription>
+            <DialogDescription>Etapa {etapa} de {temCampos ? 2 : 3} · {etapa === 1 ? "Campanha e remetente" : etapa === 2 ? (temCampos ? "Modelo, destino e envio" : "Modelo") : "Destinatários e envio"}</DialogDescription>
           </DialogHeader>
 
           <div className="flex gap-2">
-            {[1, 2, 3].map((n) => (
+            {(temCampos ? [1, 2] : [1, 2, 3]).map((n) => (
               <div key={n} className={`h-1.5 flex-1 rounded-full ${n <= etapa ? "bg-primary" : "bg-muted"}`} />
             ))}
           </div>
