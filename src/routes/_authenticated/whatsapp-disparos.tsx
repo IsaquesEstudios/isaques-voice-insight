@@ -257,7 +257,17 @@ function DisparosPage() {
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
   const contatosIncompletos = contatosValidos.filter((c) =>
     [...c.variaveis, ...c.headerTexto].some((valor) => !valor)).length;
-  const primeiroContato = contatosValidos[0];
+  const primeiraLinha = linhas[0];
+  const valoresLinha = (qtd: number, mapa: string[]) =>
+    Array.from({ length: qtd }).map((_, i) => (mapa[i] && primeiraLinha ? (primeiraLinha[mapa[i]] ?? "").trim() : ""));
+  const primeiroContato = primeiraLinha
+    ? {
+        nome: contatosValidos[0]?.nome ?? null,
+        telefone: contatosValidos[0]?.telefone ?? "primeira linha do arquivo",
+        variaveis: valoresLinha(variaveisCampanha, mapeamento),
+        headerTexto: valoresLinha(variaveisHeader, mapeamentoHeader),
+      }
+    : undefined;
 
   function lerCsv(file: File) {
     Papa.parse<LinhaCsv>(file, {
