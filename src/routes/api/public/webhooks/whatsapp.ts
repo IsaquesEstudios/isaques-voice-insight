@@ -17,7 +17,11 @@ type WhatsappChange = {
       document?: { id?: string; mime_type?: string; caption?: string; filename?: string };
       sticker?: { id?: string; mime_type?: string };
     }[];
-    statuses?: { id?: string; status?: string }[];
+    statuses?: {
+      id?: string;
+      status?: string;
+      errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
+    }[];
   };
 };
 
@@ -266,6 +270,34 @@ async function processarEvento(body: string) {
           .from("whatsapp_mensagens")
           .update({ status: status.status ?? null })
           .eq("wa_message_id", status.id);
+        if (status.status === "failed") {
+          const e = status.errors?.[0];
+          const motivo = e
+            ? `${e.error_data?.details ?? e.message ?? e.title ?? "Falha na entrega"} (código ${e.code ?? "?"})`
+            : "A Meta não entregou a mensagem.";
+          console.error("WhatsApp entrega falhou", status.id, JSON.stringify(status.errors ?? []));
+          // Campanha: o contato passa a aparecer como falha, com o motivo da Meta.
+          const { data: contato } = await chatDb
+            .from("whatsapp_campanha_contatos")
+            .update({ status: "falhou", erro: motivo })
+            .eq("wa_message_id", status.id)
+            .eq("status", "enviado")
+            .select("campanha_id")
+            .maybeSingle<{ campanha_id: string }>();
+          if (contato) {
+            const { data: c } = await chatDb
+              .from("whatsapp_campanhas")
+              .select("enviados, falhas")
+              .eq("id", contato.campanha_id)
+              .maybeSingle<{ enviados: number; falhas: number }>();
+            if (c) {
+              await chatDb
+                .from("whatsapp_campanhas")
+                .update({ enviados: Math.max(0, c.enviados - 1), falhas: c.falhas + 1, erro: motivo })
+                .eq("id", contato.campanha_id);
+            }
+          }
+        }
       }
 
       const mensagens = value?.messages ?? [];
