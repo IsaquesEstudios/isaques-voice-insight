@@ -188,7 +188,6 @@ function DisparosPage() {
   const [agendamento, setAgendamento] = useState("");
   const [linhas, setLinhas] = useState<LinhaCsv[]>([]);
   const [colunas, setColunas] = useState<string[]>([]);
-  const [colunaNome, setColunaNome] = useState("");
   const [colunaTelefone, setColunaTelefone] = useState("");
   const [mapeamento, setMapeamento] = useState<string[]>([]);
   const [mapeamentoHeader, setMapeamentoHeader] = useState<string[]>([]);
@@ -237,7 +236,7 @@ function DisparosPage() {
         const telefone = colunaTelefone ? normalizarTelefone(l[colunaTelefone] ?? "") : "";
         if (!telefone || vistos.has(telefone)) continue;
         vistos.add(telefone);
-        destinos.push({ nome: colunaNome ? (l[colunaNome] || null) : null, telefone, linha: l });
+        destinos.push({ nome: null, telefone, linha: l });
       }
     } else {
       let lista: ContatoLista[] = [];
@@ -263,7 +262,7 @@ function DisparosPage() {
       variaveis: valores(d.linha, variaveisCampanha, mapeamento),
       headerTexto: valores(d.linha, variaveisHeader, mapeamentoHeader),
     }));
-  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
+  }, [linhas, colunaTelefone, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
   const temCampos = variaveisCampanha > 0 || variaveisHeader > 0;
   const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
@@ -292,7 +291,6 @@ function DisparosPage() {
         setColunas(campos);
         setMapeamento([]);
         setMapeamentoHeader([]);
-        setColunaNome(campos.find((c) => /nome|name/i.test(c)) ?? campos[0] ?? "");
         setColunaTelefone(campos.find((c) => /tel|fone|phone|whats|numero|número|celular/i.test(c)) ?? "");
         toast.success(`${dados.length} contato(s) carregado(s).`);
       },
@@ -438,24 +436,27 @@ function DisparosPage() {
   const numerosAtivos = listaNumeros.filter((n) => n.status === "conectado");
 
   const blocoAgendamento = (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label>Dia e horário (vazio = enviar agora)</Label>
-        <Input type="datetime-local" value={agendamento} onChange={(e) => setAgendamento(e.target.value)} />
-      </div>
-      <div className="space-y-1.5">
-        <Label className="flex items-center gap-2">
-          <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
-          Repetir o envio
-        </Label>
-        {repetir ? (
-          <div className="flex items-center gap-2 text-sm">
-            A cada
-            <Input type="number" min={1} max={365} className="w-20" value={repetirDias}
-              onChange={(e) => setRepetirDias(Math.max(1, Math.min(365, Number(e.target.value) || 1)))} />
-            dia(s)
-          </div>
-        ) : null}
+    <div className="space-y-3 rounded-lg border p-4">
+      <Label className="text-sm font-medium">Envio</Label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>Dia e horário (vazio = enviar agora)</Label>
+          <Input type="datetime-local" value={agendamento} onChange={(e) => setAgendamento(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="flex items-center gap-2">
+            <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
+            Repetir o envio
+          </Label>
+          {repetir ? (
+            <div className="flex items-center gap-2 text-sm">
+              A cada
+              <Input type="number" min={1} max={365} className="w-20" value={repetirDias}
+                onChange={(e) => setRepetirDias(Math.max(1, Math.min(365, Number(e.target.value) || 1)))} />
+              dia(s)
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -775,16 +776,6 @@ function DisparosPage() {
                               </div>
                             ))}
                             <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
-                              <Label className="text-xs">Nome (opcional)</Label>
-                              <Select value={colunaNome || "__nenhum"} onValueChange={(v) => setColunaNome(v === "__nenhum" ? "" : v)}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="__nenhum">Nenhuma</SelectItem>
-                                  {colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
                               <Label className="text-xs">Destino (coluna com os números)</Label>
                               <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
                                 <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
@@ -793,7 +784,7 @@ function DisparosPage() {
                             </div>
                           </div>
                         ) : null}
-                        {camposSemColuna ? <p className="text-xs text-destructive">Suba o arquivo e escolha uma coluna para cada campo do modelo.</p> : null}
+                        {camposSemColuna ? <p className="text-xs text-destructive">Suba o arquivo e escolha a coluna de destino e a coluna de cada campo do modelo.</p> : null}
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground">Este modelo não tem campos dinâmicos.</p>
@@ -801,14 +792,16 @@ function DisparosPage() {
 
                     {temCampos && colunaTelefone ? (
                       <>
-                        <div className="space-y-1.5">
-                          <Label>{contatosValidos.length} contato(s) válido(s)</Label>
+                        <div className="space-y-2 rounded-lg border p-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <Label className="text-sm font-medium">Destinatários</Label>
+                            <Badge variant="secondary">{contatosValidos.length} contato(s)</Badge>
+                          </div>
                           {contatosValidos.length > 0 ? (
-                            <div className="rounded-md border text-sm">
+                            <div className="max-h-48 overflow-y-auto rounded-md border text-sm">
                               {contatosValidos.slice(0, 10).map((c, i) => (
-                                <div key={`${c.telefone}-${i}`} className="flex justify-between gap-3 border-b px-3 py-1.5 last:border-b-0">
-                                  <span className="truncate">{c.nome || "Sem nome"}</span>
-                                  <span className="shrink-0 font-mono text-xs text-muted-foreground">+{c.telefone}</span>
+                                <div key={`${c.telefone}-${i}`} className="border-b px-3 py-1.5 font-mono text-xs last:border-b-0">
+                                  +{c.telefone}
                                 </div>
                               ))}
                               {contatosValidos.length > 10 ? (
