@@ -188,7 +188,6 @@ function DisparosPage() {
   const [agendamento, setAgendamento] = useState("");
   const [linhas, setLinhas] = useState<LinhaCsv[]>([]);
   const [colunas, setColunas] = useState<string[]>([]);
-  const [colunaNome, setColunaNome] = useState("");
   const [colunaTelefone, setColunaTelefone] = useState("");
   const [mapeamento, setMapeamento] = useState<string[]>([]);
   const [mapeamentoHeader, setMapeamentoHeader] = useState<string[]>([]);
