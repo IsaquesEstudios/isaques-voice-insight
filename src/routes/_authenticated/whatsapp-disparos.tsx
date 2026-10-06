@@ -230,29 +230,41 @@ function DisparosPage() {
         return coluna && linha ? (linha[coluna] ?? "").trim() : "";
       });
     let destinos: { nome: string | null; telefone: string; linha: LinhaCsv | undefined }[] = [];
-    let lista: ContatoLista[] = [];
-    if (modoDestino === "manual") {
-      lista = contatosDeLinhas(numerosManuais.map((n) => [n]));
-    } else if (tipoArquivo === "txt") {
-      lista = destinoArquivo;
-    } else if (tipoArquivo === "csv" && destCsvColuna) {
+    if (variaveisCampanha > 0 || variaveisHeader > 0) {
+      // Mesma linha da planilha fornece número e campos: sem cruzamento.
       const vistos = new Set<string>();
-      const colNome = destCsvColunas.find((c) => /nome|name/i.test(c));
-      for (const l of destCsvLinhas) {
-        const telefone = normalizarTelefone(l[destCsvColuna] ?? "");
+      for (const l of linhas) {
+        const telefone = colunaTelefone ? normalizarTelefone(l[colunaTelefone] ?? "") : "";
         if (!telefone || vistos.has(telefone)) continue;
         vistos.add(telefone);
-        lista.push({ nome: colNome ? (l[colNome] || null) : null, telefone });
+        destinos.push({ nome: colunaNome ? (l[colunaNome] || null) : null, telefone, linha: l });
       }
+    } else {
+      let lista: ContatoLista[] = [];
+      if (modoDestino === "manual") {
+        lista = contatosDeLinhas(numerosManuais.map((n) => [n]));
+      } else if (tipoArquivo === "txt") {
+        lista = destinoArquivo;
+      } else if (tipoArquivo === "csv" && destCsvColuna) {
+        const vistos = new Set<string>();
+        const colNome = destCsvColunas.find((c) => /nome|name/i.test(c));
+        for (const l of destCsvLinhas) {
+          const telefone = normalizarTelefone(l[destCsvColuna] ?? "");
+          if (!telefone || vistos.has(telefone)) continue;
+          vistos.add(telefone);
+          lista.push({ nome: colNome ? (l[colNome] || null) : null, telefone });
+        }
+      }
+      destinos = lista.map((c) => ({ ...c, linha: undefined }));
     }
-    destinos = lista.map((c, i) => ({ ...c, linha: linhas[i] ?? linhas[0] }));
     return destinos.map((d) => ({
       nome: d.nome,
       telefone: d.telefone,
       variaveis: valores(d.linha, variaveisCampanha, mapeamento),
       headerTexto: valores(d.linha, variaveisHeader, mapeamentoHeader),
     }));
-  }, [linhas, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
+  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
+  const temCampos = variaveisCampanha > 0 || variaveisHeader > 0;
   const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
   const contatosIncompletos = contatosValidos.filter((c) =>
@@ -260,14 +272,14 @@ function DisparosPage() {
   const primeiraLinha = linhas[0];
   const valoresLinha = (qtd: number, mapa: string[]) =>
     Array.from({ length: qtd }).map((_, i) => (mapa[i] && primeiraLinha ? (primeiraLinha[mapa[i]] ?? "").trim() : ""));
-  const primeiroContato = primeiraLinha
+  const primeiroContato = contatosValidos[0] ?? (primeiraLinha
     ? {
-        nome: contatosValidos[0]?.nome ?? null,
-        telefone: contatosValidos[0]?.telefone ?? "primeira linha do arquivo",
+        nome: null,
+        telefone: "primeira linha do arquivo",
         variaveis: valoresLinha(variaveisCampanha, mapeamento),
         headerTexto: valoresLinha(variaveisHeader, mapeamentoHeader),
       }
-    : undefined;
+    : undefined);
 
   function lerCsv(file: File) {
     Papa.parse<LinhaCsv>(file, {
@@ -281,7 +293,7 @@ function DisparosPage() {
         setMapeamento([]);
         setMapeamentoHeader([]);
         setColunaNome(campos.find((c) => /nome|name/i.test(c)) ?? campos[0] ?? "");
-        setColunaTelefone(campos.find((c) => /tel|fone|phone|whats/i.test(c)) ?? campos[1] ?? "");
+        setColunaTelefone(campos.find((c) => /tel|fone|phone|whats|numero|número|celular/i.test(c)) ?? "");
         toast.success(`${dados.length} contato(s) carregado(s).`);
       },
       error: () => toast.error("Não foi possível ler o arquivo CSV."),
@@ -716,6 +728,25 @@ function DisparosPage() {
                         </Button>
                         {colunas.length > 0 ? (
                           <div className="space-y-2">
+                            <Label>Destinatário · colunas do arquivo</Label>
+                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                              <Label className="text-xs">Número do WhatsApp</Label>
+                              <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
+                                <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                                <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                              </Select>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                              <Label className="text-xs">Nome (opcional)</Label>
+                              <Select value={colunaNome || "__nenhum"} onValueChange={(v) => setColunaNome(v === "__nenhum" ? "" : v)}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__nenhum">Nenhuma</SelectItem>
+                                  {colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{contatosValidos.length} contato(s) válido(s). Cada número recebe os dados da própria linha.</p>
                             <Label>Campos dinâmicos · colunas do arquivo</Label>
                             {Array.from({ length: variaveisHeader }).map((_, indice) => (
                               <div key={`header-${indice}`} className="grid gap-2 sm:grid-cols-2 sm:items-center">
@@ -753,6 +784,7 @@ function DisparosPage() {
 
             {etapa === 3 ? (
               <>
+                {!temCampos ? (
                 <div className="space-y-3">
                   <Label>Como deseja informar os destinatários?</Label>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -805,10 +837,12 @@ function DisparosPage() {
                       ) : null}
                     </div>
                   )}
-                  {variaveisCampanha > 0 || variaveisHeader > 0 ? (
-                    <p className="text-xs text-muted-foreground">Os campos dinâmicos usam as linhas do arquivo da etapa 2 na mesma ordem; números a mais usam a primeira linha.</p>
-                  ) : null}
                 </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Destinatários definidos na etapa 2: {contatosValidos.length} contato(s), cada um com os dados da própria linha.
+                  </p>
+                )}
 
                 <Dialog open={uploadAberto} onOpenChange={setUploadAberto}>
                   <DialogContent className="max-w-3xl">
@@ -922,7 +956,7 @@ function DisparosPage() {
               <Button disabled={!phoneNumberId || nome.trim().length < 2} onClick={() => setEtapa(2)}>Próximo</Button>
             ) : etapa === 2 ? (
               <Button
-                disabled={!templateSelecionado || camposSemColuna || Boolean(headerCampanha && !linkArquivo.trim())}
+                disabled={!templateSelecionado || camposSemColuna || (temCampos && !colunaTelefone) || Boolean(headerCampanha && !linkArquivo.trim())}
                 onClick={() => setEtapa(3)}
               >Próximo</Button>
             ) : (
