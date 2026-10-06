@@ -29,15 +29,15 @@ export function ModuleOverviewCard({
   loading?: boolean;
 }) {
   return (
-    <Card className="group rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl transition-colors hover:border-primary/30">
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
+    <Card className="group overflow-hidden rounded-lg border-border/70 bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 border-b border-border/60 px-5 py-4">
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="h-4 w-4" />
+          <div className="grid h-8 w-8 place-items-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+            <Icon className="h-[18px] w-[18px]" />
           </div>
           <div>
-            <CardTitle className="text-sm">{title}</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+            <CardTitle className="text-[15px]">{title}</CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
           </div>
         </div>
         <Link
@@ -48,15 +48,18 @@ export function ModuleOverviewCard({
           <ArrowUpRight className="h-4 w-4" />
         </Link>
       </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          {stats.map((stat) => (
-            <div key={stat.label} className="min-w-0 border-l border-border pl-3 first:border-l-0 first:pl-0 odd:first:border-l-0">
-              <p className="truncate text-[11px] uppercase text-muted-foreground">{stat.label}</p>
+      <CardContent className="p-0">
+        <div className="grid grid-cols-2">
+          {stats.map((stat, index) => (
+            <div
+              key={stat.label}
+              className={`min-w-0 px-5 py-4 ${index % 2 === 1 ? "border-l border-border/60" : ""} ${index >= 2 ? "border-t border-border/60" : ""}`}
+            >
+              <p className="text-xs text-muted-foreground">{stat.label}</p>
               {loading ? (
                 <Skeleton className="mt-2 h-6 w-16" />
               ) : (
-                <p className={`mt-1 text-xl font-semibold ${toneClass[stat.tone ?? "default"]}`}>{stat.value}</p>
+                <p className={`mt-1.5 truncate text-2xl font-semibold tabular-nums ${toneClass[stat.tone ?? "default"]}`}>{stat.value}</p>
               )}
             </div>
           ))}

@@ -30,7 +30,7 @@ export type DashboardOverview = {
   };
   whatsapp: {
     connectedNumbers: number;
-    conversations: number;
+    activeConversations: number;
     unread: number;
     messages: number;
     aiActive: number;
@@ -45,7 +45,8 @@ export type DashboardOverview = {
   meetings: {
     today: number;
     live: number;
-    upcoming: number;
+    scheduled: number;
+    completed: number;
     transcripts: number;
     nextAt: string | null;
   };
@@ -76,10 +77,32 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     start.setUTCHours(0, 0, 0, 0);
     start.setUTCDate(start.getUTCDate() - (data.days - 1));
     const startIso = start.toISOString();
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-    const tomorrowStart = new Date(todayStart);
-    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+    const last24HoursIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: profile } = await chatDb
+      .from("profiles")
+      .select("timezone")
+      .eq("id", context.userId)
+      .maybeSingle();
+    const timezone = typeof profile?.timezone === "string" ? profile.timezone : "America/Sao_Paulo";
+    const localDay = (value: string | Date) => {
+      try {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: timezone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(value));
+      } catch {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Sao_Paulo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(value));
+      }
+    };
+    const todayKey = localDay(now);
 
     const [
       numbersResult,
@@ -177,6 +200,13 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     const scheduledMeetings = meetings
       .filter((meeting) => meeting.scheduled_at && !meeting.ended_at && meeting.scheduled_at > now.toISOString())
       .sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
+    let activeMeetingCodes = new Set<string>();
+    try {
+      const { getLivekitEnv, listLivekitRoomNames } = await import("@/lib/livekit.server");
+      activeMeetingCodes = await listLivekitRoomNames(getLivekitEnv());
+    } catch {
+      activeMeetingCodes = new Set();
+    }
 
     const chartMap = new Map<string, DashboardChannelPoint>();
     for (let offset = 0; offset < data.days; offset += 1) {
@@ -247,7 +277,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       },
       whatsapp: {
         connectedNumbers: numbers.filter((number) => number.status === "conectado").length,
-        conversations: conversations.length,
+        activeConversations: conversations.filter((conversation) => conversation.ultima_em >= last24HoursIso).length,
         unread: conversations.reduce((total, conversation) => total + Number(conversation.nao_lidas ?? 0), 0),
         messages: messages.length,
         aiActive: numbers.filter((number) => Boolean(number.whatsapp_ai_agent_id)).length,
@@ -262,10 +292,11 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       meetings: {
         today: meetings.filter((meeting) => {
           const date = meeting.scheduled_at || meeting.started_at || meeting.created_at;
-          return date >= todayStart.toISOString() && date < tomorrowStart.toISOString();
+          return localDay(date) === todayKey;
         }).length,
-        live: meetings.filter((meeting) => Boolean(meeting.started_at && !meeting.ended_at)).length,
-        upcoming: scheduledMeetings.length,
+        live: meetings.filter((meeting) => activeMeetingCodes.has(meeting.code)).length,
+        scheduled: scheduledMeetings.length,
+        completed: meetings.filter((meeting) => Boolean(meeting.ended_at)).length,
         transcripts: meetings.filter((meeting) => transcriptCodes.has(meeting.code)).length,
         nextAt: scheduledMeetings[0]?.scheduled_at ?? null,
       },

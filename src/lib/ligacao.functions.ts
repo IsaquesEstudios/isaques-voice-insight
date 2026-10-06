@@ -310,6 +310,13 @@ export type CampanhaBackend = {
   criado_em: string | null;
 };
 
+export type VoiceDashboardOverview = {
+  activeNumbers: number;
+  activeCampaigns: number;
+  completedCalls: number | null;
+  transfers: number | null;
+};
+
 export type LeadStatus =
   | "pendente"
   | "enfileirado"
@@ -376,6 +383,59 @@ export const listarCampanhas = createServerFn({ method: "GET" })
       criado_em: (c.criado_em ?? c.created_at ?? null) as string | null,
     }));
     return { ok: true as const, campanhas };
+  });
+
+/** Indicadores de voz disponíveis para o dashboard. */
+export const getVoiceDashboardOverview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ days: z.number().int().min(7).max(90) }).parse(input))
+  .handler(async ({ data, context }): Promise<VoiceDashboardOverview> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = supabaseAdmin as any;
+    const { data: sipRows, error: sipError } = await db
+      .from("configuracoes_sip")
+      .select("id")
+      .eq("user_id", context.userId);
+
+    let activeNumbers = !sipError && sipRows ? sipRows.length : 0;
+    if (sipError) {
+      const sipResult = await callBackend("GET", "/api/meus_sips");
+      if (sipResult.ok) {
+        const rows = Array.isArray(sipResult.data.linhas)
+          ? sipResult.data.linhas
+          : Array.isArray(sipResult.data.itens)
+            ? sipResult.data.itens
+            : [];
+        activeNumbers = rows.length;
+      }
+    }
+
+    const campaignsResult = await callBackend("GET", "/api/campanhas");
+    const campaigns = campaignsResult.ok
+      ? Array.isArray(campaignsResult.data.campanhas)
+        ? (campaignsResult.data.campanhas as Record<string, unknown>[])
+        : Array.isArray(campaignsResult.data.itens)
+          ? (campaignsResult.data.itens as Record<string, unknown>[])
+          : []
+      : [];
+    const cutoff = Date.now() - data.days * 24 * 60 * 60 * 1000;
+    const periodCampaigns = campaigns.filter((campaign) => {
+      const value = campaign.criado_em ?? campaign.created_at;
+      if (typeof value !== "string") return true;
+      const timestamp = new Date(value).getTime();
+      return Number.isNaN(timestamp) || timestamp >= cutoff;
+    });
+
+    return {
+      activeNumbers,
+      activeCampaigns: periodCampaigns.filter(
+        (campaign) => String(campaign.status ?? "").toLowerCase() === "ativa",
+      ).length,
+      // O backend atual não expõe totais auditáveis de ligações e transferências.
+      completedCalls: null,
+      transfers: null,
+    };
   });
 
 /** Leads de uma campanha (GET /api/campanhas/{id}/leads). */
