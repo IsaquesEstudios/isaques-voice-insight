@@ -194,9 +194,15 @@ function DisparosPage() {
   const [mapeamentoHeader, setMapeamentoHeader] = useState<string[]>([]);
   const [linkArquivo, setLinkArquivo] = useState("");
   const inputCsv = useRef<HTMLInputElement>(null);
-  const [modoDestino, setModoDestino] = useState<"coluna" | "manual" | "arquivo">("coluna");
-  const [destinoManual, setDestinoManual] = useState("");
+  const [modoDestino, setModoDestino] = useState<"manual" | "arquivo">("arquivo");
+  const [numerosManuais, setNumerosManuais] = useState<string[]>([""]);
   const [destinoArquivo, setDestinoArquivo] = useState<ContatoLista[]>([]);
+  const [tipoArquivo, setTipoArquivo] = useState<"txt" | "csv" | null>(null);
+  const [destCsvLinhas, setDestCsvLinhas] = useState<LinhaCsv[]>([]);
+  const [destCsvColunas, setDestCsvColunas] = useState<string[]>([]);
+  const [destCsvColuna, setDestCsvColuna] = useState("");
+  const [uploadAberto, setUploadAberto] = useState(false);
+  const inputTxt = useRef<HTMLInputElement>(null);
   const inputDestino = useRef<HTMLInputElement>(null);
   const [etapa, setEtapa] = useState<1 | 2 | 3>(1);
   const [repetir, setRepetir] = useState(false);
@@ -224,28 +230,29 @@ function DisparosPage() {
         return coluna && linha ? (linha[coluna] ?? "").trim() : "";
       });
     let destinos: { nome: string | null; telefone: string; linha: LinhaCsv | undefined }[] = [];
-    if (modoDestino === "coluna") {
-      if (!colunaTelefone) return [];
+    let lista: ContatoLista[] = [];
+    if (modoDestino === "manual") {
+      lista = contatosDeLinhas(numerosManuais.map((n) => [n]));
+    } else if (tipoArquivo === "txt") {
+      lista = destinoArquivo;
+    } else if (tipoArquivo === "csv" && destCsvColuna) {
       const vistos = new Set<string>();
-      for (const linha of linhas) {
-        const telefone = normalizarTelefone(linha[colunaTelefone] ?? "");
+      const colNome = destCsvColunas.find((c) => /nome|name/i.test(c));
+      for (const l of destCsvLinhas) {
+        const telefone = normalizarTelefone(l[destCsvColuna] ?? "");
         if (!telefone || vistos.has(telefone)) continue;
         vistos.add(telefone);
-        destinos.push({ nome: colunaNome ? (linha[colunaNome] ?? null) : null, telefone, linha });
+        lista.push({ nome: colNome ? (l[colNome] || null) : null, telefone });
       }
-    } else {
-      const lista = modoDestino === "manual"
-        ? contatosDeLinhas(destinoManual.split("\n").map((l) => l.split(/[;,\t]/)))
-        : destinoArquivo;
-      destinos = lista.map((c, i) => ({ ...c, linha: linhas[i] ?? linhas[0] }));
     }
+    destinos = lista.map((c, i) => ({ ...c, linha: linhas[i] ?? linhas[0] }));
     return destinos.map((d) => ({
       nome: d.nome,
       telefone: d.telefone,
       variaveis: valores(d.linha, variaveisCampanha, mapeamento),
       headerTexto: valores(d.linha, variaveisHeader, mapeamentoHeader),
     }));
-  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, destinoManual, destinoArquivo]);
+  }, [linhas, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
   const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
   const contatosIncompletos = contatosValidos.filter((c) =>
@@ -736,54 +743,120 @@ function DisparosPage() {
 
             {etapa === 3 ? (
               <>
-                <div className="space-y-2">
-                  <Label>Destinatários</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {([
-                      ...(colunas.length > 0 ? [["coluna", "Coluna do arquivo da etapa 2"]] : []),
-                      ["arquivo", "Subir CSV ou TXT"],
-                      ["manual", "Digitar números"],
-                    ] as [typeof modoDestino, string][]).map(([valor, rotulo]) => (
-                      <Button key={valor} type="button" size="sm"
-                        variant={modoDestino === valor ? "default" : "outline"}
-                        onClick={() => setModoDestino(valor)}>
-                        {rotulo}
-                      </Button>
-                    ))}
+                <div className="space-y-3">
+                  <Label>Como deseja informar os destinatários?</Label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Button type="button" variant={modoDestino === "arquivo" ? "default" : "outline"} className="h-auto py-3"
+                      onClick={() => { setModoDestino("arquivo"); setUploadAberto(true); }}>
+                      <UploadCloud className="mr-2 h-4 w-4" />Subir arquivo (CSV ou TXT)
+                    </Button>
+                    <Button type="button" variant={modoDestino === "manual" ? "default" : "outline"} className="h-auto py-3"
+                      onClick={() => setModoDestino("manual")}>
+                      <Plus className="mr-2 h-4 w-4" />Digitar números
+                    </Button>
                   </div>
-                  {modoDestino === "coluna" ? (
-                    colunas.length > 0 ? (
-                      <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
-                        <SelectTrigger><SelectValue placeholder="Coluna com os números" /></SelectTrigger>
-                        <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
-                      </Select>
-                    ) : <p className="text-xs text-muted-foreground">Escolha outra opção para informar os números.</p>
-                  ) : modoDestino === "manual" ? (
-                    <Textarea rows={4} value={destinoManual} onChange={(e) => setDestinoManual(e.target.value)}
-                      placeholder={"Um número por linha (nome opcional)\nMaria 11999999999\n21988887777"} />
-                  ) : (
-                    <div className="space-y-1">
-                      <input ref={inputDestino} type="file" accept=".csv,.txt,.docx,text/csv,text/plain" className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!file) return;
-                          try {
-                            const lista = await lerListaContatos(file);
-                            setDestinoArquivo(lista);
-                            toast.success(`${lista.length} número(s) carregado(s).`);
-                          } catch { toast.error("Não foi possível ler o arquivo."); }
-                        }} />
-                      <Button type="button" variant="outline" onClick={() => inputDestino.current?.click()}>
-                        <UploadCloud className="mr-2 h-4 w-4" />
-                        {destinoArquivo.length ? `${destinoArquivo.length} número(s) · trocar arquivo` : "Subir lista de números (.csv ou .txt)"}
+
+                  {modoDestino === "manual" ? (
+                    <div className="space-y-2">
+                      {numerosManuais.map((valor, i) => (
+                        <div key={i} className="flex gap-2">
+                          <Input placeholder="Ex.: 11999999999" value={valor} inputMode="tel"
+                            onChange={(e) => { const n = [...numerosManuais]; n[i] = e.target.value; setNumerosManuais(n); }} />
+                          {numerosManuais.length > 1 ? (
+                            <Button type="button" variant="ghost" size="icon"
+                              onClick={() => setNumerosManuais(numerosManuais.filter((_, j) => j !== i))}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      ))}
+                      <Button type="button" variant="outline" size="sm" onClick={() => setNumerosManuais([...numerosManuais, ""])}>
+                        <Plus className="mr-2 h-4 w-4" />Adicionar número
                       </Button>
                     </div>
+                  ) : (
+                    <div className="space-y-2 rounded-md border p-3 text-sm">
+                      {tipoArquivo ? (
+                        <p className="text-muted-foreground">
+                          Arquivo {tipoArquivo.toUpperCase()} carregado ·{" "}
+                          <button type="button" className="font-medium text-primary underline" onClick={() => setUploadAberto(true)}>trocar</button>
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground">Nenhum arquivo enviado ainda.</p>
+                      )}
+                      {tipoArquivo === "csv" && destCsvColunas.length > 0 ? (
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Coluna com os números</Label>
+                          <Select value={destCsvColuna} onValueChange={setDestCsvColuna}>
+                            <SelectTrigger><SelectValue placeholder="Escolha a coluna" /></SelectTrigger>
+                            <SelectContent>{destCsvColunas.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                      ) : null}
+                    </div>
                   )}
-                  {modoDestino !== "coluna" && (variaveisCampanha > 0 || variaveisHeader > 0) ? (
+                  {variaveisCampanha > 0 || variaveisHeader > 0 ? (
                     <p className="text-xs text-muted-foreground">Os campos dinâmicos usam as linhas do arquivo da etapa 2 na mesma ordem; números a mais usam a primeira linha.</p>
                   ) : null}
                 </div>
+
+                <Dialog open={uploadAberto} onOpenChange={setUploadAberto}>
+                  <DialogContent className="max-w-3xl">
+                    <DialogHeader>
+                      <DialogTitle>Subir lista de destinatários</DialogTitle>
+                      <DialogDescription>Escolha o tipo de arquivo.</DialogDescription>
+                    </DialogHeader>
+                    <input ref={inputTxt} type="file" accept=".txt,text/plain" className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        const texto = await file.text();
+                        const lista = contatosDeLinhas(texto.split(/\r?\n/).map((l) => [l]));
+                        setDestinoArquivo(lista);
+                        setTipoArquivo("txt");
+                        setUploadAberto(false);
+                        toast.success(`${lista.length} número(s) carregado(s).`);
+                      }} />
+                    <input ref={inputDestino} type="file" accept=".csv,text/csv" className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        Papa.parse<LinhaCsv>(file, {
+                          header: true,
+                          skipEmptyLines: true,
+                          complete: (r) => {
+                            const campos = r.meta.fields ?? [];
+                            setDestCsvLinhas((r.data ?? []).filter(Boolean));
+                            setDestCsvColunas(campos);
+                            setDestCsvColuna(campos.find((c) => /tel|fone|phone|whats|numero|número/i.test(c)) ?? "");
+                            setTipoArquivo("csv");
+                            setUploadAberto(false);
+                            toast.success(`${r.data.length} linha(s) carregada(s). Escolha a coluna dos números.`);
+                          },
+                          error: () => toast.error("Não foi possível ler o CSV."),
+                        });
+                      }} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {([
+                        ["txt", "Arquivo TXT", "Um número por linha", "11999999999\n21988887777\n31977776666\n41966665555\n51955554444\n61944443333", inputTxt],
+                        ["csv", "Arquivo CSV", "Planilha com colunas; você escolhe a coluna dos números", "nome,telefone,cidade\nMaria,11999999999,SP\nJoão,21988887777,RJ\nAna,31977776666,BH\nPedro,41966665555,PR", inputDestino],
+                      ] as const).map(([id, titulo, desc, exemplo, ref]) => (
+                        <button key={id} type="button" onClick={() => ref.current?.click()}
+                          className="group relative h-64 overflow-hidden rounded-xl border-2 border-dashed border-border text-left transition-colors hover:border-primary">
+                          <pre className="pointer-events-none absolute inset-0 select-none p-4 font-mono text-sm leading-6 text-muted-foreground opacity-25">{exemplo}</pre>
+                          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
+                          <div className="absolute inset-x-0 bottom-0 space-y-1 p-4">
+                            <UploadCloud className="h-6 w-6 text-primary" />
+                            <p className="font-semibold">{titulo}</p>
+                            <p className="text-xs text-muted-foreground">{desc}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </DialogContent>
+                </Dialog>
 
                 <div className="space-y-1.5">
                   <Label>{contatosValidos.length} contato(s) válido(s)</Label>
@@ -840,7 +913,7 @@ function DisparosPage() {
             ) : etapa === 2 ? (
               <Button
                 disabled={!templateSelecionado || camposSemColuna || Boolean(headerCampanha && !linkArquivo.trim())}
-                onClick={() => { if (colunas.length === 0 && modoDestino === "coluna") setModoDestino("arquivo"); setEtapa(3); }}
+                onClick={() => setEtapa(3)}
               >Próximo</Button>
             ) : (
               <Button
