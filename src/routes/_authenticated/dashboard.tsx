@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CircleDollarSign, HeartPulse, PhoneCall, UserCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { CalendarDays, MessageCircle, MessagesSquare, PhoneCall, Send, UsersRound } from "lucide-react";
 import { useState } from "react";
 
-import { CallsAreaChart } from "@/components/dashboard/calls-area-chart";
+import { ChannelActivityChart } from "@/components/dashboard/channel-activity-chart";
 import { MetricCard } from "@/components/dashboard/metric-card";
+import { ModuleOverviewCard } from "@/components/dashboard/module-overview-card";
+import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { TopAssistantsCard } from "@/components/dashboard/top-assistants-card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -13,21 +17,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getDashboardOverview } from "@/lib/dashboard.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardPage,
   head: () => ({
     meta: [
-      { title: "Dashboard de Voz | Visão geral da operação" },
+      { title: "Dashboard geral | Omniasyn" },
       {
         name: "description",
         content:
-          "Acompanhe ligações, custos, taxa de atendimento e leads qualificados da sua operação de voz.",
+          "Acompanhe WhatsApp, disparos, reuniões e voz em uma visão geral da sua operação.",
       },
-      { property: "og:title", content: "Dashboard de Voz | Visão geral da operação" },
+      { property: "og:title", content: "Dashboard geral | Omniasyn" },
       {
         property: "og:description",
-        content: "Ligações, custos e performance dos seus assistentes de voz em um só lugar.",
+        content: "Acompanhe os principais canais e atividades da sua operação em um só lugar.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -37,15 +42,25 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function DashboardPage() {
   const [rangeDays, setRangeDays] = useState(30);
+  const overviewFn = useServerFn(getDashboardOverview);
+  const overview = useQuery({
+    queryKey: ["dashboard-overview", rangeDays],
+    queryFn: () => overviewFn({ data: { days: rangeDays } }),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+  });
+  const data = overview.data;
+  const percent = (value: number | null) => value == null ? "—" : `${value.toFixed(1).replace(".", ",")}%`;
+  const number = (value: number | undefined) => new Intl.NumberFormat("pt-BR").format(value ?? 0);
 
   return (
     <DashboardShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Visão Geral</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Visão geral</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Aguardando a conexão da sua plataforma de voz para exibir dados reais.
+              Acompanhe os canais e as atividades mais importantes da sua operação.
             </p>
           </div>
           <Select value={String(rangeDays)} onValueChange={(v) => setRangeDays(Number(v))}>
@@ -61,43 +76,109 @@ function DashboardPage() {
           </Select>
         </div>
 
+        {overview.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>Não foi possível atualizar o painel</AlertTitle>
+            <AlertDescription>Os dados continuam disponíveis nas páginas de cada canal. Tente novamente em instantes.</AlertDescription>
+          </Alert>
+        ) : null}
+
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
-            label="Total de Ligações"
-            value="0"
-            delta={null}
-            hint="Outbound + Inbound"
-            icon={PhoneCall}
+            label="Mensagens no WhatsApp"
+            value={number(data?.summary.whatsappMessages)}
+            hint={`Em ${number(data?.summary.whatsappConversations)} conversas no período`}
+            icon={MessagesSquare}
+            loading={overview.isPending}
           />
           <MetricCard
-            label="Custos da Operação"
-            value="$0,00"
-            delta={null}
-            hint="Sem provedor conectado"
-            icon={CircleDollarSign}
+            label="Contatos em campanhas"
+            value={number(data?.summary.campaignContacts)}
+            hint={`${number(data?.campaigns.sent)} envios concluídos`}
+            icon={Send}
+            loading={overview.isPending}
           />
           <MetricCard
-            label="Leads Qualificados"
-            value="0"
-            delta={null}
-            hint="Avaliação de sucesso positiva"
-            icon={UserCheck}
+            label="Conversas não lidas"
+            value={number(data?.whatsapp.unread)}
+            hint="Pendências para a equipe"
+            icon={UsersRound}
+            loading={overview.isPending}
           />
           <MetricCard
-            label="Taxa de Atendimento"
-            value="—"
-            delta={null}
-            hint="Health Score"
-            icon={HeartPulse}
+            label="Reuniões no período"
+            value={number(data?.summary.meetings)}
+            hint={`${number(data?.meetings.transcripts)} com ata disponível`}
+            icon={CalendarDays}
+            loading={overview.isPending}
           />
         </section>
 
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <CallsAreaChart data={[]} rangeDays={rangeDays} />
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="xl:col-span-2">
+            <ChannelActivityChart data={data?.chart ?? []} rangeDays={rangeDays} loading={overview.isPending} />
           </div>
-          <div className="lg:col-span-1">
-            <TopAssistantsCard items={[]} />
+          <div className="xl:col-span-1">
+            <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
+          </div>
+        </section>
+
+        <section>
+          <div className="mb-3">
+            <h2 className="text-base font-semibold text-foreground">Canais da operação</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Resumo rápido por funcionalidade</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <ModuleOverviewCard
+              title="Voz"
+              description="Ligaçōes e campanhas"
+              icon={PhoneCall}
+              href="/ligacao"
+              loading={overview.isPending}
+              stats={[
+                { label: "Integração", value: "Disponível", tone: "success" },
+                { label: "Indicadores", value: "Em Voz" },
+              ]}
+            />
+            <ModuleOverviewCard
+              title="WhatsApp"
+              description="Conversas e atendimento"
+              icon={MessageCircle}
+              href="/whatsapp"
+              loading={overview.isPending}
+              stats={[
+                { label: "Números ativos", value: number(data?.whatsapp.connectedNumbers), tone: "success" },
+                { label: "Conversas", value: number(data?.whatsapp.conversations) },
+                { label: "Não lidas", value: number(data?.whatsapp.unread), tone: data?.whatsapp.unread ? "warning" : "default" },
+                { label: "IA vinculada", value: number(data?.whatsapp.aiActive) },
+              ]}
+            />
+            <ModuleOverviewCard
+              title="Disparos"
+              description="Campanhas no WhatsApp"
+              icon={Send}
+              href="/whatsapp-disparos"
+              loading={overview.isPending}
+              stats={[
+                { label: "Ativas", value: number(data?.campaigns.active), tone: data?.campaigns.active ? "success" : "default" },
+                { label: "Agendadas", value: number(data?.campaigns.scheduled) },
+                { label: "Taxa de envio", value: percent(data?.campaigns.deliveryRate ?? null), tone: "success" },
+                { label: "Falhas", value: number(data?.campaigns.failed), tone: data?.campaigns.failed ? "danger" : "default" },
+              ]}
+            />
+            <ModuleOverviewCard
+              title="Reuniões"
+              description="Salas, agenda e atas"
+              icon={CalendarDays}
+              href="/reunioes"
+              loading={overview.isPending}
+              stats={[
+                { label: "Hoje", value: number(data?.meetings.today) },
+                { label: "Ao vivo", value: number(data?.meetings.live), tone: data?.meetings.live ? "success" : "default" },
+                { label: "Próximas", value: number(data?.meetings.upcoming) },
+                { label: "Atas", value: number(data?.meetings.transcripts) },
+              ]}
+            />
           </div>
         </section>
       </div>

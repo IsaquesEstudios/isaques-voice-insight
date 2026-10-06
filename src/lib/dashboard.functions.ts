@@ -163,7 +163,10 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       created_at: string;
     }>;
     const transcriptCodes = new Set(
-      ((transcriptsResult.data ?? []) as Array<{ nome_sala: string }>).map((row) => row.nome_sala),
+      ((transcriptsResult.data ?? []) as Array<{ nome_sala: string }>).flatMap((row) => {
+        const plain = row.nome_sala.replace(/^reuniao-/, "");
+        return [row.nome_sala, plain, `reuniao-${plain}`];
+      }),
     );
 
     const periodCampaigns = campaigns.filter((campaign) => campaign.created_at >= startIso);
