@@ -728,6 +728,25 @@ function DisparosPage() {
                         </Button>
                         {colunas.length > 0 ? (
                           <div className="space-y-2">
+                            <Label>Destinatário · colunas do arquivo</Label>
+                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                              <Label className="text-xs">Número do WhatsApp</Label>
+                              <Select value={colunaTelefone} onValueChange={setColunaTelefone}>
+                                <SelectTrigger><SelectValue placeholder="Escolha uma coluna" /></SelectTrigger>
+                                <SelectContent>{colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}</SelectContent>
+                              </Select>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2 sm:items-center">
+                              <Label className="text-xs">Nome (opcional)</Label>
+                              <Select value={colunaNome || "__nenhum"} onValueChange={(v) => setColunaNome(v === "__nenhum" ? "" : v)}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__nenhum">Nenhuma</SelectItem>
+                                  {colunas.map((coluna) => <SelectItem key={coluna} value={coluna}>{coluna}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{contatosValidos.length} contato(s) válido(s). Cada número recebe os dados da própria linha.</p>
                             <Label>Campos dinâmicos · colunas do arquivo</Label>
                             {Array.from({ length: variaveisHeader }).map((_, indice) => (
                               <div key={`header-${indice}`} className="grid gap-2 sm:grid-cols-2 sm:items-center">
@@ -765,6 +784,7 @@ function DisparosPage() {
 
             {etapa === 3 ? (
               <>
+                {!temCampos ? (
                 <div className="space-y-3">
                   <Label>Como deseja informar os destinatários?</Label>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -817,10 +837,12 @@ function DisparosPage() {
                       ) : null}
                     </div>
                   )}
-                  {variaveisCampanha > 0 || variaveisHeader > 0 ? (
-                    <p className="text-xs text-muted-foreground">Os campos dinâmicos usam as linhas do arquivo da etapa 2 na mesma ordem; números a mais usam a primeira linha.</p>
-                  ) : null}
                 </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Destinatários definidos na etapa 2: {contatosValidos.length} contato(s), cada um com os dados da própria linha.
+                  </p>
+                )}
 
                 <Dialog open={uploadAberto} onOpenChange={setUploadAberto}>
                   <DialogContent className="max-w-3xl">
@@ -934,7 +956,7 @@ function DisparosPage() {
               <Button disabled={!phoneNumberId || nome.trim().length < 2} onClick={() => setEtapa(2)}>Próximo</Button>
             ) : etapa === 2 ? (
               <Button
-                disabled={!templateSelecionado || camposSemColuna || Boolean(headerCampanha && !linkArquivo.trim())}
+                disabled={!templateSelecionado || camposSemColuna || (temCampos && !colunaTelefone) || Boolean(headerCampanha && !linkArquivo.trim())}
                 onClick={() => setEtapa(3)}
               >Próximo</Button>
             ) : (
