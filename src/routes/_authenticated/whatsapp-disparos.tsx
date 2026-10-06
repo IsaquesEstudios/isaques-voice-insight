@@ -230,29 +230,41 @@ function DisparosPage() {
         return coluna && linha ? (linha[coluna] ?? "").trim() : "";
       });
     let destinos: { nome: string | null; telefone: string; linha: LinhaCsv | undefined }[] = [];
-    let lista: ContatoLista[] = [];
-    if (modoDestino === "manual") {
-      lista = contatosDeLinhas(numerosManuais.map((n) => [n]));
-    } else if (tipoArquivo === "txt") {
-      lista = destinoArquivo;
-    } else if (tipoArquivo === "csv" && destCsvColuna) {
+    if (variaveisCampanha > 0 || variaveisHeader > 0) {
+      // Mesma linha da planilha fornece número e campos: sem cruzamento.
       const vistos = new Set<string>();
-      const colNome = destCsvColunas.find((c) => /nome|name/i.test(c));
-      for (const l of destCsvLinhas) {
-        const telefone = normalizarTelefone(l[destCsvColuna] ?? "");
+      for (const l of linhas) {
+        const telefone = colunaTelefone ? normalizarTelefone(l[colunaTelefone] ?? "") : "";
         if (!telefone || vistos.has(telefone)) continue;
         vistos.add(telefone);
-        lista.push({ nome: colNome ? (l[colNome] || null) : null, telefone });
+        destinos.push({ nome: colunaNome ? (l[colunaNome] || null) : null, telefone, linha: l });
       }
+    } else {
+      let lista: ContatoLista[] = [];
+      if (modoDestino === "manual") {
+        lista = contatosDeLinhas(numerosManuais.map((n) => [n]));
+      } else if (tipoArquivo === "txt") {
+        lista = destinoArquivo;
+      } else if (tipoArquivo === "csv" && destCsvColuna) {
+        const vistos = new Set<string>();
+        const colNome = destCsvColunas.find((c) => /nome|name/i.test(c));
+        for (const l of destCsvLinhas) {
+          const telefone = normalizarTelefone(l[destCsvColuna] ?? "");
+          if (!telefone || vistos.has(telefone)) continue;
+          vistos.add(telefone);
+          lista.push({ nome: colNome ? (l[colNome] || null) : null, telefone });
+        }
+      }
+      destinos = lista.map((c) => ({ ...c, linha: undefined }));
     }
-    destinos = lista.map((c, i) => ({ ...c, linha: linhas[i] ?? linhas[0] }));
     return destinos.map((d) => ({
       nome: d.nome,
       telefone: d.telefone,
       variaveis: valores(d.linha, variaveisCampanha, mapeamento),
       headerTexto: valores(d.linha, variaveisHeader, mapeamentoHeader),
     }));
-  }, [linhas, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
+  }, [linhas, colunaTelefone, colunaNome, mapeamento, mapeamentoHeader, variaveisCampanha, variaveisHeader, modoDestino, numerosManuais, destinoArquivo, tipoArquivo, destCsvLinhas, destCsvColunas, destCsvColuna]);
+  const temCampos = variaveisCampanha > 0 || variaveisHeader > 0;
   const camposSemColuna = Array.from({ length: variaveisCampanha }).some((_, i) => !mapeamento[i]) ||
     Array.from({ length: variaveisHeader }).some((_, i) => !mapeamentoHeader[i]);
   const contatosIncompletos = contatosValidos.filter((c) =>
