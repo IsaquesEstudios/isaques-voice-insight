@@ -169,6 +169,57 @@ export async function generateGeminiReply(input: {
   if (!semSaudacao) return text;
   return semSaudacao.charAt(0).toUpperCase() + semSaudacao.slice(1);
 }
+/** Extrai da conversa os dados pedidos (somente o que o cliente informou). */
+export async function extractCapturedData(input: {
+  apiKey: string;
+  fields: string[];
+  history: ConversationMessage[];
+  current: Record<string, string>;
+}): Promise<Record<string, string>> {
+  const transcript = input.history
+    .filter((m) => m.texto?.trim())
+    .map((m) => `${m.direcao === "entrada" ? "Cliente" : "Atendente"}: ${m.texto}`)
+    .join("\n")
+    .slice(-30_000);
+  if (!transcript) return {};
+  const prompt = [
+    "Extraia da conversa abaixo os dados informados pelo cliente para cada campo.",
+    `Campos: ${JSON.stringify(input.fields)}`,
+    `Valores já salvos: ${JSON.stringify(input.current)}`,
+    "Retorne um objeto JSON cujas chaves são exatamente os nomes dos campos. Use string vazia quando o dado não aparece. Não invente nada. Se o cliente corrigiu um dado, use o valor mais recente.",
+    "",
+    transcript,
+  ].join("\n");
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", maxOutputTokens: 600 },
+      }),
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+  };
+  if (!response.ok) return {};
+  const text = payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const f of input.fields) {
+      const v = parsed[f];
+      if (typeof v === "string" && v.trim()) out[f] = v.trim().slice(0, 500);
+      else if (typeof v === "number") out[f] = String(v);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export async function generateMeetingSummary(input: {
   apiKey: string;
   meetingName: string;

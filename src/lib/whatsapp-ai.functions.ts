@@ -14,6 +14,7 @@ const agentSchema = z.object({
   language: z.enum(["pt-BR", "en", "es", "fr", "it", "de"]).default("pt-BR"),
   restrictions: z.string().trim().max(3000),
   knowledge: z.string().trim().max(60000),
+  captureFields: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
 });
 
 const tabelaAusente = (error: { code?: string | null; message?: string | null } | null) => {
@@ -22,6 +23,12 @@ const tabelaAusente = (error: { code?: string | null; message?: string | null } 
   return error.code === "PGRST205" || msg.includes("schema cache") || msg.includes("does not exist");
 };
 
+const colunaAusente = (error: { code?: string | null; message?: string | null } | null) =>
+  !!error && (error.code === "42703" || error.code === "PGRST204" || /capture_fields|dados_capturados/i.test(error.message ?? ""));
+
+const AVISO_COLUNAS =
+  "Para salvar os dados a capturar, rode no banco externo o SQL docs/migrations/20261007_dados_capturados.sql.";
+
 const AVISO_TABELAS =
   "As tabelas de IA ainda não existem no banco externo. Rode o SQL enviado no SQL Editor do seu Supabase externo.";
 
@@ -29,11 +36,19 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-    const { data, error } = await chatDb
+    const base = "id, name, provider, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge, created_at";
+    let { data, error } = await chatDb
       .from("whatsapp_ai_agents")
-      .select("id, name, provider, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge, created_at")
+      .select(`${base}, capture_fields`)
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
+    if (error && colunaAusente(error)) {
+      ({ data, error } = await chatDb
+        .from("whatsapp_ai_agents")
+        .select(base)
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false }) as never);
+    }
     if (tabelaAusente(error)) return [];
     if (error) throw new Error(`Não foi possível carregar os assistentes: ${error.message}`);
     return data ?? [];
@@ -56,11 +71,13 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       response_length: data.responseLength,
       restrictions: data.restrictions,
       knowledge: data.knowledge,
+      capture_fields: data.captureFields,
     };
     const query = data.id
       ? chatDb.from("whatsapp_ai_agents").update(record).eq("id", data.id).eq("user_id", context.userId)
       : chatDb.from("whatsapp_ai_agents").insert(record);
     const { error } = await query;
+    if (colunaAusente(error)) throw new Error(AVISO_COLUNAS);
     if (tabelaAusente(error)) throw new Error(AVISO_TABELAS);
     if (error) throw new Error(`Não foi possível salvar o assistente: ${error.message}`);
     return { ok: true as const };
@@ -294,4 +311,22 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
     }
     void pediuAvaliacao;
     return { ok: true as const };
+  });
+
+
+/** Dados capturados pela IA para o contato da conversa. */
+export const obterDadosCapturados = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ conversationId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: row, error } = await chatDb
+      .from("whatsapp_conversas")
+      .select("dados_capturados")
+      .eq("id", data.conversationId)
+      .eq("user_id", context.userId)
+      .maybeSingle<{ dados_capturados: Record<string, string> | null }>();
+    if (colunaAusente(error)) return { dados: {} as Record<string, string>, aviso: AVISO_COLUNAS };
+    if (error) throw new Error(`Não foi possível carregar os dados: ${error.message}`);
+    return { dados: (row?.dados_capturados ?? {}) as Record<string, string>, aviso: null as string | null };
   });
