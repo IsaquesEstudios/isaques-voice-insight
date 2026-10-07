@@ -1114,7 +1114,7 @@ function WhatsappPage() {
           </Card>
 
           <Card
-            className={`border-border/60 bg-card/70 ${
+            className={`border-border/60 bg-whatsapp-fundo md:bg-card/70 ${
               selecionada
                 ? "fixed inset-0 z-50 rounded-none border-0 md:static md:z-auto md:rounded-xl md:border"
                 : "hidden md:block"
@@ -1145,20 +1145,20 @@ function WhatsappPage() {
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="size-9 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-3"
-                          title="Encerrar atendimento"
-                          aria-label="Encerrar atendimento"
-                          disabled={encerrarMutation.isPending}
-                        >
-                          {encerrarMutation.isPending ? <Loader2 className="animate-spin" /> : <CircleCheck />}
-                          <span className="hidden sm:inline">Encerrar atendimento</span>
-                        </Button>
-                      </AlertDialogTrigger>
+                     <AlertDialog>
+                       <AlertDialogTrigger asChild>
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
+                           title="Encerrar atendimento"
+                           aria-label="Encerrar atendimento"
+                           disabled={encerrarMutation.isPending}
+                         >
+                           {encerrarMutation.isPending ? <Loader2 className="animate-spin" /> : <CircleCheck />}
+                           <span>Finalizar</span>
+                         </Button>
+                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>Encerrar este atendimento?</AlertDialogTitle>
@@ -1176,16 +1176,26 @@ function WhatsappPage() {
                       <Button
                         variant={conversaSelecionada?.manual_takeover ? "secondary" : "outline"}
                         size="sm"
-                        className="size-9 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-3"
-                        title={conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
-                        aria-label={conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
+                        className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
+                        title={
+                          conversaSelecionada?.manual_takeover
+                            ? "Clique para devolver o atendimento à IA"
+                            : "Clique para assumir a conversa"
+                        }
+                        aria-label={
+                          conversaSelecionada?.manual_takeover ? "Devolver atendimento à IA" : "Assumir conversa"
+                        }
                         disabled={atendimentoMutation.isPending}
                         onClick={() => atendimentoMutation.mutate(!conversaSelecionada?.manual_takeover)}
                       >
-                        {atendimentoMutation.isPending ? <Loader2 className="animate-spin" /> : conversaSelecionada?.manual_takeover ? <Bot /> : <UserRound />}
-                        <span className="hidden sm:inline">
-                          {conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
-                        </span>
+                        {atendimentoMutation.isPending ? (
+                          <Loader2 className="animate-spin" />
+                        ) : conversaSelecionada?.manual_takeover ? (
+                          <UserRound />
+                        ) : (
+                          <Bot />
+                        )}
+                        <span>{conversaSelecionada?.manual_takeover ? "IA: OFF" : "IA: ON"}</span>
                       </Button>
                     ) : null}
                     </div>
