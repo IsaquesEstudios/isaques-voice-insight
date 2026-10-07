@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_authenticated")({
   },
   component: () => <Outlet />,
   errorComponent: ({ error }) => {
-    if (/Invalid server function ID/i.test(String(error?.message ?? error))) recarregarVersaoAntiga();
+    if (/Invalid server function ID/i.test(String((error as Error)?.message ?? error))) recarregarVersaoAntiga();
     return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-6 text-center">
       <p className="text-sm text-muted-foreground">
