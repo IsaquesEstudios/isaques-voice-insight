@@ -49,7 +49,6 @@ function DashboardPage() {
     refetchInterval: 60_000,
   });
   const data = overview.data;
-  const percent = (value: number | null) => value == null ? "—" : `${value.toFixed(1).replace(".", ",")}%`;
   const number = (value: number | undefined) => new Intl.NumberFormat("pt-BR").format(value ?? 0);
 
   return (
@@ -81,6 +80,7 @@ function DashboardPage() {
             <AlertDescription>Os dados continuam disponíveis nas páginas de cada canal. Tente novamente em instantes.</AlertDescription>
           </Alert>
         ) : null}
+
 
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
