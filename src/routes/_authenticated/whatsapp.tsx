@@ -1,3 +1,4 @@
+import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1235,7 +1236,7 @@ function WhatsappPage() {
                                 Áudio recebido sem arquivo disponível
                               </span>
                             ) : !(m.tipo === "audio" && /^\s*\[?audio\]?\s*$/i.test(m.texto ?? "")) ? (
-                              <span className="whitespace-pre-wrap break-words">{m.texto}</span>
+                              <span className="whitespace-pre-wrap break-words"><WhatsAppText text={m.texto} /></span>
                             ) : null}
                             <span className={`ml-3 inline-flex items-center whitespace-nowrap align-bottom text-[10px] ${m.direcao === "saida" ? "text-whatsapp-meta" : "text-muted-foreground"}`}>
                               {hora(m.criado_em)}
