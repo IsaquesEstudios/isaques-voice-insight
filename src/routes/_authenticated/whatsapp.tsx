@@ -1,4 +1,5 @@
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
+import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1136,15 +1137,21 @@ function WhatsappPage() {
                     >
                       <ArrowLeft />
                     </Button>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</p>
+                    <DadosContatoDialog
+                      conversationId={selecionada}
+                      nome={conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id ?? ""}
+                      telefone={conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
+                    >
+                    <button type="button" className="min-w-0 text-left" title="Ver dados do contato">
+                      <p className="truncate text-sm font-semibold hover:underline">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                       </p>
                       {conversaSelecionada?.atendente_nome ? (
                         <p className="truncate text-xs font-medium text-primary">Atendente: {conversaSelecionada.atendente_nome}</p>
                       ) : null}
-                    </div>
+                    </button>
+                    </DadosContatoDialog>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                      <AlertDialog>
                        <AlertDialogTrigger asChild>

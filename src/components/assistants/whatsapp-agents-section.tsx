@@ -76,7 +76,7 @@ export function WhatsappAgentsSection() {
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: value }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean) } }),
     onSuccess: () => {
       toast.success("Assistente salvo.");
       setForm(null);
