@@ -108,7 +108,6 @@ function DashboardPage() {
                 { label: "Números ativos", value: number(voiceOverview.data?.activeNumbers), tone: "success" },
                 { label: "Campanhas ativas", value: number(voiceOverview.data?.activeCampaigns) },
                 { label: "Ligações realizadas", value: voiceOverview.data?.completedCalls == null ? "Indisponível" : number(voiceOverview.data.completedCalls) },
-                { label: "Transferências feitas", value: voiceOverview.data?.transfers == null ? "Indisponível" : number(voiceOverview.data.transfers) },
               ]}
             />
             <ModuleOverviewCard
@@ -121,7 +120,7 @@ function DashboardPage() {
                 { label: "Números ativos", value: number(data?.whatsapp.connectedNumbers), tone: "success" },
                 { label: "Conversas ativas (24h)", value: number(data?.whatsapp.activeConversations) },
                 { label: "Mensagens não lidas", value: number(data?.whatsapp.unread), tone: data?.whatsapp.unread ? "warning" : "default" },
-                { label: "Atendentes ativos", value: number(data?.whatsapp.aiActive) },
+                { label: "Agentes ativos", value: number(data?.whatsapp.aiActive) },
               ]}
             />
             <ModuleOverviewCard
