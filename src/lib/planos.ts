@@ -1,6 +1,6 @@
 // Planos vendidos e regra de comissão do programa de afiliados.
 export const PLANOS: Record<string, { nome: string; valor: number }> = {
-  whatsapp_oficial_mensal: { nome: "WhatsApp Oficial API", valor: 119 },
+  whatsapp_oficial_mensal: { nome: "WhatsApp Oficial API", valor: 99.9 },
 };
 
 export const PLANO_PADRAO = "whatsapp_oficial_mensal";
