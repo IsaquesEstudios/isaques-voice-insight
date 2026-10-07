@@ -54,7 +54,18 @@ export const Route = createFileRoute("/_authenticated")({
         Recarregar
       </button>
     </div>
-  ),
+    );
+  },
 });
+
+// Recarrega no máximo uma vez a cada 30s quando a aba está com uma versão antiga do app.
+function recarregarVersaoAntiga() {
+  const key = "omniasyn:stale-reload";
+  const ultimo = Number(sessionStorage.getItem(key) ?? 0);
+  if (Date.now() - ultimo < 30_000) return false;
+  sessionStorage.setItem(key, String(Date.now()));
+  window.location.reload();
+  return true;
+}
 
 
