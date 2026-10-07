@@ -51,6 +51,7 @@
   --color-whatsapp-outgoing: var(--whatsapp-outgoing);
   --color-whatsapp-outgoing-foreground: var(--whatsapp-outgoing-foreground);
   --color-whatsapp-meta: var(--whatsapp-meta);
+  --color-whatsapp-fundo: var(--whatsapp-fundo);
   --shadow-glow: 0 0 40px -10px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
@@ -95,6 +96,7 @@
   --whatsapp-outgoing: oklch(0.36 0.105 155);
   --whatsapp-outgoing-foreground: oklch(1 0 0);
   --whatsapp-meta: oklch(0.84 0.025 155);
+  --whatsapp-fundo: oklch(0.92 0.012 230);
 }
 
 .dark {
@@ -137,6 +139,7 @@
   --whatsapp-outgoing: oklch(0.33 0.095 155);
   --whatsapp-outgoing-foreground: oklch(1 0 0);
   --whatsapp-meta: oklch(0.82 0.03 155);
+  --whatsapp-fundo: oklch(0.15 0.01 230);
 }
 
 /* Ponta superior do balão enviado, como no modelo das conversas. */
