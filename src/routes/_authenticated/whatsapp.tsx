@@ -571,7 +571,18 @@ function WhatsappPage() {
   const opcoesMensagens = (id: string) => ({
     queryKey: ["whatsapp-mensagens", id],
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
-      carregarMensagens({ data: { conversaId: id, antes: pageParam } }),
+      carregarMensagens({
+        data: {
+          conversaId: id,
+          antes: pageParam,
+          // Só conta como lida quando a pessoa está de fato olhando a tela.
+          marcarLida:
+            id === selecionadaRef.current &&
+            typeof document !== "undefined" &&
+            document.visibilityState === "visible" &&
+            document.hasFocus(),
+        },
+      }),
     initialPageParam: null as string | null,
     getNextPageParam: (primeira: { anterior: string | null }) => primeira.anterior,
     staleTime: 30_000,

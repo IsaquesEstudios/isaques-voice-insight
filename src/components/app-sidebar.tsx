@@ -102,11 +102,12 @@ function useNaoLidasWhatsapp(ativo: boolean) {
     refetchInterval: 6_000,
     enabled: ativo,
   });
-  const anterior = useRef<number | null>(null);
-  const total = consulta.data?.totalMensagens;
+  // Toca o som sempre que chega uma mensagem nova, mesmo com a conversa aberta.
+  const anterior = useRef<string | null | undefined>(undefined);
+  const total = consulta.data ? consulta.data.ultimaEntrada : undefined;
   useEffect(() => {
     if (total === undefined) return;
-    if (anterior.current !== null && total > anterior.current) {
+    if (anterior.current !== undefined && total && total !== anterior.current) {
       const audio = new Audio(somNotificacao.url);
       audio.volume = 0.7;
       audio.play().catch(() => {});
