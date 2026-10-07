@@ -25,8 +25,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { title: "Dashboard geral | Omniasyn" },
       {
         name: "description",
-        content:
-          "Acompanhe WhatsApp, disparos, reuniões e voz em uma visão geral da sua operação.",
+        content: "Acompanhe WhatsApp, disparos, reuniões e voz em uma visão geral da sua operação.",
       },
       { property: "og:title", content: "Dashboard geral | Omniasyn" },
       {
@@ -77,11 +76,12 @@ function DashboardPage() {
         {overview.isError ? (
           <Alert variant="destructive">
             <AlertTitle>Não foi possível atualizar o painel</AlertTitle>
-            <AlertDescription>Os dados continuam disponíveis nas páginas de cada canal. Tente novamente em instantes.</AlertDescription>
+            <AlertDescription>
+              Os dados continuam disponíveis nas páginas de cada canal. Tente novamente em
+              instantes.
+            </AlertDescription>
           </Alert>
         ) : null}
-
-
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
@@ -116,13 +116,16 @@ function DashboardPage() {
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <div className="xl:col-span-2">
-            <ChannelActivityChart data={data?.chart ?? []} rangeDays={rangeDays} loading={overview.isPending} />
+            <ChannelActivityChart
+              data={data?.chart ?? []}
+              rangeDays={rangeDays}
+              loading={overview.isPending}
+            />
           </div>
           <div className="xl:col-span-1">
             <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
           </div>
         </section>
-
       </div>
     </DashboardShell>
   );
