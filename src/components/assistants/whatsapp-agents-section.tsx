@@ -28,6 +28,7 @@ type FormState = {
   language: "pt-BR" | "en" | "es" | "fr" | "it" | "de";
   restrictions: string;
   knowledge: string;
+  captureFields: string[];
 };
 
 const emptyForm: FormState = {
@@ -41,6 +42,7 @@ const emptyForm: FormState = {
   language: "pt-BR",
   restrictions: "",
   knowledge: "",
+  captureFields: [],
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -55,6 +57,9 @@ function agentToForm(agent: Agent): FormState {
     language: ((agent as { language?: string }).language ?? "pt-BR") as FormState["language"],
     restrictions: agent.restrictions,
     knowledge: agent.knowledge,
+    captureFields: Array.isArray((agent as { capture_fields?: unknown }).capture_fields)
+      ? ((agent as { capture_fields: string[] }).capture_fields)
+      : [],
   };
 }
 
@@ -162,6 +167,31 @@ export function WhatsappAgentsSection() {
               <Field label="Idioma"><AgentSelect value={form.language} onValueChange={(language) => setForm({ ...form, language: language as FormState["language"] })} options={[["pt-BR","Português (Brasil)"],["en","Inglês"],["es","Espanhol"],["fr","Francês"],["it","Italiano"],["de","Alemão"]]} /></Field>
             </div>
             <Field label="Missão"><Textarea rows={2} value={form.mission} placeholder="Ajudar clientes a escolher o produto ideal." onChange={(e) => setForm({ ...form, mission: e.target.value })} /></Field>
+            <Field label="Dados a capturar na conversa">
+              <p className="text-xs text-muted-foreground">Cada campo é uma informação que a IA identifica nas mensagens e salva no perfil do contato (ex.: Nome completo, E-mail, CPF).</p>
+              <div className="grid gap-2">
+                {form.captureFields.map((campo, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      value={campo}
+                      maxLength={60}
+                      placeholder="Ex.: E-mail"
+                      onChange={(e) => {
+                        const lista = [...form.captureFields];
+                        lista[i] = e.target.value;
+                        setForm({ ...form, captureFields: lista });
+                      }}
+                    />
+                    <Button type="button" variant="ghost" size="icon" aria-label="Remover campo" onClick={() => setForm({ ...form, captureFields: form.captureFields.filter((_, j) => j !== i) })}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" className="w-fit" disabled={form.captureFields.length >= 20} onClick={() => setForm({ ...form, captureFields: [...form.captureFields, ""] })}>
+                  <Plus />Adicionar campo
+                </Button>
+              </div>
+            </Field>
             <Field label="Não deve"><Textarea rows={3} value={form.restrictions} placeholder="Prometer descontos, pedir dados sensíveis..." onChange={(e) => setForm({ ...form, restrictions: e.target.value })} /></Field>
             <Field label="Inteligência">
               <Textarea rows={8} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
