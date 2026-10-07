@@ -29,12 +29,7 @@ export const Route = createFileRoute("/_authenticated")({
       // recarrega uma única vez para buscar a versão atual.
       const msg = String((e as Error)?.message ?? e);
       if (/Invalid server function ID/i.test(msg)) {
-        const key = "omniasyn:stale-reload";
-        if (!sessionStorage.getItem(key)) {
-          sessionStorage.setItem(key, "1");
-          window.location.reload();
-          return new Promise<never>(() => {});
-        }
+        if (recarregarVersaoAntiga()) return new Promise<never>(() => {});
       }
       throw redirect({ to: "/" });
     }
@@ -45,7 +40,9 @@ export const Route = createFileRoute("/_authenticated")({
     return { user };
   },
   component: () => <Outlet />,
-  errorComponent: () => (
+  errorComponent: ({ error }) => {
+    if (/Invalid server function ID/i.test(String((error as Error)?.message ?? error))) recarregarVersaoAntiga();
+    return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-6 text-center">
       <p className="text-sm text-muted-foreground">
         Não foi possível carregar esta página. Tente novamente.
@@ -57,7 +54,18 @@ export const Route = createFileRoute("/_authenticated")({
         Recarregar
       </button>
     </div>
-  ),
+    );
+  },
 });
+
+// Recarrega no máximo uma vez a cada 30s quando a aba está com uma versão antiga do app.
+function recarregarVersaoAntiga() {
+  const key = "omniasyn:stale-reload";
+  const ultimo = Number(sessionStorage.getItem(key) ?? 0);
+  if (Date.now() - ultimo < 30_000) return false;
+  sessionStorage.setItem(key, String(Date.now()));
+  window.location.reload();
+  return true;
+}
 
 
