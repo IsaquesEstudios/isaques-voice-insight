@@ -1,3 +1,4 @@
+import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -528,6 +529,12 @@ function WhatsappPage() {
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const selecionadaRef = useRef<string | null>(null);
   selecionadaRef.current = selecionada;
+  useEffect(() => {
+    conversaAbertaWhatsapp.id = selecionada;
+    return () => {
+      conversaAbertaWhatsapp.id = null;
+    };
+  }, [selecionada]);
   const [tempoReal, setTempoReal] = useState(false);
   const [numeroFiltro, setNumeroFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -699,6 +706,20 @@ function WhatsappPage() {
     };
     setRascunho("");
     setPendentes((atual) => [...atual, item]);
+    // Sobe a conversa para o topo na hora.
+    queryClient.setQueriesData({ queryKey: ["whatsapp-conversas"] }, (d: any) =>
+      d?.pages
+        ? {
+            ...d,
+            pages: d.pages.map((p: any) => ({
+              ...p,
+              itens: p.itens.map((c: any) =>
+                c.id === item.conversaId ? { ...c, ultima_em: item.criado_em, ultima_mensagem: item.texto } : c,
+              ),
+            })),
+          }
+        : d,
+    );
     filaRef.current = filaRef.current.then(async () => {
       try {
         await enviar({ data: { conversaId: item.conversaId, texto: item.texto, enviadoEm: item.criado_em } });
@@ -829,7 +850,12 @@ function WhatsappPage() {
 
 
   const lista = useMemo(() => {
-    const itens = (conversas.data?.pages ?? []).flatMap((p) => p.itens);
+    const vistos = new Set<string>();
+    const itens = (conversas.data?.pages ?? [])
+      .flatMap((p) => p.itens)
+      .filter((c) => (vistos.has(c.id) ? false : (vistos.add(c.id), true)))
+      // Conversa com a mensagem mais recente sempre no topo.
+      .sort((a, b) => (b.ultima_em ?? "").localeCompare(a.ultima_em ?? ""));
     // Com filtro ativo, some na hora quem perdeu a tag (sem esperar o banco).
     if (tagsFiltro.length === 0 || !tags.data) return itens;
     return itens.filter((c) => (tagsPorConversa.get(c.id) ?? []).some((t) => tagsFiltro.includes(t.id)));
