@@ -12,6 +12,8 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Minificar o servidor remove o fallback de import.meta.url e derruba o worker em produção.
+  nitro: { minify: false },
   vite: {
     // O teste no navegador usa o retorno oficial POST /call/web + Daily.
     // Não pré-empacotar @vapi-ai/web aqui: o SDK CJS tem interop instável no
