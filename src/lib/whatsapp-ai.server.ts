@@ -100,6 +100,8 @@ export async function generateGeminiReply(input: {
   history: ConversationMessage[];
   jaCumprimentou?: boolean;
 }) {
+  const ultimaCliente = [...input.history].reverse().find((m) => m.direcao === "entrada");
+  const clienteSaudou = !!ultimaCliente?.texto && SAUDACAO_CLIENTE.test(ultimaCliente.texto);
   const contents = input.history
     .filter((message) => message.media || message.texto?.trim())
     .map((message) => {
@@ -140,7 +142,7 @@ export async function generateGeminiReply(input: {
         "x-goog-api-key": input.apiKey,
       },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction(input.agent, input.jaCumprimentou) }] },
+        system_instruction: { parts: [{ text: systemInstruction(input.agent, input.jaCumprimentou, clienteSaudou) }] },
         contents,
         generationConfig: { maxOutputTokens: 700 },
       }),
@@ -159,7 +161,7 @@ export async function generateGeminiReply(input: {
     .join("")
     .trim();
   if (!text) throw new Error("O Gemini não retornou uma resposta.");
-  if (!input.jaCumprimentou) return text;
+  if (!input.jaCumprimentou || clienteSaudou) return text;
   // Conversa em andamento: remove saudação inicial que o modelo insiste em repetir.
   const saudacao =
     /^\s*(ol[áa]|oi+e?|opa|e a[íi]|hey|hello|hi|hola|bom dia|boa tarde|boa noite|buenos d[íi]as|buenas tardes|buenas noches)(?=[\s,!.;:]|$)[^\n.!?]*[!.,]?\s*/i;
