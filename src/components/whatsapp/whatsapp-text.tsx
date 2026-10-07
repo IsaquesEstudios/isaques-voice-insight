@@ -27,7 +27,7 @@ function inline(text: string, key: string, depth = 0): ReactNode[] {
   return [text.slice(0, start), rule.render(inner, `${key}-${start}`), ...inline(text.slice(end), `${key}r${end}`, depth)];
 }
 
-export function WhatsAppText({ text }: { text: string }) {
+export function WhatsAppText({ text }: { text: string | null | undefined }) {
   const lines = (text ?? "").split("\n");
   return (
     <>
