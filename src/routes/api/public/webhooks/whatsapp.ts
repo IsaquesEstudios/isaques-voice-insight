@@ -249,6 +249,39 @@ async function responderComIa(input: {
       .from("whatsapp_ai_runs")
       .update({ status: "completed", error_message: null })
       .eq("inbound_message_id", input.inboundMessageId);
+
+    // Captura dos dados configurados no assistente (falha aqui não afeta a resposta).
+    try {
+      const { data: cfg } = await chatDb
+        .from("whatsapp_ai_agents")
+        .select("capture_fields")
+        .eq("id", input.agentId)
+        .maybeSingle<{ capture_fields: string[] | null }>();
+      const fields = (cfg?.capture_fields ?? []).filter((f) => typeof f === "string" && f.trim());
+      if (fields.length) {
+        const { data: conv } = await chatDb
+          .from("whatsapp_conversas")
+          .select("dados_capturados")
+          .eq("id", input.conversationId)
+          .maybeSingle<{ dados_capturados: Record<string, string> | null }>();
+        const atual = conv?.dados_capturados ?? {};
+        const { extractCapturedData } = await import("@/lib/whatsapp-ai.server");
+        const novos = await extractCapturedData({
+          apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
+          fields,
+          history: [...ordered, { direcao: "saida", texto: reply }],
+          current: atual,
+        });
+        if (Object.keys(novos).length) {
+          await chatDb
+            .from("whatsapp_conversas")
+            .update({ dados_capturados: { ...atual, ...novos } })
+            .eq("id", input.conversationId);
+        }
+      }
+    } catch (e) {
+      console.error("whatsapp ai captura", e instanceof Error ? e.message : e);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 500) : "Falha inesperada.";
     await chatDb
