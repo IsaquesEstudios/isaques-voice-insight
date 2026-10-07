@@ -662,9 +662,13 @@ type MensagemLista = {
 
 export const listarMensagensWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { conversaId: string; antes?: string | null }) => {
+  .inputValidator((input: { conversaId: string; antes?: string | null; marcarLida?: boolean }) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
-    return { conversaId: input.conversaId, antes: typeof input.antes === "string" ? input.antes : null };
+    return {
+      conversaId: input.conversaId,
+      antes: typeof input.antes === "string" ? input.antes : null,
+      marcarLida: input.marcarLida !== false,
+    };
   })
   .handler(async ({ data, context }): Promise<{ itens: MensagemLista[]; anterior: string | null }> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -692,7 +696,7 @@ export const listarMensagensWhatsapp = createServerFn({ method: "POST" })
       throw new Error(error.message);
     }
 
-    if (!data.antes) {
+    if (!data.antes && data.marcarLida) {
       await chatDb
         .from("whatsapp_conversas")
         .update({ nao_lidas: 0 })
