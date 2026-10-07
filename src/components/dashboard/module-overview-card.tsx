@@ -30,22 +30,22 @@ export function ModuleOverviewCard({
 }) {
   return (
     <Card className="group overflow-hidden rounded-2xl border-border bg-card/20 shadow-none backdrop-blur-2xl transition-colors hover:border-primary/30">
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 px-5 pb-2 pt-5">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 px-4 pb-1 pt-4">
         <div className="min-w-0">
           <CardTitle className="text-xs font-medium uppercase tracking-normal text-muted-foreground">{title}</CardTitle>
-          <p className="mt-1.5 text-xs text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
         </div>
         <Link
           to={href}
           aria-label={`Abrir ${title}`}
           title={`Abrir ${title}`}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Icon className="h-5 w-5" />
+          <Icon className="h-4.5 w-4.5" />
         </Link>
       </CardHeader>
-      <CardContent className="px-5 pb-5 pt-3">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5">
+      <CardContent className="px-4 pb-4 pt-2">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3.5">
           {stats.map((stat) => (
             <div
               key={stat.label}
@@ -53,9 +53,9 @@ export function ModuleOverviewCard({
             >
               <p className="text-xs text-muted-foreground">{stat.label}</p>
               {loading ? (
-                <Skeleton className="mt-2 h-6 w-16" />
+                <Skeleton className="mt-1.5 h-5 w-14" />
               ) : (
-                <p className={`mt-1.5 break-words font-bold tabular-nums ${stat.value === "Indisponível" ? "text-base text-muted-foreground" : `text-3xl ${toneClass[stat.tone ?? "default"]}`}`}>{stat.value}</p>
+                <p className={`mt-0.5 break-words font-bold tabular-nums ${stat.value === "Indisponível" ? "text-sm text-muted-foreground" : `text-2xl ${toneClass[stat.tone ?? "default"]}`}`}>{stat.value}</p>
               )}
             </div>
           ))}
