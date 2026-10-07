@@ -561,7 +561,8 @@ function WhatsappPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (ultima) => ultima.proximo,
     enabled: Boolean(numeroFiltro) || numeros.isFetched,
-    refetchInterval: tempoReal ? 30_000 : 10_000,
+    // Conferência frequente: não depende só do aviso instantâneo.
+    refetchInterval: 5_000,
     refetchOnWindowFocus: true,
     staleTime: 5_000,
   });
@@ -578,7 +579,7 @@ function WhatsappPage() {
   const mensagens = useInfiniteQuery({
     ...opcoesMensagens(selecionada ?? ""),
     enabled: Boolean(selecionada),
-    refetchInterval: selecionada && !tempoReal ? 60_000 : false,
+    refetchInterval: selecionada ? 4_000 : false,
   });
   const preCarregar = (id: string) => {
     if (id === selecionada) return;
@@ -607,7 +608,7 @@ function WhatsappPage() {
   const naoLidas = useQuery({
     queryKey: ["whatsapp-nao-lidas"],
     queryFn: () => contarNaoLidas(),
-    refetchInterval: 15_000,
+    refetchInterval: 6_000,
   });
   useEffect(() => {
     queryClient.invalidateQueries({ queryKey: ["whatsapp-nao-lidas"] });

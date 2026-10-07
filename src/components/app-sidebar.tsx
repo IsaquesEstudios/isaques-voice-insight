@@ -99,7 +99,7 @@ function useNaoLidasWhatsapp(ativo: boolean) {
   const consulta = useQuery({
     queryKey: ["whatsapp-nao-lidas"],
     queryFn: () => contar(),
-    refetchInterval: 15_000,
+    refetchInterval: 6_000,
     enabled: ativo,
   });
   const anterior = useRef<number | null>(null);
