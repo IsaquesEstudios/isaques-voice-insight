@@ -30,7 +30,7 @@ function inline(text: string, key: string, depth = 0): ReactNode[] {
 function formattedLines(text: string, key: string, startsLine: boolean) {
   const lines = text.split("\n");
   return (
-    <>
+    <Fragment key={key}>
       {lines.map((line, i) => {
         const k = `${key}l${i}`;
         const br = i < lines.length - 1 ? "\n" : "";
@@ -40,7 +40,7 @@ function formattedLines(text: string, key: string, startsLine: boolean) {
         if (bullet) return <Fragment key={k}>{bullet[1]}{"• "}{inline(bullet[2], k)}{br}</Fragment>;
         return <Fragment key={k}>{inline(line, k)}{br}</Fragment>;
       })}
-    </>
+    </Fragment>
   );
 }
 
