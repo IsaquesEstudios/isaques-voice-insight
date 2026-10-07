@@ -166,7 +166,6 @@ export function WhatsappAgentsSection() {
               <Field label="Tamanho das respostas"><AgentSelect value={form.responseLength} onValueChange={(responseLength) => setForm({ ...form, responseLength: responseLength as FormState["responseLength"] })} options={[['curtas','Curtas'],['medias','Médias'],['detalhadas','Detalhadas']]} /></Field>
               <Field label="Idioma"><AgentSelect value={form.language} onValueChange={(language) => setForm({ ...form, language: language as FormState["language"] })} options={[["pt-BR","Português (Brasil)"],["en","Inglês"],["es","Espanhol"],["fr","Francês"],["it","Italiano"],["de","Alemão"]]} /></Field>
             </div>
-            <Field label="Missão"><Textarea rows={2} value={form.mission} placeholder="Ajudar clientes a escolher o produto ideal." onChange={(e) => setForm({ ...form, mission: e.target.value })} /></Field>
             <Field label="Dados a capturar na conversa">
               <p className="text-xs text-muted-foreground">Cada campo é uma informação que a IA identifica nas mensagens e salva no perfil do contato (ex.: Nome completo, E-mail, CPF).</p>
               <div className="grid gap-2">
