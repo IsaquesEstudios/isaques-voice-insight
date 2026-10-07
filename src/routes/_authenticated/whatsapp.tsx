@@ -561,8 +561,9 @@ function WhatsappPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (ultima) => ultima.proximo,
     enabled: Boolean(numeroFiltro) || numeros.isFetched,
-    refetchInterval: tempoReal ? false : 60_000,
-    staleTime: 30_000,
+    refetchInterval: tempoReal ? 30_000 : 10_000,
+    refetchOnWindowFocus: true,
+    staleTime: 5_000,
   });
 
   // Mensagens: últimas 40, buscando as mais antigas ao rolar para cima.
@@ -642,6 +643,7 @@ function WhatsappPage() {
           d?.pages?.length > 1 ? { pages: d.pages.slice(0, 1), pageParams: d.pageParams.slice(0, 1) } : d,
         );
         queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"], refetchType: "active" });
+        queryClient.invalidateQueries({ queryKey: ["whatsapp-nao-lidas"] });
       }, 800);
     };
     const canal = supabase
