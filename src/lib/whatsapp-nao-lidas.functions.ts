@@ -1,10 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 
-/** Total de mensagens não lidas por número de WhatsApp. */
+export type ResumoNaoLidas = {
+  /** Conversas com mensagens pendentes, por número de WhatsApp. */
+  porNumero: Record<string, number>;
+  /** Total de conversas com mensagens pendentes. */
+  totalConversas: number;
+  /** Total de mensagens não lidas (usado para tocar o som de aviso). */
+  totalMensagens: number;
+};
+
 export const contarNaoLidasPorNumero = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<Record<string, number>> => {
+  .handler(async ({ context }): Promise<ResumoNaoLidas> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data } = await chatDb
       .from("whatsapp_conversas")
@@ -12,9 +20,13 @@ export const contarNaoLidasPorNumero = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .gt("nao_lidas", 0)
       .limit(5000);
-    const out: Record<string, number> = {};
+    const porNumero: Record<string, number> = {};
+    let totalConversas = 0;
+    let totalMensagens = 0;
     for (const r of (data ?? []) as { phone_number_id: string; nao_lidas: number }[]) {
-      out[r.phone_number_id] = (out[r.phone_number_id] ?? 0) + (r.nao_lidas ?? 0);
+      porNumero[r.phone_number_id] = (porNumero[r.phone_number_id] ?? 0) + 1;
+      totalConversas += 1;
+      totalMensagens += r.nao_lidas ?? 0;
     }
-    return out;
+    return { porNumero, totalConversas, totalMensagens };
   });

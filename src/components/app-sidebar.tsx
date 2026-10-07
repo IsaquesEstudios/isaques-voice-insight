@@ -1,4 +1,9 @@
+import { useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
+import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
@@ -89,9 +94,34 @@ const groups: NavGroup[] = [
   },
 ];
 
+function useNaoLidasWhatsapp(ativo: boolean) {
+  const contar = useServerFn(contarNaoLidasPorNumero);
+  const consulta = useQuery({
+    queryKey: ["whatsapp-nao-lidas"],
+    queryFn: () => contar(),
+    refetchInterval: 15_000,
+    enabled: ativo,
+  });
+  const anterior = useRef<number | null>(null);
+  const total = consulta.data?.totalMensagens;
+  useEffect(() => {
+    if (total === undefined) return;
+    if (anterior.current !== null && total > anterior.current) {
+      const audio = new Audio(somNotificacao.url);
+      audio.volume = 0.7;
+      audio.play().catch(() => {});
+    }
+    anterior.current = total;
+  }, [total]);
+  return consulta.data?.totalConversas ?? 0;
+}
+
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const acesso = useMeuAcesso();
+  const conversasPendentes = useNaoLidasWhatsapp(
+    !!acesso.data && podeAcessar("/whatsapp", acesso.data),
+  );
   const visiveis = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => podeAcessar(i.url, acesso.data)) }))
     .filter((g) => g.items.length > 0);
@@ -149,9 +179,14 @@ export function AppSidebar() {
                         tooltip={item.title}
                         className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
                       >
-                        <Link to={item.url} className="flex items-center gap-3">
+                        <Link to={item.url} className="relative flex items-center gap-3">
                           <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
+                          {item.url === "/whatsapp" && conversasPendentes > 0 ? (
+                            <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-semibold text-success-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
+                              {conversasPendentes > 99 ? "99+" : conversasPendentes}
+                            </span>
+                          ) : null}
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

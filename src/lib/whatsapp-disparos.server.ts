@@ -105,6 +105,44 @@ export async function enviarTemplate(params: {
   return { ok: true, waMessageId: json.messages?.[0]?.id ?? null };
 }
 
+/** Busca o texto do modelo na Meta (cabeçalho, corpo e rodapé). */
+export async function buscarTextoTemplate(token: string, wabaId: string, nome: string, idioma: string) {
+  try {
+    const url = `${GRAPH}/${wabaId}/message_templates?name=${encodeURIComponent(nome)}&fields=name,language,components&limit=50`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: { name: string; language: string; components?: { type: string; format?: string; text?: string }[] }[];
+    };
+    const lista = (json.data ?? []).filter((t) => t.name === nome);
+    const t = lista.find((x) => x.language === idioma) ?? lista[0];
+    if (!t) return null;
+    const pegar = (tipo: string) => t.components?.find((c) => c.type === tipo && c.text)?.text ?? "";
+    return { header: pegar("HEADER"), body: pegar("BODY"), footer: pegar("FOOTER") };
+  } catch {
+    return null;
+  }
+}
+
+/** Monta o texto final do modelo com as variáveis do contato. */
+export function preencherTemplate(
+  modelo: { header: string; body: string; footer: string } | null,
+  nome: string,
+  body: string[],
+  headerTexto: string[] = [],
+) {
+  if (!modelo || !modelo.body) return `[modelo ${nome}]`;
+  const trocar = (texto: string, valores: string[]) =>
+    texto.replace(/\{\{(\d+)\}\}/g, (m, n) => valores[Number(n) - 1] ?? m);
+  return [
+    modelo.header ? `*${trocar(modelo.header, headerTexto)}*` : "",
+    trocar(modelo.body, body),
+    modelo.footer ? `_${modelo.footer}_` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** Registra o envio no histórico de conversas, para a resposta cair no chat. */
 export async function registrarNoChat(params: {
   userId: string;
@@ -190,8 +228,9 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
   await chatDb.from("whatsapp_campanhas").update({ status: "enviando" }).eq("id", campanha.id);
 
   let token: string;
+  let wabaId: string;
   try {
-    ({ token } = await tokenDoNumero(campanha.user_id, campanha.phone_number_id));
+    ({ token, wabaId } = await tokenDoNumero(campanha.user_id, campanha.phone_number_id));
   } catch (erro) {
     await chatDb
       .from("whatsapp_campanhas")
@@ -208,6 +247,9 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
     .order("created_at", { ascending: true })
     .limit(limite);
 
+  const modeloTexto = (contatos ?? []).length
+    ? await buscarTextoTemplate(token, wabaId, campanha.template_name, campanha.template_lang)
+    : null;
   let enviados = 0;
   let falhas = 0;
   for (const contato of (contatos ?? []) as {
@@ -244,7 +286,7 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
         phoneNumberId: campanha.phone_number_id,
         telefone: contato.telefone,
         nome: contato.nome,
-        texto: `[modelo ${campanha.template_name}]`,
+        texto: preencherTemplate(modeloTexto, campanha.template_name, valores.body, valores.headerTexto),
         waMessageId: resultado.waMessageId,
       });
     } else {
@@ -338,7 +380,7 @@ export async function processarLembrete(lembreteId: string) {
   const recorrencia = lembrete.componentes?.recorrencia ?? "unico";
 
   try {
-    const { token } = await tokenDoNumero(lembrete.user_id, lembrete.phone_number_id);
+    const { token, wabaId } = await tokenDoNumero(lembrete.user_id, lembrete.phone_number_id);
     const resultado = await enviarTemplate({
       token,
       phoneNumberId: lembrete.phone_number_id,
@@ -366,7 +408,12 @@ export async function processarLembrete(lembreteId: string) {
         phoneNumberId: lembrete.phone_number_id,
         telefone: lembrete.telefone,
         nome: lembrete.nome,
-        texto: `[modelo ${lembrete.template_name}]`,
+        texto: preencherTemplate(
+          await buscarTextoTemplate(token, wabaId, lembrete.template_name, lembrete.template_lang),
+          lembrete.template_name,
+          lembrete.variaveis ?? [],
+          lembrete.componentes?.headerTexto ?? [],
+        ),
         waMessageId: resultado.waMessageId,
       });
     } else {

@@ -843,7 +843,7 @@ function WhatsappPage() {
               .map((numero) => {
               const ativo = numeroFiltro === numero.phone_number_id;
               const rotulo = numero.display_phone_number ?? numero.verified_name ?? "Número";
-              const qtd = naoLidas.data?.[numero.phone_number_id] ?? 0;
+              const qtd = naoLidas.data?.porNumero?.[numero.phone_number_id] ?? 0;
               const eFixo = fixado === numero.phone_number_id;
 
               return (
