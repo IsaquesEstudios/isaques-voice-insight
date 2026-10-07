@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { toast } from "sonner";
 
@@ -1113,11 +1113,28 @@ function WhatsappPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-border/60 bg-card/70">
-            <CardContent className="flex h-[calc(100dvh-10rem)] min-h-[560px] flex-col p-0">
+          <Card
+            className={`border-border/60 bg-card/70 ${
+              selecionada
+                ? "fixed inset-0 z-50 rounded-none border-0 md:static md:z-auto md:rounded-xl md:border"
+                : "hidden md:block"
+            }`}
+          >
+            <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-10rem)] md:min-h-[560px]">
               {selecionada ? (
                 <>
-                  <div className="flex min-h-16 items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+                  <div className="grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/60 bg-card px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="shrink-0 md:hidden"
+                      aria-label="Voltar para conversas"
+                      title="Voltar para conversas"
+                      onClick={() => setSelecionada(null)}
+                    >
+                      <ArrowLeft />
+                    </Button>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</p>
                       <p className="truncate text-xs text-muted-foreground">
@@ -1127,12 +1144,19 @@ function WhatsappPage() {
                         <p className="truncate text-xs font-medium text-primary">Atendente: {conversaSelecionada.atendente_nome}</p>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="outline" size="sm" disabled={encerrarMutation.isPending}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="size-9 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-3"
+                          title="Encerrar atendimento"
+                          aria-label="Encerrar atendimento"
+                          disabled={encerrarMutation.isPending}
+                        >
                           {encerrarMutation.isPending ? <Loader2 className="animate-spin" /> : <CircleCheck />}
-                          Encerrar atendimento
+                          <span className="hidden sm:inline">Encerrar atendimento</span>
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
@@ -1152,11 +1176,16 @@ function WhatsappPage() {
                       <Button
                         variant={conversaSelecionada?.manual_takeover ? "secondary" : "outline"}
                         size="sm"
+                        className="size-9 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-3"
+                        title={conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
+                        aria-label={conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
                         disabled={atendimentoMutation.isPending}
                         onClick={() => atendimentoMutation.mutate(!conversaSelecionada?.manual_takeover)}
                       >
                         {atendimentoMutation.isPending ? <Loader2 className="animate-spin" /> : conversaSelecionada?.manual_takeover ? <Bot /> : <UserRound />}
-                        {conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
+                        <span className="hidden sm:inline">
+                          {conversaSelecionada?.manual_takeover ? "Reativar IA" : "Assumir conversa"}
+                        </span>
                       </Button>
                     ) : null}
                     </div>
@@ -1219,7 +1248,7 @@ function WhatsappPage() {
                       )}
                     />
                   </div>
-                  <div className="border-t border-border/60 p-3">
+                  <div className="border-t border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <PromptInput
                       onSubmit={({ text }) => {
                         const value = (text || rascunho).trim();
@@ -1309,7 +1338,7 @@ function WhatsappPage() {
                           >
                             {midiaMutation.isPending ? <Loader2 className="animate-spin" /> : gravando ? <Square /> : <Mic />}
                           </Button>
-                          <span className="ml-1 text-xs text-muted-foreground">
+                          <span className="ml-1 hidden text-xs text-muted-foreground sm:inline">
                             {gravando ? "Gravando... toque no quadrado para enviar" : "Enter para enviar · Shift + Enter para quebrar linha"}
                           </span>
                         </div>
