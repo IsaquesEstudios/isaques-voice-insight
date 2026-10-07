@@ -7,7 +7,7 @@ const agentSchema = z.object({
   id: z.string().uuid().nullable(),
   name: z.string().trim().min(2, "Informe o nome.").max(80),
   area: z.enum(["suporte", "vendas", "educacao"]),
-  mission: z.string().trim().min(3, "Informe a missão.").max(500),
+  mission: z.string().trim().max(500).optional().default(""),
   tone: z.enum(["acolhedor", "formal", "descontraido", "tecnico"]),
   emojiUsage: z.enum(["nunca", "raramente", "frequente"]),
   responseLength: z.enum(["curtas", "medias", "detalhadas"]),

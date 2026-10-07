@@ -70,7 +70,7 @@ const SAUDACAO_CLIENTE =
 function systemInstruction(agent: AiAgent, jaCumprimentou = false, clienteSaudou = false) {
   return [
     `Você é ${agent.name}, um assistente de ${agent.area}.`,
-    `Sua missão: ${agent.mission}`,
+    agent.mission?.trim() ? `Sua missão: ${agent.mission}` : "",
     `Responda sempre em ${IDIOMAS[agent.language ?? "pt-BR"] ?? "português do Brasil"}, com tom ${agent.tone}.`,
     jaCumprimentou && clienteSaudou
       ? "Esta conversa já está em andamento, mas o cliente acabou de te cumprimentar (ex.: bom dia). Responda a saudação de forma breve e natural (ex.: \"Bom dia!\") e, usando o contexto da conversa, convide-o a continuar o atendimento de onde parou (retome o assunto pendente ou pergunte como pode ajudar). Não se apresente de novo."
