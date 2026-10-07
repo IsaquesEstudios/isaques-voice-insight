@@ -25,6 +25,17 @@ export const Route = createFileRoute("/_authenticated")({
       user = sessionData.session?.user;
     } catch (e) {
       console.error("auth bootstrap failed", e);
+      // Cópia antiga do app em cache (ID de server function desatualizado):
+      // recarrega uma única vez para buscar a versão atual.
+      const msg = String((e as Error)?.message ?? e);
+      if (/Invalid server function ID/i.test(msg)) {
+        const key = "omniasyn:stale-reload";
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, "1");
+          window.location.reload();
+          return new Promise<never>(() => {});
+        }
+      }
       throw redirect({ to: "/" });
     }
     if (!user) {
