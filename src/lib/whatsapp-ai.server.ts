@@ -64,14 +64,20 @@ const IDIOMAS: Record<string, string> = {
   de: "alemão",
 };
 
-function systemInstruction(agent: AiAgent, jaCumprimentou = false) {
+const SAUDACAO_CLIENTE =
+  /^\s*(ol[áa]|oi+e?|opa|e a[íi]|hey|hello|hi|hola|bom dia|boa tarde|boa noite|buenos d[íi]as|buenas tardes|buenas noches)(?=[\s,!.;:?]|$)/i;
+
+function systemInstruction(agent: AiAgent, jaCumprimentou = false, clienteSaudou = false) {
   return [
     `Você é ${agent.name}, um assistente de ${agent.area}.`,
     `Sua missão: ${agent.mission}`,
     `Responda sempre em ${IDIOMAS[agent.language ?? "pt-BR"] ?? "português do Brasil"}, com tom ${agent.tone}.`,
-    jaCumprimentou
-      ? "Esta conversa já está em andamento e você já cumprimentou o cliente. NÃO use saudações (oi, olá, bom dia, tudo bem etc.) nem se apresente de novo; responda direto ao assunto."
-      : "Esta é uma conversa nova: cumprimente o cliente uma única vez no início da resposta.",
+    jaCumprimentou && clienteSaudou
+      ? "Esta conversa já está em andamento, mas o cliente acabou de te cumprimentar (ex.: bom dia). Responda a saudação de forma breve e natural (ex.: \"Bom dia!\") e, usando o contexto da conversa, convide-o a continuar o atendimento de onde parou (retome o assunto pendente ou pergunte como pode ajudar). Não se apresente de novo."
+      : jaCumprimentou
+        ? "Esta conversa já está em andamento e você já cumprimentou o cliente. NÃO use saudações (oi, olá, bom dia, tudo bem etc.) nem se apresente de novo; responda direto ao assunto."
+        : "Esta é uma conversa nova: cumprimente o cliente uma única vez no início da resposta.",
+    "Nunca ignore a última mensagem do cliente: sempre responda diretamente ao que ele acabou de dizer, mesmo que seja só uma saudação ou um agradecimento.",
     `Uso de emojis: ${agent.emoji_usage}. Respostas: ${agent.response_length}.`,
     [
       "COMO VOCÊ FUNCIONA:",
