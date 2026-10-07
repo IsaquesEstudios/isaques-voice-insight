@@ -19,6 +19,11 @@ import { initSupabaseBrowser, getSupabaseBrowser } from "@/integrations/supabase
 import { RouteProgress } from "@/components/route-progress";
 import { useQueryCachePersistence } from "@/components/query-persist";
 import { useTheme } from "@/components/theme-toggle";
+import {
+  installStaleVersionGuard,
+  isStaleVersionError,
+  reloadStaleVersion,
+} from "@/lib/stale-version";
 
 
 function NotFoundComponent() {
@@ -47,6 +52,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    if (isStaleVersionError(error) && reloadStaleVersion()) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -154,6 +160,10 @@ function RootComponent() {
   // Initialize the browser Supabase client as early as possible (usa os
   // valores públicos padrão — sem depender de um loader que pode falhar).
   initSupabaseBrowser();
+
+  useEffect(() => {
+    installStaleVersionGuard();
+  }, []);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
