@@ -79,7 +79,6 @@ const groups: NavGroup[] = [
       { title: "Números de WhatsApp", url: "/whatsapp-numeros", icon: Hash },
       { title: "Modelos", url: "/whatsapp-templates", icon: FileText },
       { title: "Disparos", url: "/whatsapp-disparos", icon: Send },
-      { title: "Fluxos", url: "/whatsapp-fluxos", icon: Workflow },
       { title: "WhatsApp", url: "/whatsapp", icon: MessageCircle },
     ],
   },
