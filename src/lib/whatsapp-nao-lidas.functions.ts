@@ -10,6 +10,8 @@ export type ResumoNaoLidas = {
   totalMensagens: number;
   /** Momento da última mensagem recebida (usado para tocar o som). */
   ultimaEntrada: string | null;
+  /** Conversa da última mensagem recebida. */
+  ultimaEntradaConversa: string | null;
 };
 
 export const contarNaoLidasPorNumero = createServerFn({ method: "GET" })
@@ -32,11 +34,13 @@ export const contarNaoLidasPorNumero = createServerFn({ method: "GET" })
     }
     const { data: ultima } = await chatDb
       .from("whatsapp_mensagens")
-      .select("criado_em")
+      .select("criado_em, conversa_id")
       .eq("user_id", context.userId)
       .eq("direcao", "entrada")
       .order("criado_em", { ascending: false })
       .limit(1)
-      .maybeSingle<{ criado_em: string }>();
-    return { porNumero, totalConversas, totalMensagens, ultimaEntrada: ultima?.criado_em ?? null };
+      .maybeSingle<{ criado_em: string; conversa_id: string }>();
+    return { porNumero, totalConversas, totalMensagens, ultimaEntrada: ultima?.criado_em ?? null,
+      ultimaEntradaConversa: ultima?.conversa_id ?? null,
+    };
   });

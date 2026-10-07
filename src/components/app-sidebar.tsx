@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
+import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -107,14 +108,31 @@ function useNaoLidasWhatsapp(ativo: boolean) {
   const total = consulta.data ? consulta.data.ultimaEntrada : undefined;
   useEffect(() => {
     if (total === undefined) return;
-    if (anterior.current !== undefined && total && total !== anterior.current) {
+    const vendoAgora =
+      consulta.data?.ultimaEntradaConversa === conversaAbertaWhatsapp.id &&
+      document.visibilityState === "visible" &&
+      document.hasFocus();
+    if (anterior.current !== undefined && total && total !== anterior.current && !vendoAgora) {
       const audio = new Audio(somNotificacao.url);
       audio.volume = 0.7;
       audio.play().catch(() => {});
     }
     anterior.current = total;
   }, [total]);
-  return consulta.data?.totalConversas ?? 0;
+  const pendentes = consulta.data?.totalConversas ?? 0;
+  // Mostra o número de conversas pendentes no título da aba.
+  const pathname = useRouterState({ select: (r) => r.location.pathname });
+  useEffect(() => {
+    const aplicar = () => {
+      const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
+      const novo = pendentes > 0 ? `(${pendentes > 99 ? "99+" : pendentes}) ${base}` : base;
+      if (document.title !== novo) document.title = novo;
+    };
+    aplicar();
+    const t = setTimeout(aplicar, 300);
+    return () => clearTimeout(t);
+  }, [pendentes, pathname]);
+  return pendentes;
 }
 
 export function AppSidebar() {

@@ -770,6 +770,9 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
     } else if (context.memberName) {
       assinatura = context.memberRole ? `${context.memberName} - ${context.memberRole}` : context.memberName;
     }
+    assinatura = assinatura
+      .toLocaleLowerCase("pt-BR")
+      .replace(/(^|[\s\-(])(\p{L})/gu, (_m, p, l: string) => p + l.toLocaleUpperCase("pt-BR"));
     const corpo = assinatura ? `*${assinatura.replace(/\*/g, "")}*\n\n${data.texto}` : data.texto;
 
     const envioRes = await fetch(`${GRAPH}/${conversa.phone_number_id}/messages`, {

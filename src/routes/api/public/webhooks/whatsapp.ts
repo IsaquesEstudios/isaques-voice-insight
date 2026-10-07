@@ -156,6 +156,15 @@ async function responderComIa(input: {
       if (!Number.isNaN(ant) && !Number.isNaN(atual) && atual - ant > 24 * 60 * 60 * 1000) inicio = i;
       if (todas[i - 1].direcao !== "entrada" && (todas[i - 1].texto ?? "").includes("Atendimento encerrado")) inicio = i;
     }
+    // Também descarta o que tiver mais de 24h em relação à mensagem atual.
+    const ultimaMs = Date.parse(todas[todas.length - 1]?.criado_em ?? "");
+    if (!Number.isNaN(ultimaMs)) {
+      while (inicio < todas.length - 1) {
+        const t = Date.parse(todas[inicio].criado_em ?? "");
+        if (Number.isNaN(t) || ultimaMs - t <= 24 * 60 * 60 * 1000) break;
+        inicio += 1;
+      }
+    }
     const ordered = todas.slice(inicio);
     const jaCumprimentou = ordered.some((m) => m.direcao !== "entrada");
 
