@@ -164,11 +164,45 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
     for (let i = 0; i < ids.length; i += 200) {
       const lote = ids.slice(i, i + 200);
       await supabaseAdmin.from("whatsapp_mensagens").delete().in("conversa_id", lote);
+      await supabaseAdmin.from("whatsapp_conversa_tags").delete().in("conversa_id", lote);
+      await supabaseAdmin.from("whatsapp_fluxo_execucoes").delete().in("conversa_id", lote);
+      await supabaseAdmin.from("whatsapp_avaliacoes").delete().in("conversa_id", lote);
+      await supabaseAdmin.from("whatsapp_ai_runs").delete().in("conversation_id", lote);
       await supabaseAdmin
         .from("whatsapp_ai_conversation_controls")
         .delete()
         .eq("user_id", context.userId)
         .in("conversation_id", lote);
+    }
+
+    // Campanhas (contatos caem em cascata) e lembretes enviados por este número.
+    const { data: camps } = await supabaseAdmin
+      .from("whatsapp_campanhas")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("phone_number_id", numero.phone_number_id);
+    const campIds = (camps ?? []).map((c: { id: string }) => c.id);
+    if (campIds.length) {
+      await supabaseAdmin.from("whatsapp_campanha_contatos").delete().in("campanha_id", campIds);
+      await supabaseAdmin.from("whatsapp_campanhas").delete().in("id", campIds);
+    }
+    await supabaseAdmin
+      .from("whatsapp_lembretes")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("phone_number_id", numero.phone_number_id);
+
+    // Tira o número da lista de números dos fluxos.
+    const { data: fluxos } = await supabaseAdmin
+      .from("whatsapp_fluxos")
+      .select("id, numeros")
+      .eq("user_id", context.userId)
+      .contains("numeros", [numero.phone_number_id]);
+    for (const f of (fluxos ?? []) as { id: string; numeros: string[] }[]) {
+      await supabaseAdmin
+        .from("whatsapp_fluxos")
+        .update({ numeros: f.numeros.filter((n) => n !== numero.phone_number_id) })
+        .eq("id", f.id);
     }
     const { error: convError } = await supabaseAdmin
       .from("whatsapp_conversas")
@@ -184,6 +218,20 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
       .eq("id", numero.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
+
+    // Limpa sobras de números excluídos antes desta correção.
+    const { data: restantes } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("phone_number_id")
+      .eq("user_id", context.userId);
+    const ativos = (restantes ?? []).map((r: { phone_number_id: string }) => r.phone_number_id);
+    const filtro = `(${ativos.map((a) => `"${a}"`).join(",")})`;
+    for (const tabela of ["whatsapp_conversas", "whatsapp_campanhas", "whatsapp_lembretes"]) {
+      let q = supabaseAdmin.from(tabela).delete().eq("user_id", context.userId);
+      if (ativos.length) q = q.not("phone_number_id", "in", filtro);
+      const { error: e } = await q;
+      if (e) console.error("whatsapp limpeza", tabela, e.message);
+    }
 
     // 4) Se a conta comercial ficou sem números, desvincula o app da Meta dela.
     const { count } = await supabaseAdmin
