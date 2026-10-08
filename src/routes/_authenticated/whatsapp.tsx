@@ -24,6 +24,7 @@ import {
   obterMidiaWhatsapp,
   listarConversasWhatsapp,
   listarMensagensWhatsapp,
+  marcarConversaLida,
   listarNumerosWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { endWhatsappConversation, setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
@@ -576,6 +577,29 @@ function WhatsappPage() {
     staleTime: 5_000,
   });
 
+  // Abrir a conversa zera as notificações na hora.
+  const marcarLidaFn = useServerFn(marcarConversaLida);
+  const abrirComoLida = (id: string) => {
+    const zerar = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(zerar);
+      if (v && typeof v === "object") {
+        const o = v as Record<string, unknown>;
+        if (o.id === id && typeof o.nao_lidas === "number") return { ...o, nao_lidas: 0 };
+        const out: Record<string, unknown> = {};
+        for (const k of Object.keys(o)) out[k] = zerar(o[k]);
+        return out;
+      }
+      return v;
+    };
+    queryClient.setQueriesData({ queryKey: ["whatsapp-conversas"] }, (d: unknown) => zerar(d));
+    marcarLidaFn({ data: { conversaId: id } })
+      .catch(() => undefined)
+      .finally(() => {
+        queryClient.invalidateQueries({ queryKey: ["whatsapp-nao-lidas"] });
+        queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
+      });
+  };
+
   // Mensagens: últimas 40, buscando as mais antigas ao rolar para cima.
   const opcoesMensagens = (id: string) => ({
     queryKey: ["whatsapp-mensagens", id],
@@ -988,7 +1012,10 @@ function WhatsappPage() {
                       <ContextMenu>
                       <ContextMenuTrigger asChild>
                       <button
-                        onClick={() => setSelecionada(c.id)}
+                        onClick={() => {
+                          setSelecionada(c.id);
+                          if (c.nao_lidas > 0) abrirComoLida(c.id);
+                        }}
                         onMouseEnter={() => preCarregar(c.id)}
                         className={`w-full rounded-lg px-3 py-2 text-left transition-colors ${
                           selecionada === c.id

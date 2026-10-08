@@ -866,6 +866,25 @@ type MensagemLista = {
   media_nome?: string | null;
 };
 
+/** Marca a conversa como lida assim que ela é aberta. */
+export const marcarConversaLida = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string }) => {
+    if (!input?.conversaId) throw new Error("Conversa inválida.");
+    return { conversaId: input.conversaId };
+  })
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { error } = await chatDb
+      .from("whatsapp_conversas")
+      .update({ nao_lidas: 0 })
+      .eq("id", data.conversaId)
+      .eq("user_id", context.userId)
+      .gt("nao_lidas", 0);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
 export const listarMensagensWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { conversaId: string; antes?: string | null; marcarLida?: boolean }) => {
