@@ -50,11 +50,6 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
         .eq("user_id", context.userId)
         .order("created_at", { ascending: false }) as never);
     }
-    if (false) ({ data, error } = await chatDb
-      .from("whatsapp_ai_agents")
-      .select(`${base}, capture_fields`)
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false });
     if (error && colunaAusente(error)) {
       ({ data, error } = await chatDb
         .from("whatsapp_ai_agents")

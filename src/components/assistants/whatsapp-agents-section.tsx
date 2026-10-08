@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteWhatsappAiAgent, getGeminiCredentialStatus, listWhatsappAiAgents, saveWhatsappAiAgent } from "@/lib/whatsapp-ai.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
@@ -29,6 +30,7 @@ type FormState = {
   restrictions: string;
   knowledge: string;
   captureFields: string[];
+  autoAtender: boolean;
 };
 
 const emptyForm: FormState = {
@@ -43,6 +45,7 @@ const emptyForm: FormState = {
   restrictions: "",
   knowledge: "",
   captureFields: [],
+  autoAtender: true,
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -60,6 +63,7 @@ function agentToForm(agent: Agent): FormState {
     captureFields: Array.isArray((agent as { capture_fields?: unknown }).capture_fields)
       ? ((agent as { capture_fields: string[] }).capture_fields)
       : [],
+    autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false,
   };
 }
 
@@ -165,6 +169,13 @@ export function WhatsappAgentsSection() {
               <Field label="Emojis"><AgentSelect value={form.emojiUsage} onValueChange={(emojiUsage) => setForm({ ...form, emojiUsage: emojiUsage as FormState["emojiUsage"] })} options={[['nunca','Nunca'],['raramente','Raramente'],['frequente','Com frequência']]} /></Field>
               <Field label="Tamanho das respostas"><AgentSelect value={form.responseLength} onValueChange={(responseLength) => setForm({ ...form, responseLength: responseLength as FormState["responseLength"] })} options={[['curtas','Curtas'],['medias','Médias'],['detalhadas','Detalhadas']]} /></Field>
               <Field label="Idioma"><AgentSelect value={form.language} onValueChange={(language) => setForm({ ...form, language: language as FormState["language"] })} options={[["pt-BR","Português (Brasil)"],["en","Inglês"],["es","Espanhol"],["fr","Francês"],["it","Italiano"],["de","Alemão"]]} /></Field>
+            </div>
+            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+              <div>
+                <Label htmlFor="auto-atender">Atender automaticamente todos os contatos</Label>
+                <p className="mt-1 text-xs text-muted-foreground">Ligado: toda conversa começa com a IA ativa. Desligado: a IA só responde quando você ativar o botão "IA" na conversa.</p>
+              </div>
+              <Switch id="auto-atender" checked={form.autoAtender} onCheckedChange={(autoAtender) => setForm({ ...form, autoAtender })} />
             </div>
             <Field label="Dados a capturar na conversa">
               <p className="text-xs text-muted-foreground">Cada campo é uma informação que a IA identifica nas mensagens e salva no perfil do contato (ex.: Nome completo, E-mail, CPF).</p>
