@@ -219,6 +219,20 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
 
+    // Limpa sobras de números excluídos antes desta correção.
+    const { data: restantes } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("phone_number_id")
+      .eq("user_id", context.userId);
+    const ativos = (restantes ?? []).map((r: { phone_number_id: string }) => r.phone_number_id);
+    const filtro = `(${ativos.map((a) => `"${a}"`).join(",")})`;
+    for (const tabela of ["whatsapp_conversas", "whatsapp_campanhas", "whatsapp_lembretes"]) {
+      let q = supabaseAdmin.from(tabela).delete().eq("user_id", context.userId);
+      if (ativos.length) q = q.not("phone_number_id", "in", filtro);
+      const { error: e } = await q;
+      if (e) console.error("whatsapp limpeza", tabela, e.message);
+    }
+
     // 4) Se a conta comercial ficou sem números, desvincula o app da Meta dela.
     const { count } = await supabaseAdmin
       .from("whatsapp_numeros")
