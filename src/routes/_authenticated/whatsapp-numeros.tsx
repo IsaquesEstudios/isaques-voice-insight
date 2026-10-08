@@ -197,8 +197,8 @@ function WhatsappNumerosPage() {
   const removerMutation = useMutation({
     mutationFn: (id: string) => remover({ data: { id } }),
     onSuccess: () => {
-      toast.success("Número removido.");
-      queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
+      toast.success("Número e conversas removidos.");
+      queryClient.invalidateQueries();
     },
     onError: (erro: Error) => toast.error(erro.message),
   });
@@ -420,7 +420,14 @@ function WhatsappNumerosPage() {
                       size="icon"
                       aria-label="Remover número"
                       disabled={removerMutation.isPending}
-                      onClick={() => removerMutation.mutate(n.id)}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Remover este número? Ele será desconectado da Meta e todas as conversas dele serão apagadas. Essa ação não pode ser desfeita."
+                          )
+                        )
+                          removerMutation.mutate(n.id);
+                      }}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>

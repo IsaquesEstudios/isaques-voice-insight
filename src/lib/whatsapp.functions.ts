@@ -127,12 +127,79 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("id, waba_id, phone_number_id")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle<{ id: string; waba_id: string; phone_number_id: string }>();
+    if (!numero) throw new Error("Número não encontrado.");
+
+    // 1) Remove o número da Cloud API da Meta (desregistra).
+    const { data: conta } = await supabaseAdmin
+      .from("whatsapp_accounts")
+      .select("access_token")
+      .eq("user_id", context.userId)
+      .eq("waba_id", numero.waba_id)
+      .maybeSingle<{ access_token: string | null }>();
+    if (conta?.access_token) {
+      try {
+        const r = await fetch(`${GRAPH}/${numero.phone_number_id}/deregister`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${conta.access_token}` },
+        });
+        if (!r.ok) console.error("whatsapp deregister", r.status, await r.text());
+      } catch (e) {
+        console.error("whatsapp deregister", e instanceof Error ? e.message : e);
+      }
+    }
+
+    // 2) Apaga conversas, mensagens e controles de IA desse número.
+    const { data: conversas } = await supabaseAdmin
+      .from("whatsapp_conversas")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("phone_number_id", numero.phone_number_id);
+    const ids = (conversas ?? []).map((c: { id: string }) => c.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const lote = ids.slice(i, i + 200);
+      await supabaseAdmin.from("whatsapp_mensagens").delete().in("conversa_id", lote);
+      await supabaseAdmin
+        .from("whatsapp_ai_conversation_controls")
+        .delete()
+        .eq("user_id", context.userId)
+        .in("conversation_id", lote);
+    }
+    const { error: convError } = await supabaseAdmin
+      .from("whatsapp_conversas")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("phone_number_id", numero.phone_number_id);
+    if (convError) throw new Error(convError.message);
+
+    // 3) Remove o número do painel.
     const { error } = await supabaseAdmin
       .from("whatsapp_numeros")
       .delete()
-      .eq("id", data.id)
+      .eq("id", numero.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
+
+    // 4) Se a conta comercial ficou sem números, desvincula o app da Meta dela.
+    const { count } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("id", { count: "exact", head: true })
+      .eq("waba_id", numero.waba_id);
+    if (!count && conta?.access_token) {
+      try {
+        await fetch(`${GRAPH}/${numero.waba_id}/subscribed_apps`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${conta.access_token}` },
+        });
+      } catch {
+        /* ignora */
+      }
+    }
     return { ok: true };
   });
 
