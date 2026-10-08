@@ -34,6 +34,7 @@ import {
   obterConfigWhatsapp,
   removerNumeroWhatsapp,
   reenviarCodigoWhatsapp,
+  ativarNumeroWhatsapp,
   sincronizarNumerosWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { bindWhatsappNumberAgent, listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
@@ -105,6 +106,7 @@ function WhatsappNumerosPage() {
   const sincronizar = useServerFn(sincronizarNumerosWhatsapp);
   const enviarCodigo = useServerFn(reenviarCodigoWhatsapp);
   const confirmarCodigo = useServerFn(confirmarCodigoWhatsapp);
+  const ativarNumero = useServerFn(ativarNumeroWhatsapp);
   const carregarAssistentes = useServerFn(listWhatsappAiAgents);
   const vincularAssistente = useServerFn(bindWhatsappNumberAgent);
   const [abrindo, setAbrindo] = useState(false);
@@ -122,7 +124,9 @@ function WhatsappNumerosPage() {
   const numeros = useQuery({
     queryKey: ["whatsapp-numeros"],
     queryFn: () => carregarNumeros(),
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 
   const assistentes = useQuery({
@@ -223,6 +227,16 @@ function WhatsappNumerosPage() {
       toast.success("Número verificado e pronto para uso.");
       setVerificando(null);
       setCodigo("");
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
+    },
+    onError: (erro: Error) => toast.error(erro.message),
+  });
+
+  const ativarMutation = useMutation({
+    mutationFn: (phoneNumberId: string) => ativarNumero({ data: { phoneNumberId } }),
+    onSuccess: () => {
+      toast.success("Número ativado e pronto para uso.");
+      setVerificando(null);
       queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -401,7 +415,7 @@ function WhatsappNumerosPage() {
                       {n.status === "conectado" ? (
                         <CheckCircle2 className="mr-1 h-3 w-3" />
                       ) : null}
-                      {n.status === "conectado" ? "Conectado" : "Pendente"}
+                      {n.status === "conectado" ? "Conectado" : n.status === "offline" ? "Offline" : "Pendente"}
                     </Badge>
                     {n.status !== "conectado" ? (
                       <Button
@@ -538,6 +552,14 @@ function WhatsappNumerosPage() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
               Confirmar código
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={ativarMutation.isPending}
+              onClick={() => verificando && ativarMutation.mutate(verificando)}
+            >
+              {ativarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Já verificado? Ativar número
             </Button>
           </DialogFooter>
         </DialogContent>
