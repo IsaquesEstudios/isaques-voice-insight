@@ -15,6 +15,7 @@ const agentSchema = z.object({
   restrictions: z.string().trim().max(3000),
   knowledge: z.string().trim().max(60000),
   captureFields: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  autoAtender: z.boolean().default(true),
 });
 
 const tabelaAusente = (error: { code?: string | null; message?: string | null } | null) => {
@@ -24,7 +25,7 @@ const tabelaAusente = (error: { code?: string | null; message?: string | null } 
 };
 
 const colunaAusente = (error: { code?: string | null; message?: string | null } | null) =>
-  !!error && (error.code === "42703" || error.code === "PGRST204" || /capture_fields|dados_capturados/i.test(error.message ?? ""));
+  !!error && (error.code === "42703" || error.code === "PGRST204" || /capture_fields|dados_capturados|auto_atender/i.test(error.message ?? ""));
 
 const AVISO_COLUNAS =
   "Para salvar os dados a capturar, rode no banco externo o SQL docs/migrations/20261007_dados_capturados.sql.";
@@ -38,6 +39,18 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const base = "id, name, provider, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge, created_at";
     let { data, error } = await chatDb
+      .from("whatsapp_ai_agents")
+      .select(`${base}, capture_fields, auto_atender`)
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+    if (error && colunaAusente(error)) {
+      ({ data, error } = await chatDb
+        .from("whatsapp_ai_agents")
+        .select(`${base}, capture_fields`)
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false }) as never);
+    }
+    if (false) ({ data, error } = await chatDb
       .from("whatsapp_ai_agents")
       .select(`${base}, capture_fields`)
       .eq("user_id", context.userId)
@@ -72,11 +85,18 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       restrictions: data.restrictions,
       knowledge: data.knowledge,
       capture_fields: data.captureFields,
+      auto_atender: data.autoAtender,
     };
-    const query = data.id
-      ? chatDb.from("whatsapp_ai_agents").update(record).eq("id", data.id).eq("user_id", context.userId)
-      : chatDb.from("whatsapp_ai_agents").insert(record);
-    const { error } = await query;
+    const gravar = (r: Record<string, unknown>) =>
+      data.id
+        ? chatDb.from("whatsapp_ai_agents").update(r).eq("id", data.id).eq("user_id", context.userId)
+        : chatDb.from("whatsapp_ai_agents").insert(r);
+    let { error } = await gravar(record);
+    if (error && /auto_atender/i.test(error.message ?? "")) {
+      const { auto_atender: _a, ...semAuto } = record;
+      void _a;
+      ({ error } = await gravar(semAuto));
+    }
     if (colunaAusente(error)) throw new Error(AVISO_COLUNAS);
     if (tabelaAusente(error)) throw new Error(AVISO_TABELAS);
     if (error) throw new Error(`Não foi possível salvar o assistente: ${error.message}`);
