@@ -1,6 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 
+// Só conta como conectado quando o número foi verificado E registrado na Cloud API.
+// Número novo na mesma conta comercial vem como VERIFIED do nome, mas sem registro.
+function numeroAtivo(n: { code_verification_status?: string; status?: string; platform_type?: string }) {
+  return (
+    n.code_verification_status === "VERIFIED" &&
+    n.status === "CONNECTED" &&
+    n.platform_type === "CLOUD_API"
+  );
+}
+
 const GRAPH = "https://graph.facebook.com/v26.0";
 
 /** Dados públicos necessários para abrir o Cadastro Incorporado da Meta. */
@@ -71,7 +81,7 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
     let total = 0;
     for (const [wabaId, token] of pares) {
       const res = await fetch(
-        `${GRAPH}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status`,
+        `${GRAPH}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status,status,platform_type`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const json = (await res.json()) as {
@@ -80,6 +90,8 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
           display_phone_number?: string;
           verified_name?: string;
           code_verification_status?: string;
+          status?: string;
+          platform_type?: string;
         }[];
         error?: { message?: string };
       };
@@ -99,7 +111,7 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
           phone_number_id: n.id,
           display_phone_number: n.display_phone_number ?? null,
           verified_name: n.verified_name ?? null,
-          status: n.code_verification_status === "VERIFIED" ? "conectado" : "pendente",
+          status: numeroAtivo(n) ? "conectado" : "pendente",
         })),
         { onConflict: "phone_number_id" }
       );
@@ -326,7 +338,7 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     }
 
     const numerosRes = await fetch(
-      `${GRAPH}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status`,
+      `${GRAPH}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status,status,platform_type`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
     const numerosJson = (await numerosRes.json()) as {
@@ -335,6 +347,8 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
         display_phone_number?: string;
         verified_name?: string;
         code_verification_status?: string;
+          status?: string;
+          platform_type?: string;
       }[];
       error?: { message?: string };
     };
@@ -355,6 +369,8 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
       display_phone_number?: string;
       verified_name?: string;
       code_verification_status?: string;
+          status?: string;
+          platform_type?: string;
     };
 
     const todos: NumeroMeta[] = numerosJson.data ?? [];
@@ -368,7 +384,7 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     // Último recurso: buscar o número escolhido diretamente pelo ID.
     if (lista.length === 0 && data.phoneNumberId) {
       const unicoRes = await fetch(
-        `${GRAPH}/${data.phoneNumberId}?fields=id,display_phone_number,verified_name,code_verification_status`,
+        `${GRAPH}/${data.phoneNumberId}?fields=id,display_phone_number,verified_name,code_verification_status,status,platform_type`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       const unicoJson = (await unicoRes.json()) as NumeroMeta & {
@@ -393,7 +409,7 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
         phone_number_id: n.id,
         display_phone_number: n.display_phone_number ?? null,
         verified_name: n.verified_name ?? null,
-        status: n.code_verification_status === "VERIFIED" ? "conectado" : "pendente",
+        status: numeroAtivo(n) ? "conectado" : "pendente",
       })),
       { onConflict: "phone_number_id" }
     );
@@ -586,7 +602,7 @@ export const confirmarCodigoWhatsapp = createServerFn({ method: "POST" })
     }
 
     const detalheRes = await fetch(
-      `${GRAPH}/${data.phoneNumberId}?fields=display_phone_number,verified_name,code_verification_status`,
+      `${GRAPH}/${data.phoneNumberId}?fields=display_phone_number,verified_name,code_verification_status,status,platform_type`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     const detalhe = (await detalheRes.json().catch(() => ({}))) as {
