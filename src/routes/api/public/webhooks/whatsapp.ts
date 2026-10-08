@@ -424,6 +424,50 @@ async function salvarMensagemCoexistencia(
   }
 }
 
+/** Novo ciclo (24h sem mensagens) devolve a conversa ao padrão do assistente. */
+async function aplicarCicloIa(input: { userId: string; conversaId: string; agentId: string; quando: string }) {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const [{ data: anterior }, { data: ctrl }, agenteRes] = await Promise.all([
+    chatDb
+      .from("whatsapp_mensagens")
+      .select("criado_em")
+      .eq("conversa_id", input.conversaId)
+      .lt("criado_em", input.quando)
+      .order("criado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ criado_em: string }>(),
+    chatDb
+      .from("whatsapp_ai_conversation_controls")
+      .select("conversation_id")
+      .eq("user_id", input.userId)
+      .eq("conversation_id", input.conversaId)
+      .maybeSingle(),
+    chatDb
+      .from("whatsapp_ai_agents")
+      .select("auto_atender")
+      .eq("id", input.agentId)
+      .maybeSingle<{ auto_atender: boolean | null }>(),
+  ]);
+  const autoAtender = agenteRes.error ? true : agenteRes.data?.auto_atender !== false;
+  const novoCiclo =
+    !anterior?.criado_em ||
+    Date.parse(input.quando) - Date.parse(anterior.criado_em) > 24 * 60 * 60 * 1000;
+  if (!novoCiclo && ctrl) return;
+  if (!novoCiclo && !ctrl && autoAtender) return;
+  const registro = {
+    user_id: input.userId,
+    conversation_id: input.conversaId,
+    manual_takeover: !autoAtender,
+    atendente_membro_id: null,
+  };
+  const { error } = await chatDb.from("whatsapp_ai_conversation_controls").upsert(registro);
+  if (error) {
+    const { atendente_membro_id: _m, ...semMembro } = registro;
+    void _m;
+    await chatDb.from("whatsapp_ai_conversation_controls").upsert(semMembro);
+  }
+}
+
 async function processarEvento(body: string) {
   const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -596,6 +640,19 @@ async function processarEvento(body: string) {
           .from("whatsapp_conversas")
           .update({ nao_lidas: (conversa.nao_lidas ?? 0) + 1 })
           .eq("id", conversa.id);
+
+        if (numero.whatsapp_ai_agent_id) {
+          try {
+            await aplicarCicloIa({
+              userId: numero.user_id,
+              conversaId: conversa.id,
+              agentId: numero.whatsapp_ai_agent_id,
+              quando,
+            });
+          } catch (e) {
+            console.error("whatsapp ciclo ia", e instanceof Error ? e.message : e);
+          }
+        }
 
         // Fluxos rodam antes da IA.
         let tratadoPeloFluxo = false;
