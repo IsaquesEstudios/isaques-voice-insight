@@ -524,7 +524,12 @@ async function processarEvento(body: string) {
                 ? "🎬 Vídeo"
                 : mensagem.type === "document"
                   ? `📎 ${mensagem.document?.filename ?? "Documento"}`
-                  : `[${mensagem.type ?? "mídia"}]`;
+                  : mensagem.type === "unsupported"
+                    ? "⚠️ Mensagem não disponível pela API oficial (veja no celular)"
+                    : `[${mensagem.type ?? "mídia"}]`;
+        if (mensagem.type === "unsupported") {
+          console.warn("whatsapp mensagem unsupported", JSON.stringify(mensagem).slice(0, 1000));
+        }
         const texto =
           mensagem.type === "text"
             ? (mensagem.text?.body ?? "")
