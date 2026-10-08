@@ -24,6 +24,7 @@ import {
   obterMidiaWhatsapp,
   listarConversasWhatsapp,
   listarMensagensWhatsapp,
+  marcarConversaLida,
   listarNumerosWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { endWhatsappConversation, setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
