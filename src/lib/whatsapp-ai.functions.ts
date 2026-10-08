@@ -311,17 +311,26 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("encerrar fluxo", e instanceof Error ? e.message : e);
     }
+    let autoAtender = true;
+    if (numero.whatsapp_ai_agent_id) {
+      const { data: ag, error: agErr } = await chatDb
+        .from("whatsapp_ai_agents")
+        .select("auto_atender")
+        .eq("id", numero.whatsapp_ai_agent_id)
+        .maybeSingle<{ auto_atender: boolean | null }>();
+      if (!agErr) autoAtender = ag?.auto_atender !== false;
+    }
     const { error: ctrlErr } = await chatDb.from("whatsapp_ai_conversation_controls").upsert({
       user_id: context.userId,
       conversation_id: conversa.id,
-      manual_takeover: false,
+      manual_takeover: !autoAtender,
       atendente_membro_id: null,
     });
     if (ctrlErr) {
       await chatDb.from("whatsapp_ai_conversation_controls").upsert({
         user_id: context.userId,
         conversation_id: conversa.id,
-        manual_takeover: false,
+        manual_takeover: !autoAtender,
       });
     }
     void pediuAvaliacao;
