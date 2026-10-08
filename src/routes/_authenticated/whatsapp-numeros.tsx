@@ -146,7 +146,9 @@ function WhatsappNumerosPage() {
         if (dados.type !== "WA_EMBEDDED_SIGNUP") return;
 
         if (
-          (dados.event === "FINISH" || dados.event === "FINISH_ONLY_WABA") &&
+          (dados.event === "FINISH" ||
+            dados.event === "FINISH_ONLY_WABA" ||
+            dados.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") &&
           dados.data
         ) {
           sessaoRef.current = {
@@ -283,7 +285,11 @@ function WhatsappNumerosPage() {
           config_id: dados.configId,
           response_type: "code",
           override_default_response_type: true,
-          extras: {},
+          extras: {
+            setup: {},
+            featureType: "whatsapp_business_app_onboarding",
+            sessionInfoVersion: "3",
+          },
         }
       );
     } catch {

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 
 type WhatsappChange = {
+  field?: string;
   value?: {
     metadata?: { phone_number_id?: string };
     contacts?: { wa_id?: string; profile?: { name?: string } }[];
@@ -292,6 +293,137 @@ async function responderComIa(input: {
   }
 }
 
+type CoexMsg = {
+  id?: string;
+  from?: string;
+  to?: string;
+  type?: string;
+  timestamp?: string;
+  text?: { body?: string };
+  image?: { id?: string; mime_type?: string; caption?: string };
+  audio?: { id?: string; mime_type?: string };
+  video?: { id?: string; mime_type?: string; caption?: string };
+  document?: { id?: string; mime_type?: string; caption?: string; filename?: string };
+  sticker?: { id?: string; mime_type?: string };
+};
+
+// Grava mensagem vinda do app do celular (echo) ou do histórico sincronizado.
+// Nunca aciona IA, som ou contador de não lidas.
+async function salvarMensagemCoexistencia(
+  phoneNumberId: string,
+  contatoWaId: string,
+  m: CoexMsg,
+  direcao: "entrada" | "saida",
+  pausarIa: boolean,
+) {
+  const waId = contatoWaId.replace(/\D/g, "");
+  if (!waId || !m.id) return;
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const { data: numero } = await chatDb
+    .from("whatsapp_numeros")
+    .select("user_id")
+    .eq("phone_number_id", phoneNumberId)
+    .maybeSingle<{ user_id: string }>();
+  if (!numero) return;
+
+  const midia = m.image ?? m.audio ?? m.video ?? m.document ?? m.sticker;
+  const rotulo =
+    m.type === "image" ? "📷 Foto"
+    : m.type === "audio" ? "🎤 Áudio"
+    : m.type === "video" ? "🎬 Vídeo"
+    : m.type === "document" ? `📎 ${m.document?.filename ?? "Documento"}`
+    : `[${m.type ?? "mensagem"}]`;
+  const texto =
+    m.type === "text" ? (m.text?.body ?? "")
+    : (m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? rotulo);
+  const quando = m.timestamp
+    ? new Date(Number(m.timestamp) * 1000).toISOString()
+    : new Date().toISOString();
+
+  const { data: existente } = await chatDb
+    .from("whatsapp_conversas")
+    .select("id, ultima_em")
+    .eq("phone_number_id", phoneNumberId)
+    .eq("contato_wa_id", waId)
+    .maybeSingle<{ id: string; ultima_em: string | null }>();
+  let conversaId = existente?.id;
+  if (!conversaId) {
+    const { data: nova } = await chatDb
+      .from("whatsapp_conversas")
+      .insert({
+        user_id: numero.user_id,
+        phone_number_id: phoneNumberId,
+        contato_wa_id: waId,
+        ultima_mensagem: texto,
+        ultima_em: quando,
+      })
+      .select("id")
+      .maybeSingle<{ id: string }>();
+    conversaId = nova?.id;
+  }
+  if (!conversaId) return;
+
+  const { data: dup } = await chatDb
+    .from("whatsapp_mensagens")
+    .select("id")
+    .eq("wa_message_id", m.id)
+    .maybeSingle();
+  if (dup) return;
+
+  const base = {
+    conversa_id: conversaId,
+    user_id: numero.user_id,
+    wa_message_id: m.id,
+    direcao,
+    tipo: m.type ?? "text",
+    texto,
+    status: direcao === "saida" ? "sent" : "recebida",
+    criado_em: quando,
+  };
+  let { error } = await chatDb.from("whatsapp_mensagens").insert({
+    ...base,
+    media_id: midia?.id ?? null,
+    media_mime: midia?.mime_type ?? null,
+    media_nome: m.document?.filename ?? null,
+  });
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    ({ error } = await chatDb.from("whatsapp_mensagens").insert(base));
+  }
+  if (error) {
+    if (error.code !== "23505") console.error("whatsapp coexistencia", error.message);
+    return;
+  }
+
+  if (!existente?.ultima_em || new Date(quando) >= new Date(existente.ultima_em)) {
+    await chatDb
+      .from("whatsapp_conversas")
+      .update({ ultima_mensagem: texto, ultima_em: quando })
+      .eq("id", conversaId);
+  }
+
+  if (pausarIa) {
+    const { data: ctrl } = await chatDb
+      .from("whatsapp_ai_conversation_controls")
+      .select("conversation_id")
+      .eq("user_id", numero.user_id)
+      .eq("conversation_id", conversaId)
+      .maybeSingle();
+    if (ctrl) {
+      await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .update({ manual_takeover: true })
+        .eq("user_id", numero.user_id)
+        .eq("conversation_id", conversaId);
+    } else {
+      await chatDb.from("whatsapp_ai_conversation_controls").insert({
+        user_id: numero.user_id,
+        conversation_id: conversaId,
+        manual_takeover: true,
+      });
+    }
+  }
+}
+
 async function processarEvento(body: string) {
   const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -340,6 +472,30 @@ async function processarEvento(body: string) {
             }
           }
         }
+      }
+
+      // Coexistência: mensagens enviadas pelo celular (echoes) e histórico antigo.
+      const extra = value as unknown as {
+        message_echoes?: CoexMsg[];
+        history?: { threads?: { id?: string; messages?: CoexMsg[] }[] }[];
+      };
+      if (change.field === "smb_message_echoes" || extra?.message_echoes?.length) {
+        for (const m of extra.message_echoes ?? []) {
+          await salvarMensagemCoexistencia(phoneNumberId, m.to ?? "", m, "saida", true);
+        }
+        continue;
+      }
+      if (change.field === "history" || extra?.history?.length) {
+        for (const h of extra.history ?? []) {
+          for (const t of h.threads ?? []) {
+            for (const m of t.messages ?? []) {
+              const contato = t.id ?? (m.from && m.to ? (m.from === t.id ? m.from : m.to) : "");
+              const saida = Boolean(m.from && contato && m.from !== contato);
+              await salvarMensagemCoexistencia(phoneNumberId, contato ?? "", m, saida ? "saida" : "entrada", false);
+            }
+          }
+        }
+        continue;
       }
 
       const mensagens = value?.messages ?? [];
