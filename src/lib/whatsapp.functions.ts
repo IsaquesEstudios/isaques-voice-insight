@@ -11,6 +11,12 @@ function numeroAtivo(n: { code_verification_status?: string; status?: string; pl
   );
 }
 
+function statusReal(n: { code_verification_status?: string; status?: string; platform_type?: string }) {
+  if (numeroAtivo(n)) return "conectado";
+  if (n.status === "OFFLINE" || n.status === "DISCONNECTED") return "offline";
+  return "pendente";
+}
+
 const GRAPH = "https://graph.facebook.com/v26.0";
 
 /** Dados públicos necessários para abrir o Cadastro Incorporado da Meta. */
@@ -36,7 +42,76 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const lista = (data ?? []) as {
+      id: string; waba_id: string; phone_number_id: string; display_phone_number: string | null;
+      verified_name: string | null; status: string; whatsapp_ai_agent_id: string | null;
+    }[];
+    if (lista.length === 0) return lista;
+
+    // Status sempre real: consulta a Meta a cada carregamento.
+    const { data: contas } = await supabaseAdmin
+      .from("whatsapp_accounts")
+      .select("waba_id, access_token")
+      .eq("user_id", context.userId);
+    const reais = new Map<string, string>();
+    for (const c of (contas ?? []) as { waba_id: string; access_token: string | null }[]) {
+      if (!c.access_token) continue;
+      try {
+        const r = await fetch(
+          `${GRAPH}/${c.waba_id}/phone_numbers?fields=id,code_verification_status,status,platform_type`,
+          { headers: { Authorization: `Bearer ${c.access_token}` } },
+        );
+        if (!r.ok) continue;
+        const j = (await r.json()) as {
+          data?: { id: string; code_verification_status?: string; status?: string; platform_type?: string }[];
+        };
+        for (const n of j.data ?? []) reais.set(n.id, statusReal(n));
+      } catch {
+        /* mantém o último status salvo */
+      }
+    }
+    for (const n of lista) {
+      const real = reais.get(n.phone_number_id);
+      if (real && real !== n.status) {
+        n.status = real;
+        await supabaseAdmin.from("whatsapp_numeros").update({ status: real }).eq("id", n.id);
+      }
+    }
+    return lista;
+  });
+
+/** Ativa (registra) um número já verificado que está offline na Meta. */
+export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { phoneNumberId: string }) => {
+    if (!input?.phoneNumberId) throw new Error("Número inválido.");
+    return { phoneNumberId: input.phoneNumberId };
+  })
+  .handler(async ({ data, context }) => {
+    const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("waba_id")
+      .eq("phone_number_id", data.phoneNumberId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!numero) throw new Error("Número não encontrado.");
+    const token = await tokenDaConta(context.userId, numero.waba_id);
+    const pin = String(Math.floor(100000 + Math.random() * 900000));
+    const res = await fetch(`${GRAPH}/${data.phoneNumberId}/register`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+    });
+    if (!res.ok) {
+      throw await erroMeta(res, "A Meta não ativou o número. Verifique o código por SMS primeiro.");
+    }
+    await supabaseAdmin
+      .from("whatsapp_numeros")
+      .update({ status: "conectado" })
+      .eq("phone_number_id", data.phoneNumberId)
+      .eq("user_id", context.userId);
+    return { ok: true };
   });
 
 /** Rebusca na Meta os números das contas já autorizadas pelo usuário. */
@@ -111,7 +186,7 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
           phone_number_id: n.id,
           display_phone_number: n.display_phone_number ?? null,
           verified_name: n.verified_name ?? null,
-          status: numeroAtivo(n) ? "conectado" : "pendente",
+          status: statusReal(n),
         })),
         { onConflict: "phone_number_id" }
       );
@@ -409,7 +484,7 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
         phone_number_id: n.id,
         display_phone_number: n.display_phone_number ?? null,
         verified_name: n.verified_name ?? null,
-        status: numeroAtivo(n) ? "conectado" : "pendente",
+        status: statusReal(n),
       })),
       { onConflict: "phone_number_id" }
     );
