@@ -593,7 +593,7 @@ function WhatsappPage() {
     };
     // Desconta a conversa do contador do número no topo e dos totais.
     const conv = (conversas.data?.pages ?? [])
-      .flatMap((p) => (p as { conversas?: { id: string; phone_number_id: string; nao_lidas: number }[] }).conversas ?? [])
+      .flatMap((p) => p.itens as unknown as { id: string; phone_number_id: string; nao_lidas: number }[])
       .find((c) => c.id === id);
     if (conv && conv.nao_lidas > 0) {
       void queryClient.cancelQueries({ queryKey: ["whatsapp-nao-lidas"] });
