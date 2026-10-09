@@ -591,6 +591,25 @@ function WhatsappPage() {
       }
       return v;
     };
+    // Desconta a conversa do contador do número no topo e dos totais.
+    const conv = (conversas.data?.pages ?? [])
+      .flatMap((p) => (p as { conversas?: { id: string; phone_number_id: string; nao_lidas: number }[] }).conversas ?? [])
+      .find((c) => c.id === id);
+    if (conv && conv.nao_lidas > 0) {
+      void queryClient.cancelQueries({ queryKey: ["whatsapp-nao-lidas"] });
+      queryClient.setQueryData(["whatsapp-nao-lidas"], (d: unknown) => {
+        if (!d || typeof d !== "object") return d;
+        const r = d as { porNumero?: Record<string, number>; totalConversas?: number; totalMensagens?: number };
+        const porNumero = { ...(r.porNumero ?? {}) };
+        porNumero[conv.phone_number_id] = Math.max(0, (porNumero[conv.phone_number_id] ?? 0) - 1);
+        return {
+          ...r,
+          porNumero,
+          totalConversas: Math.max(0, (r.totalConversas ?? 0) - 1),
+          totalMensagens: Math.max(0, (r.totalMensagens ?? 0) - conv.nao_lidas),
+        };
+      });
+    }
     queryClient.setQueriesData({ queryKey: ["whatsapp-conversas"] }, (d: unknown) => zerar(d));
     marcarLidaFn({ data: { conversaId: id } })
       .catch(() => undefined)
