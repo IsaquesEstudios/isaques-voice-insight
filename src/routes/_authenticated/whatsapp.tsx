@@ -187,7 +187,7 @@ function PlayerAudio({ src }: { src: string }) {
   };
 
   return (
-    <div className="flex min-w-64 max-w-80 items-center gap-3 py-1">
+    <div className="flex w-64 min-w-0 max-w-full items-center gap-3 py-1">
       <audio
         ref={audioRef}
         src={src}
@@ -342,13 +342,13 @@ function MidiaMensagem({ mensagem }: { mensagem: MensagemMidia }) {
           type="button"
           variant="ghost"
           onClick={() => setExpandida(true)}
-          className="block h-auto w-fit max-w-full cursor-zoom-in overflow-hidden rounded-lg p-0 hover:bg-transparent"
+          className="block h-auto w-full max-w-full cursor-zoom-in overflow-hidden rounded-lg p-0 hover:bg-transparent"
           aria-label="Ampliar imagem"
         >
           <img
             src={arquivo.data.dataUrl}
             alt={arquivo.data.nome}
-            className="block h-auto w-auto max-h-60 max-w-full rounded-lg object-contain transition hover:opacity-90 sm:max-w-64"
+            className="block h-auto w-full max-w-full rounded-lg object-contain transition hover:opacity-90"
           />
         </Button>
         {expandida && (
@@ -1276,17 +1276,17 @@ function WhatsappPage() {
                         Footer: () => <div className="h-4" />,
                       }}
                       itemContent={(_i, m) => (
-                        <div className="px-4 py-1.5">
+                        <div className="@container px-4 py-1.5">
                         <div className={`flex w-full ${m.direcao === "saida" ? "justify-end" : "justify-start"}`}>
-                          <div className={`relative w-fit max-w-[85%] min-w-0 px-3 py-2 text-sm shadow-sm sm:max-w-[75%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
+                          <div className={`relative ${m.tipo === "image" && m.media_id ? "w-1/2 @min-[640px]:w-2/5 @min-[1024px]:w-[30%]" : "w-fit"} max-w-[50%] min-w-0 px-3 py-2 text-sm shadow-sm @min-[640px]:max-w-[40%] @min-[1024px]:max-w-[30%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
                             {m.media_id ? (
                               <div className="mb-1">
                                 <MidiaMensagem mensagem={m} />
                               </div>
                             ) : null}
                             {m.tipo === "audio" && !m.media_id ? (
-                              <span className="flex min-w-56 items-center gap-2 py-1 text-xs">
-                                <Mic className="h-4 w-4" />
+                              <span className="flex min-w-0 items-center gap-2 py-1 text-xs">
+                                <Mic className="h-4 w-4 shrink-0" />
                                 Áudio recebido sem arquivo disponível
                               </span>
                             ) : !(m.tipo === "audio" && /^\s*\[?audio\]?\s*$/i.test(m.texto ?? "")) ? (
