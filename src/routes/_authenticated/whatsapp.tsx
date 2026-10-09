@@ -338,18 +338,19 @@ function MidiaMensagem({ mensagem }: { mensagem: MensagemMidia }) {
   if (mensagem.tipo === "image" || arquivo.data.mime.startsWith("image/")) {
     return (
       <>
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => setExpandida(true)}
-          className="block w-full cursor-zoom-in overflow-hidden rounded-lg"
+          className="block h-auto w-fit max-w-full cursor-zoom-in overflow-hidden rounded-lg p-0 hover:bg-transparent"
           aria-label="Ampliar imagem"
         >
           <img
             src={arquivo.data.dataUrl}
             alt={arquivo.data.nome}
-            className="max-h-64 w-full rounded-lg object-cover transition hover:opacity-90"
+            className="block h-auto w-auto max-h-60 max-w-full rounded-lg object-contain transition hover:opacity-90 sm:max-w-64"
           />
-        </button>
+        </Button>
         {expandida && (
           <div
             className="fixed inset-0 z-[100] flex flex-col bg-black/90 backdrop-blur-sm"
@@ -1228,16 +1229,16 @@ function WhatsappPage() {
                     </AlertDialog>
                     {possuiIa ? (
                       <Button
-                        variant={conversaSelecionada?.manual_takeover ? "secondary" : "outline"}
+                        variant={conversaSelecionada?.manual_takeover ? "default" : "destructive"}
                         size="sm"
-                        className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
+                        className={`h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm ${conversaSelecionada?.manual_takeover ? "bg-success text-success-foreground hover:bg-success/90" : ""}`}
                         title={
                           conversaSelecionada?.manual_takeover
-                            ? "Clique para devolver o atendimento à IA"
-                            : "Clique para assumir a conversa"
+                            ? "Clique para ativar a IA"
+                            : "Clique para desativar a IA"
                         }
                         aria-label={
-                          conversaSelecionada?.manual_takeover ? "Devolver atendimento à IA" : "Assumir conversa"
+                          conversaSelecionada?.manual_takeover ? "Ativar IA" : "Desativar IA"
                         }
                         disabled={atendimentoMutation.isPending}
                         onClick={() => atendimentoMutation.mutate(!conversaSelecionada?.manual_takeover)}
@@ -1249,7 +1250,7 @@ function WhatsappPage() {
                         ) : (
                           <Bot />
                         )}
-                        <span>{conversaSelecionada?.manual_takeover ? "IA: OFF" : "IA: ON"}</span>
+                        <span>{conversaSelecionada?.manual_takeover ? "IA: ON" : "IA: OFF"}</span>
                       </Button>
                     ) : null}
                     </div>
