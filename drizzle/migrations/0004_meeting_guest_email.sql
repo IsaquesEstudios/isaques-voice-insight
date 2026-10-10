@@ -1,0 +1,1 @@
+ALTER TABLE public.meeting_join_requests ADD COLUMN IF NOT EXISTS guest_email text;

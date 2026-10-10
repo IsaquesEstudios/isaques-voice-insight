@@ -42,6 +42,7 @@ export const Route = createFileRoute("/reuniao/$code")({
 function GuestMeetingPage() {
   const { code } = Route.useParams();
   const [displayName, setDisplayName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
   const [session, setSession] = useState<MeetingSession | null>(null);
   const [ended, setEnded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -91,12 +92,16 @@ function GuestMeetingPage() {
       setError("Informe seu nome para entrar na reunião.");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
+      setError("Informe um e-mail válido para entrar na reunião.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setDenied(false);
     try {
       const r = await requestJoin({
-        data: { code, displayName: displayName.trim() },
+        data: { code, displayName: displayName.trim(), email: guestEmail.trim() },
       });
       setWaiting({ requestId: r.requestId, meetingName: r.meetingName });
     } catch (e) {
@@ -215,6 +220,19 @@ function GuestMeetingPage() {
               placeholder="Como você quer aparecer na reunião"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleJoin();
+              }}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="guestEmail">Seu e-mail</Label>
+            <Input
+              id="guestEmail"
+              type="email"
+              placeholder="voce@empresa.com"
+              value={guestEmail}
+              onChange={(e) => setGuestEmail(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleJoin();
               }}

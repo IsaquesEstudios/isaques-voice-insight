@@ -12,3 +12,4 @@
 - Subscriptions (`assinaturas`) and affiliate tables live in the external DB (chatDb); the Stripe webhook writes them server-side. Why: login and all app data are external.
 - Collaborators: the external auth middleware maps a member login to the owner account (context.userId = owner), so all data stays scoped to the owner; module visibility uses src/lib/equipe.ts. Why: one account, many staff logins.
 - WhatsApp flows run in the webhook before the AI (src/lib/whatsapp-fluxos.server.ts); per-conversation state lives in whatsapp_fluxo_execucoes and restarts only after "Encerrar atendimento". Why: deterministic routing first, AI as fallback.
+- Leads live in the external DB table `leads` (src/lib/leads.functions.ts) and are created from one shared LeadDialog used by WhatsApp, Ligação and Reunião. Why: one popup, prefilled per channel.

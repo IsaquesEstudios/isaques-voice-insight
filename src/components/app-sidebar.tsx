@@ -7,6 +7,7 @@ import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import type { LucideIcon } from "lucide-react";
 import {
+  Contact,
   LayoutDashboard,
   Bot,
   PhoneCall,
@@ -85,6 +86,7 @@ const groups: NavGroup[] = [
     label: "Outros",
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
+      { title: "Leads", url: "/leads", icon: Contact },
       { title: "Equipe", url: "/equipe", icon: Users },
       { title: "API", url: "/chaves-api", icon: KeyRound },
       { title: "Configurações", url: "/configuracoes", icon: Settings },

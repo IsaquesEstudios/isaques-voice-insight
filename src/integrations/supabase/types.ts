@@ -101,6 +101,7 @@ export type Database = {
       meeting_join_requests: {
         Row: {
           created_at: string
+          guest_email: string | null
           guest_name: string
           id: string
           room_code: string
@@ -110,6 +111,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          guest_email?: string | null
           guest_name: string
           id?: string
           room_code: string
@@ -119,6 +121,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          guest_email?: string | null
           guest_name?: string
           id?: string
           room_code?: string
