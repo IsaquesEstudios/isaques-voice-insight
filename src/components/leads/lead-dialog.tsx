@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { buscarLead, salvarLead, STATUS_LEAD, type Lead, type LeadInput } from "@/lib/leads.functions";
+import { buscarLead, obterEstruturaLeads, salvarLead, STATUS_LEAD, type Lead, type LeadInput } from "@/lib/leads.functions";
 import { translateError } from "@/lib/error-messages";
 
 export type LeadInicial = Omit<LeadInput, "id">;
@@ -39,6 +39,9 @@ export function LeadDialog({
   const qc = useQueryClient();
   const buscar = useServerFn(buscarLead);
   const salvar = useServerFn(salvarLead);
+  const obterEstrutura = useServerFn(obterEstruturaLeads);
+  const est = useQuery({ queryKey: ["leads-estrutura"], queryFn: () => obterEstrutura(), enabled: open });
+  const statusLista = est.data?.status ?? STATUS_LEAD.map((x) => ({ ...x }));
   const [id, setId] = useState<string | null>(null);
   const [form, setForm] = useState(vazio);
   const [carregando, setCarregando] = useState(false);
@@ -50,7 +53,7 @@ export function LeadDialog({
       telefone: l?.telefone ?? "",
       email: l?.email ?? "",
       whatsapp: l?.whatsapp ?? "",
-      status: l?.status ?? "novo",
+      status: l?.status ?? statusLista[0]?.id ?? "novo",
       anotacao: l?.anotacao ?? "",
       origem: l?.origem ?? "",
     });
@@ -138,7 +141,7 @@ export function LeadDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {STATUS_LEAD.map((s) => (
+                  {statusLista.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.nome}
                     </SelectItem>
