@@ -450,35 +450,39 @@ function TemplatesPage() {
               <Label>Corpo da mensagem</Label>
               <div className="flex items-start gap-2 rounded-md border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <div className="space-y-1">
+                <div className="space-y-2.5">
                   <p>
-                    Escreva a mensagem fixa que o cliente vai receber. Onde aparecer
+                    Escreva a mensagem fixa que o cliente vai receber.
+                    <br />
+                    Onde aparecer
                     <span className="font-mono font-semibold text-foreground"> {"{{1}}"} </span>
                     e
                     <span className="font-mono font-semibold text-foreground"> {"{{2}}"} </span>
-                    no texto de exemplo, não é para digitar esses códigos: são
+                    no texto de exemplo, não digite esses códigos: são
                     <strong className="text-foreground"> valores flexíveis </strong>
-                    que você escolhe na hora de enviar o template — um por número, na ordem em que aparecem.
+                    que você escolhe na hora de enviar o template.
                   </p>
-                  <p>
-                    Exemplo: se o corpo for
-                    <span className="font-mono"> Olá {"{{1}}"}, sua consulta é em {"{{2}}"}.</span>
-                    , ao enviar você informa
-                    <span className="font-mono"> Maria </span>
-                    para
-                    <span className="font-mono"> {"{{1}}"} </span>
-                    e
-                    <span className="font-mono"> terça às 15h </span>
-                    para
-                    <span className="font-mono"> {"{{2}}"} </span>
-                    , e o cliente lê
-                    <span className="font-mono"> Olá Maria, sua consulta é em terça às 15h.</span>
-                  </p>
-                  <p>
-                    Use variáveis para o que muda a cada envio (nome, data, valor, link) e texto fixo
-                    para o que é sempre igual. Os campos de exemplo abaixo servem só para a Meta
-                    aprovar o modelo — não são enviados ao cliente.
-                  </p>
+                  <div className="space-y-1 rounded-md border bg-background p-2.5">
+                    <p className="font-medium text-foreground">Exemplo:</p>
+                    <p>
+                      No corpo você escreve:{" "}
+                      <span className="font-mono text-foreground">
+                        {"Olá {{1}}, sua consulta é em {{2}}."}
+                      </span>
+                    </p>
+                    <p>
+                      Ao enviar, informa:{" "}
+                      <span className="font-mono text-foreground">{"{{1}} = Maria"}</span>
+                      {" e "}
+                      <span className="font-mono text-foreground">{"{{2}} = terça às 15h"}</span>
+                    </p>
+                    <p>
+                      O cliente recebe:{" "}
+                      <span className="font-mono text-foreground">
+                        {"Olá Maria, sua consulta é em terça às 15h."}
+                      </span>
+                    </p>
+                  </div>
                 </div>
               </div>
               <Textarea
