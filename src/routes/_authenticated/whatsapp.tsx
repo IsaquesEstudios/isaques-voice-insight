@@ -1,3 +1,5 @@
+import { LeadDialog } from "@/components/leads/lead-dialog";
+import { UserPlus as UserPlus } from "lucide-react";
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
@@ -1203,6 +1205,27 @@ function WhatsappPage() {
                     </button>
                     </DadosContatoDialog>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                     <Button
+                       variant="outline"
+                       size="sm"
+                       className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
+                       title="Salvar como lead"
+                       aria-label="Salvar como lead"
+                       onClick={() => setLeadAberto(true)}
+                     >
+                       <UserPlus />
+                       <span className="hidden sm:inline">Lead</span>
+                     </Button>
+                     <LeadDialog
+                       open={leadAberto}
+                       onOpenChange={setLeadAberto}
+                       inicial={{
+                         nome: conversaSelecionada?.contato_nome ?? "",
+                         whatsapp: conversaSelecionada?.contato_wa_id ?? "",
+                         telefone: conversaSelecionada?.contato_wa_id ?? "",
+                         origem: "whatsapp",
+                       }}
+                     />
                      <AlertDialog>
                        <AlertDialogTrigger asChild>
                          <Button
