@@ -660,7 +660,10 @@ function TemplatesPage() {
                 ) : null}
                 <p className="whitespace-pre-wrap">
                   {form.body
-                    ? form.body.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => form.bodyExemplos[Number(n) - 1] || m)
+                    ? (() => {
+                        let i = 0;
+                        return form.body.replace(/\{\{\s*\d+\s*\}\}/g, (m) => form.bodyExemplos[i++] || m);
+                      })()
                     : "Corpo da mensagem..."}
                 </p>
                 {form.footer ? (
