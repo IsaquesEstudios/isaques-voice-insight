@@ -1,5 +1,5 @@
 import { LeadDialog } from "@/components/leads/lead-dialog";
-import { UserPlus as UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
@@ -536,6 +536,7 @@ function WhatsappPage() {
   const carregarNumeros = useServerFn(listarNumerosWhatsapp);
 
   const [selecionada, setSelecionada] = useState<string | null>(null);
+  const [leadAberto, setLeadAberto] = useState(false);
   const selecionadaRef = useRef<string | null>(null);
   selecionadaRef.current = selecionada;
   useEffect(() => {
