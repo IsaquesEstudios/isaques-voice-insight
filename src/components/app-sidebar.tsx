@@ -1,13 +1,13 @@
-import {
+import { useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
-import type { LucideIcon   Contact,
-} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
+  Contact,
   LayoutDashboard,
   Bot,
   PhoneCall,
