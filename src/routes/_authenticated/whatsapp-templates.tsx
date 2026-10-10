@@ -311,9 +311,12 @@ function TemplatesPage() {
           <DialogHeader>
             <DialogTitle>Novo modelo</DialogTitle>
             <DialogDescription>
-              A Meta analisa cada modelo antes de liberar o envio. Use variáveis como
+              A Meta analisa cada modelo antes de liberar o envio. No texto, use
               {" {{1}} "}
-              para personalizar.
+              e
+              {" {{2}} "}
+              nos lugares que recebem um valor diferente a cada envio — você escolhe esses valores
+              na hora de disparar o template.
             </DialogDescription>
           </DialogHeader>
 
