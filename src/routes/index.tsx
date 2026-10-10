@@ -158,9 +158,20 @@ function LoginHomePage() {
         }
       }
     } catch (err) {
+      const e = err as { status?: number; message?: string; code?: string };
+      const raw = String(e?.message ?? "");
+      const interno =
+        (typeof e?.status === "number" && e.status >= 500) ||
+        /database error|unexpected_failure|internal/i.test(raw);
+      const credenciais =
+        e?.code === "invalid_credentials" || /invalid login credentials/i.test(raw);
       setAlert({
         type: "error",
-        message: translateError(err, "Falha na autenticação"),
+        message: interno
+          ? "Erro interno no servidor de autenticação. Não é problema no seu e-mail ou senha — tente novamente em alguns minutos ou fale com o suporte."
+          : credenciais
+            ? "E-mail ou senha incorretos."
+            : translateError(err, "Não foi possível concluir. Verifique os dados e tente novamente."),
       });
     } finally {
       setLoading(false);
