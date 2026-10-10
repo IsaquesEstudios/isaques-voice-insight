@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Pencil, Plus, Search, Trash2, TriangleAlert } from "lucide-react";
+import { LayoutList, Pencil, Plus, Search, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { LeadDialog } from "@/components/leads/lead-dialog";
+import { EstruturaLeadsDialog } from "@/components/leads/estrutura-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { excluirLead, listarLeads, STATUS_LEAD, type Lead } from "@/lib/leads.functions";
+import { excluirLead, listarLeads, obterEstruturaLeads, STATUS_LEAD, type Lead } from "@/lib/leads.functions";
 import { translateError } from "@/lib/error-messages";
 
 export const Route = createFileRoute("/_authenticated/leads")({
@@ -40,6 +41,10 @@ function LeadsPage() {
   const [status, setStatus] = useState("todos");
   const [aberto, setAberto] = useState(false);
   const [editando, setEditando] = useState<Lead | null>(null);
+  const [estruturaAberta, setEstruturaAberta] = useState(false);
+  const obterEstrutura = useServerFn(obterEstruturaLeads);
+  const est = useQuery({ queryKey: ["leads-estrutura"], queryFn: () => obterEstrutura() });
+  const statusLista = est.data?.status ?? STATUS_LEAD.map((x) => ({ ...x }));
 
   const lista = useMemo(() => {
     const t = busca.trim().toLowerCase();
@@ -69,6 +74,10 @@ function LeadsPage() {
               Contatos salvos a partir do WhatsApp, ligações e reuniões.
             </p>
           </div>
+          <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setEstruturaAberta(true)}>
+            <LayoutList className="h-4 w-4" /> Organizar estrutura
+          </Button>
           <Button
             onClick={() => {
               setEditando(null);
@@ -77,6 +86,7 @@ function LeadsPage() {
           >
             <Plus className="h-4 w-4" /> Novo lead
           </Button>
+          </div>
         </div>
 
         {q.data?.aviso ? (
@@ -97,7 +107,7 @@ function LeadsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos os status</SelectItem>
-              {STATUS_LEAD.map((s) => (
+              {statusLista.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.nome}
                 </SelectItem>
@@ -137,7 +147,7 @@ function LeadsPage() {
                       <td className="p-3">{l.email ?? "—"}</td>
                       <td className="p-3 font-mono text-xs">{l.whatsapp ?? "—"}</td>
                       <td className="p-3">
-                        <Badge variant="secondary">{STATUS_LEAD.find((s) => s.id === l.status)?.nome ?? l.status}</Badge>
+                        <Badge variant="secondary">{statusLista.find((s) => s.id === l.status)?.nome ?? l.status}</Badge>
                       </td>
                       <td className="max-w-56 truncate p-3 text-muted-foreground" title={l.anotacao ?? ""}>
                         {l.anotacao ?? "—"}
@@ -178,6 +188,7 @@ function LeadsPage() {
         </Card>
       </div>
       <LeadDialog open={aberto} onOpenChange={setAberto} lead={editando} inicial={{ origem: "manual" }} />
+      <EstruturaLeadsDialog open={estruturaAberta} onOpenChange={setEstruturaAberta} status={statusLista} />
     </DashboardShell>
   );
 }
