@@ -335,6 +335,9 @@ function MidiaMensagem({ mensagem }: { mensagem: MensagemMidia }) {
   if (arquivo.isError || !arquivo.data) {
     return <span className="text-xs text-destructive">Não foi possível abrir o arquivo.</span>;
   }
+  if (mensagem.tipo === "sticker") {
+    return <img src={arquivo.data.dataUrl} alt="Figurinha" className="h-32 w-32 object-contain" />;
+  }
   if (mensagem.tipo === "image" || arquivo.data.mime.startsWith("image/")) {
     return (
       <>
