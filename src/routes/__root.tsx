@@ -17,7 +17,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 
 import { initSupabaseBrowser, getSupabaseBrowser } from "@/integrations/supabase/browser";
 import { RouteProgress } from "@/components/route-progress";
-import { useQueryCachePersistence } from "@/components/query-persist";
+import { useQueryCachePersistence, ensureCacheOwner } from "@/components/query-persist";
 import { useTheme } from "@/components/theme-toggle";
 import {
   installStaleVersionGuard,
