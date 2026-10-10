@@ -140,10 +140,27 @@ function TemplatesPage() {
   const criar = useMutation({
     mutationFn: async () => {
       const variaveis = contarVariaveis(form.body);
+      const nome = form.name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+      if (!nome) throw new Error("Dê um nome ao modelo (ex.: lembrete_consulta).");
+      const numerosUsados = (form.body.match(/\{\{\s*(\d+)\s*\}\}/g) ?? []).map((v) =>
+        Number(v.replace(/\D/g, "")),
+      );
+      const unicos = [...new Set(numerosUsados)].sort((a, b) => a - b);
+      if (unicos.some((n, i) => n !== i + 1)) {
+        throw new Error(
+          "As variáveis do corpo precisam começar em {{1}} e seguir em ordem ({{1}}, {{2}}, {{3}}...). Exemplo: troque {{2}} por {{1}} se for a única.",
+        );
+      }
       return criarTemplateWhatsapp({
         data: {
           wabaId: form.wabaId,
-          name: form.name.trim().toLowerCase().replace(/\s+/g, "_"),
+          name: nome,
           language: form.language,
           category: form.category,
           headerTipo: form.headerTipo,
@@ -163,7 +180,16 @@ function TemplatesPage() {
       setForm(vazio);
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-templates"] });
     },
-    onError: (erro: Error) => toast.error(erro.message),
+    onError: (erro: Error) => {
+      let msg = erro.message;
+      try {
+        const lista = JSON.parse(msg) as { message?: string; path?: string[] }[];
+        if (Array.isArray(lista) && lista[0]?.message) msg = lista.map((i) => i.message).join(" ");
+      } catch {
+        // mensagem já é texto simples
+      }
+      toast.error(msg);
+    },
   });
 
   const excluir = useMutation({
