@@ -1055,7 +1055,6 @@ function WhatsappPage() {
               );
             })}
             </div>
-            {selecionada ? <div className="hidden shrink-0 items-center gap-2 md:flex">{acoesAtendimento}</div> : null}
           </div>
         ) : null}
         <div className="grid flex-1 gap-4 lg:grid-cols-[320px_1fr]">
@@ -1288,7 +1287,7 @@ function WhatsappPage() {
                       ) : null}
                     </button>
                     </DadosContatoDialog>
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:hidden">{acoesAtendimento}</div>
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
                   </div>
                   <div className="min-h-0 flex-1">
                     <Virtuoso
