@@ -17,7 +17,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 
 import { initSupabaseBrowser, getSupabaseBrowser } from "@/integrations/supabase/browser";
 import { RouteProgress } from "@/components/route-progress";
-import { useQueryCachePersistence } from "@/components/query-persist";
+import { useQueryCachePersistence, ensureCacheOwner } from "@/components/query-persist";
 import { useTheme } from "@/components/theme-toggle";
 import {
   installStaleVersionGuard,
@@ -167,10 +167,12 @@ function RootComponent() {
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") {
         return;
       }
+      if (event === "SIGNED_OUT") ensureCacheOwner(queryClient, null);
+      else if (event === "SIGNED_IN") ensureCacheOwner(queryClient, session?.user.id ?? null);
       router.invalidate();
       if (event !== "SIGNED_OUT") {
         queryClient.invalidateQueries();
