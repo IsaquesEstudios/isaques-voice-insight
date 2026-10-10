@@ -221,7 +221,7 @@ type MeetingCreatePayload = {
   transcribe: boolean;
   withAgent: boolean;
 };
-type MeetingJoinPayload = { code: string; displayName?: string };
+type MeetingJoinPayload = { code: string; displayName?: string; email?: string };
 
 /** Resultado da criação: reunião instantânea (sessão pronta) ou agendada. */
 export type StartMeetingResult =
@@ -268,7 +268,9 @@ function parseMeetingJoin(data: unknown, requireName: boolean): MeetingJoinPaylo
   if (requireName && !displayName) {
     throw new Error("Informe seu nome para entrar na reunião.");
   }
-  return { code, displayName };
+  const email =
+    typeof d.email === "string" && d.email.trim() ? d.email.trim().toLowerCase().slice(0, 120) : undefined;
+  return { code, displayName, email };
 }
 
 function parseMeetingCode(data: unknown): { code: string } {
@@ -1044,7 +1046,13 @@ export interface MeetingJoinRequestStart {
  * NUNCA é emitido aqui — só depois da aprovação do organizador.
  */
 export const requestMeetingJoin = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => parseMeetingJoin(data, true))
+  .inputValidator((data: unknown) => {
+    const r = parseMeetingJoin(data, true);
+    if (!r.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) {
+      throw new Error("Informe um e-mail válido para entrar na reunião.");
+    }
+    return r;
+  })
   .handler(async ({ data }): Promise<MeetingJoinRequestStart> => {
     const { getLivekitEnv, livekitRoomExists } = await import("./livekit.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
@@ -1080,7 +1088,7 @@ export const requestMeetingJoin = createServerFn({ method: "POST" })
 
     const { data: row, error } = await supabaseAdmin
       .from("meeting_join_requests")
-      .insert({ room_code: data.code, guest_name: data.displayName ?? "Convidado" })
+      .insert({ room_code: data.code, guest_name: data.displayName ?? "Convidado", guest_email: data.email ?? null })
       .select("id")
       .single();
     if (error || !row) throw new Error("Não foi possível enviar o pedido de entrada.");
@@ -1161,7 +1169,7 @@ export const respondMeetingJoinRequest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const { data: req, error } = await context.supabase
       .from("meeting_join_requests")
-      .select("id, room_code, guest_name, status")
+      .select("id, room_code, guest_name, guest_email, status")
       .eq("id", data.requestId)
       .maybeSingle();
     if (error) throw new Error(`Falha ao responder: ${error.message}`);
@@ -1183,7 +1191,7 @@ export const respondMeetingJoinRequest = createServerFn({ method: "POST" })
       identity: `convidado-${Math.random().toString(36).slice(2, 10)}`,
       displayName: req.guest_name,
       room: req.room_code,
-      metadata: JSON.stringify({ role: "guest" }),
+      metadata: JSON.stringify({ role: "guest", email: req.guest_email ?? undefined }),
       ttlSeconds: 14400,
     });
     const { error: upErr } = await context.supabase
