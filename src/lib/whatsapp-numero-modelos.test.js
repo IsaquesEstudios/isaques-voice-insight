@@ -1,38 +1,48 @@
-/// <reference types="bun" />
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-
 mock.module("@tanstack/react-start", () => ({
   createServerFn: () => {
-    let validate: (input: any) => any = (input) => input;
+    let validate = (input) => input;
     const chain = {
       middleware: () => chain,
-      inputValidator: (fn: typeof validate) => { validate = fn; return chain; },
-      handler: (fn: (args: any) => any) => (args: any = {}) => fn({
-        data: validate(args.data), context: { userId: "owner-a" },
-      }),
+      inputValidator: (fn) => {
+        validate = fn;
+        return chain;
+      },
+      handler: (fn) => (args = {}) => fn({
+        data: validate(args.data),
+        context: { userId: "owner-a" }
+      })
     };
     return chain;
-  },
+  }
 }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
 let allowed = true;
-let calls: { table: string; action: string; value: any }[] = [];
+let calls = [];
 mock.module("@/integrations/supabase/chat-db.server", () => ({
-  chatDb: { from: (table: string) => {
+  chatDb: { from: (table) => {
     const query = {
-      update: (value: any) => { calls.push({ table, action: "update", value }); return query; },
+      update: (value) => {
+        calls.push({ table, action: "update", value });
+        return query;
+      },
       select: () => query,
-      eq: (column: string, value: any) => { calls.push({ table, action: column, value }); return query; },
+      eq: (column, value) => {
+        calls.push({ table, action: column, value });
+        return query;
+      },
       maybeSingle: async () => ({ data: allowed ? { id: "number-a", waba_id: "waba-a" } : null, error: null }),
-      then: (resolve: (value: any) => any) => Promise.resolve({ data: [{ waba_id: "waba-a", access_token: "test-token" }], error: null }).then(resolve),
+      then: (resolve) => Promise.resolve({ data: [{ waba_id: "waba-a", access_token: "test-token" }], error: null }).then(resolve)
     };
     return query;
-  } },
+  } }
 }));
 const { salvarNomeNumeroWhatsapp } = await import("./whatsapp.functions");
 const { listarTemplatesWhatsapp } = await import("./whatsapp-templates.functions");
-
-beforeEach(() => { calls = []; allowed = true; });
+beforeEach(() => {
+  calls = [];
+  allowed = true;
+});
 describe("Nomes opcionais por número", () => {
   test("salva o nome apenas para a conta autenticada", async () => {
     await salvarNomeNumeroWhatsapp({ data: { id: "number-a", nome: "  Atendimento  " } });
@@ -47,18 +57,20 @@ describe("Nomes opcionais por número", () => {
 describe("Modelos por número", () => {
   test("consulta a Meta na conta comercial do número selecionado", async () => {
     const original = globalThis.fetch;
-    const requested: string[] = [];
-    globalThis.fetch = mock(async (url: any) => {
+    const requested = [];
+    globalThis.fetch = mock(async (url) => {
       requested.push(String(url));
       return new Response(JSON.stringify({ data: [{ id: "template-a", name: "aviso", language: "pt_BR", category: "UTILITY", status: "APPROVED" }] }));
-    }) as typeof fetch;
+    });
     try {
       const result = await listarTemplatesWhatsapp({ data: { phoneNumberId: "number-a" } });
       expect(requested[0]).toContain("/waba-a/message_templates");
       expect(result[0]?.wabaId).toBe("waba-a");
       expect(calls).toContainEqual({ table: "whatsapp_numeros", action: "user_id", value: "owner-a" });
       expect(calls).toContainEqual({ table: "whatsapp_accounts", action: "waba_id", value: "waba-a" });
-    } finally { globalThis.fetch = original; }
+    } finally {
+      globalThis.fetch = original;
+    }
   });
   test("não libera modelos de um número fora da conta", async () => {
     allowed = false;
