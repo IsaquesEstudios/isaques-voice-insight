@@ -10,7 +10,9 @@ import {
   Trash2,
   Plus,
   Server,
+  UserPlus,
 } from "lucide-react";
+import { LeadDialog } from "@/components/leads/lead-dialog";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -71,6 +73,7 @@ function LigacaoPage() {
   const [destino, setDestino] = useState("");
   const [linhaId, setLinhaId] = useState("");
   const [novaAberta, setNovaAberta] = useState(false);
+  const [leadAberto, setLeadAberto] = useState(false);
   const [form, setForm] = useState({
     nome_identificacao: "",
     telefone_associado: "",
@@ -364,6 +367,21 @@ function LigacaoPage() {
                 </>
               )}
             </Button>
+
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={!destinoValido}
+              onClick={() => setLeadAberto(true)}
+            >
+              <UserPlus className="mr-2 h-4 w-4" />
+              Salvar contato da ligação como lead
+            </Button>
+            <LeadDialog
+              open={leadAberto}
+              onOpenChange={setLeadAberto}
+              inicial={{ telefone: normalizePhone(destino).replace("+", ""), origem: "ligacao" }}
+            />
 
             {ligar.isSuccess && ligar.data.ok && (
               <Alert className="border-primary/30 bg-primary/5">
