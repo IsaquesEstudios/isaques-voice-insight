@@ -167,10 +167,12 @@ function RootComponent() {
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") {
         return;
       }
+      if (event === "SIGNED_OUT") ensureCacheOwner(queryClient, null);
+      else if (event === "SIGNED_IN") ensureCacheOwner(queryClient, session?.user.id ?? null);
       router.invalidate();
       if (event !== "SIGNED_OUT") {
         queryClient.invalidateQueries();
