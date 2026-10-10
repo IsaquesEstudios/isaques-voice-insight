@@ -1,6 +1,5 @@
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { LeadDialog } from "@/components/leads/lead-dialog";
-import { UserPlus } from "lucide-react";
 import {
   Component,
   useCallback,
