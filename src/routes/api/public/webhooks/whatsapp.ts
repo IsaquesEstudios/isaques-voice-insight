@@ -177,7 +177,7 @@ async function responderComIa(input: {
     let midias = 0;
     for (let i = lastOut + 1; i < ordered.length && midias < 6; i++) {
       const m = ordered[i];
-      if ((m.tipo !== "audio" && m.tipo !== "image") || !m.media_id) continue;
+      if ((m.tipo !== "audio" && m.tipo !== "image" && m.tipo !== "sticker") || !m.media_id) continue;
       try {
         const metaRes = await fetch(`${GRAPH}/${m.media_id}`, {
           headers: { Authorization: `Bearer ${account.access_token}` },
@@ -190,10 +190,10 @@ async function responderComIa(input: {
         if (!fileRes.ok) continue;
         const buf = new Uint8Array(await fileRes.arrayBuffer());
         if (buf.byteLength > 15 * 1024 * 1024) continue;
-        const fallback = m.tipo === "audio" ? "audio/ogg" : "image/jpeg";
+        const fallback = m.tipo === "audio" ? "audio/ogg" : m.tipo === "sticker" ? "image/webp" : "image/jpeg";
         const mime = (meta.mime_type ?? m.media_mime ?? fallback).split(";")[0].trim();
         m.media = {
-          kind: m.tipo as "audio" | "image",
+          kind: m.tipo === "audio" ? "audio" : "image",
           mimeType: mime,
           data: Buffer.from(buf).toString("base64"),
         };
@@ -331,6 +331,7 @@ async function salvarMensagemCoexistencia(
     m.type === "image" ? "📷 Foto"
     : m.type === "audio" ? "🎤 Áudio"
     : m.type === "video" ? "🎬 Vídeo"
+    : m.type === "sticker" ? "🌟 Figurinha"
     : m.type === "document" ? `📎 ${m.document?.filename ?? "Documento"}`
     : `[${m.type ?? "mensagem"}]`;
   const texto =
@@ -566,7 +567,9 @@ async function processarEvento(body: string) {
               ? "🎤 Áudio"
               : mensagem.type === "video"
                 ? "🎬 Vídeo"
-                : mensagem.type === "document"
+                : mensagem.type === "sticker"
+                  ? "🌟 Figurinha"
+                  : mensagem.type === "document"
                   ? `📎 ${mensagem.document?.filename ?? "Documento"}`
                   : mensagem.type === "unsupported"
                     ? "⚠️ Mensagem não disponível pela API oficial (veja no celular)"
@@ -674,7 +677,7 @@ async function processarEvento(body: string) {
 
         if (
           !tratadoPeloFluxo &&
-          (mensagem.type === "text" || mensagem.type === "audio" || mensagem.type === "image") &&
+          (mensagem.type === "text" || mensagem.type === "audio" || mensagem.type === "image" || mensagem.type === "sticker") &&
           mensagem.id &&
           numero.whatsapp_ai_agent_id
         ) {

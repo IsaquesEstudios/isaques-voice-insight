@@ -4,11 +4,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middl
 // Só conta como conectado quando o número foi verificado E registrado na Cloud API.
 // Número novo na mesma conta comercial vem como VERIFIED do nome, mas sem registro.
 function numeroAtivo(n: { code_verification_status?: string; status?: string; platform_type?: string }) {
-  return (
-    n.code_verification_status === "VERIFIED" &&
-    n.status === "CONNECTED" &&
-    n.platform_type === "CLOUD_API"
-  );
+  // CONNECTED já significa funcionando (inclui coexistência com o WhatsApp Business no celular,
+  // que vem como NOT_VERIFIED/SMB mesmo enviando e recebendo normalmente).
+  return n.status === "CONNECTED";
 }
 
 function statusReal(n: { code_verification_status?: string; status?: string; platform_type?: string }) {

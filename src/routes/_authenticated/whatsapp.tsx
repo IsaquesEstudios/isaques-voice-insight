@@ -296,7 +296,7 @@ async function converterAudioParaMp3(gravacao: Blob) {
 function MidiaMensagem({ mensagem }: { mensagem: MensagemMidia }) {
   const baixar = useServerFn(obterMidiaWhatsapp);
   const guardarCache = useServerFn(salvarCacheImagemWhatsapp);
-  const automatico = mensagem.tipo === "image" || mensagem.tipo === "audio";
+  const automatico = mensagem.tipo === "image" || mensagem.tipo === "audio" || mensagem.tipo === "sticker";
   const [abrir, setAbrir] = useState(automatico);
   const [expandida, setExpandida] = useState(false);
 
@@ -304,7 +304,7 @@ function MidiaMensagem({ mensagem }: { mensagem: MensagemMidia }) {
     queryKey: ["whatsapp-midia", mensagem.id],
     queryFn: async () => {
       const r = await baixar({ data: { mensagemId: mensagem.id } });
-      if (r.emCache || !(mensagem.tipo === "image" || r.mime.startsWith("image/"))) return r;
+      if (r.emCache || mensagem.tipo === "sticker" || !(mensagem.tipo === "image" || r.mime.startsWith("image/"))) return r;
       // Primeira abertura: reduz bem a imagem e guarda no banco para as próximas vezes.
       try {
         const leve = await blobParaDataUrl(await reduzirImagem(r.dataUrl, 900, 0.55));
