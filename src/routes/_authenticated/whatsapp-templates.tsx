@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { FileText, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { FileText, Info, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -311,9 +311,12 @@ function TemplatesPage() {
           <DialogHeader>
             <DialogTitle>Novo modelo</DialogTitle>
             <DialogDescription>
-              A Meta analisa cada modelo antes de liberar o envio. Use variáveis como
+              A Meta analisa cada modelo antes de liberar o envio. No texto, use
               {" {{1}} "}
-              para personalizar.
+              e
+              {" {{2}} "}
+              nos lugares que recebem um valor diferente a cada envio — você escolhe esses valores
+              na hora de disparar o template.
             </DialogDescription>
           </DialogHeader>
 
@@ -445,12 +448,51 @@ function TemplatesPage() {
 
             <div className="space-y-1.5">
               <Label>Corpo da mensagem</Label>
+              <div className="flex items-start gap-2 rounded-md border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <div className="space-y-1">
+                  <p>
+                    Escreva a mensagem fixa que o cliente vai receber. Onde aparecer
+                    <span className="font-mono font-semibold text-foreground"> {"{{1}}"} </span>
+                    e
+                    <span className="font-mono font-semibold text-foreground"> {"{{2}}"} </span>
+                    no texto de exemplo, não é para digitar esses códigos: são
+                    <strong className="text-foreground"> valores flexíveis </strong>
+                    que você escolhe na hora de enviar o template — um por número, na ordem em que aparecem.
+                  </p>
+                  <p>
+                    Exemplo: se o corpo for
+                    <span className="font-mono"> Olá {"{{1}}"}, sua consulta é em {"{{2}}"}.</span>
+                    , ao enviar você informa
+                    <span className="font-mono"> Maria </span>
+                    para
+                    <span className="font-mono"> {"{{1}}"} </span>
+                    e
+                    <span className="font-mono"> terça às 15h </span>
+                    para
+                    <span className="font-mono"> {"{{2}}"} </span>
+                    , e o cliente lê
+                    <span className="font-mono"> Olá Maria, sua consulta é em terça às 15h.</span>
+                  </p>
+                  <p>
+                    Use variáveis para o que muda a cada envio (nome, data, valor, link) e texto fixo
+                    para o que é sempre igual. Os campos de exemplo abaixo servem só para a Meta
+                    aprovar o modelo — não são enviados ao cliente.
+                  </p>
+                </div>
+              </div>
               <Textarea
                 rows={5}
                 value={form.body}
                 placeholder="Olá {{1}}, sua consulta é em {{2}}."
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
               />
+              {variaveisCorpo > 0 ? (
+                <p className="text-xs font-medium text-muted-foreground">
+                  Exemplos para a análise da Meta ({variaveisCorpo}{" "}
+                  {variaveisCorpo === 1 ? "variável" : "variáveis"} no corpo):
+                </p>
+              ) : null}
               {Array.from({ length: variaveisCorpo }).map((_, indice) => (
                 <Input
                   key={indice}
