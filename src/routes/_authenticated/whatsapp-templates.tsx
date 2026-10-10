@@ -649,13 +649,33 @@ function TemplatesPage() {
               <p className="mb-2 text-xs font-medium text-muted-foreground">Prévia</p>
               <div className="max-w-sm rounded-lg bg-background p-3 text-sm shadow-sm">
                 {form.headerTipo === "TEXT" && form.headerTexto ? (
-                  <p className="font-semibold">{form.headerTexto}</p>
+                  <p className="mb-1 font-semibold">
+                    {form.headerTexto.replace(/\{\{\s*1\s*\}\}/g, form.headerExemplo || "{{1}}")}
+                  </p>
                 ) : null}
-                <p className="whitespace-pre-wrap">{form.body || "Corpo da mensagem..."}</p>
+                {form.headerTipo === "IMAGE" || form.headerTipo === "VIDEO" || form.headerTipo === "DOCUMENT" || form.headerTipo === "LOCATION" ? (
+                  <div className="mb-2 flex h-24 items-center justify-center rounded-md bg-muted text-xs text-muted-foreground">
+                    {{ IMAGE: "Imagem", VIDEO: "Vídeo", DOCUMENT: "Documento", LOCATION: "Localização" }[form.headerTipo]}
+                  </div>
+                ) : null}
+                <p className="whitespace-pre-wrap">
+                  {form.body
+                    ? form.body.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => form.bodyExemplos[Number(n) - 1] || m)
+                    : "Corpo da mensagem..."}
+                </p>
                 {form.footer ? (
                   <p className="mt-1 text-xs text-muted-foreground">{form.footer}</p>
                 ) : null}
               </div>
+              {form.botoes.length > 0 ? (
+                <div className="mt-1 flex max-w-sm flex-col gap-1">
+                  {form.botoes.map((b, i) => (
+                    <div key={i} className="rounded-lg bg-background p-2 text-center text-sm font-medium text-primary shadow-sm">
+                      {b.type === "COPY_CODE" ? "Copiar código" : b.text || "Botão"}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
 
