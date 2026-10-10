@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { FileText, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -123,30 +123,26 @@ function TemplatesPage() {
   const queryClient = useQueryClient();
   const [aberto, setAberto] = useState(false);
   const [form, setForm] = useState<Form>(vazio);
+  const [numeroId, setNumeroId] = useState("");
+  const [numeroCriacaoId, setNumeroCriacaoId] = useState("");
   const inputArquivo = useRef<HTMLInputElement>(null);
 
   const numeros = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listarNumerosWhatsapp() });
+  const listaNumeros = numeros.data ?? [];
+  const numeroSelecionado = listaNumeros.find((n) => n.phone_number_id === numeroId);
   const templates = useQuery({
-    queryKey: ["whatsapp-templates"],
-    queryFn: () => listarTemplatesWhatsapp(),
+    queryKey: ["whatsapp-templates", numeroId],
+    queryFn: () => listarTemplatesWhatsapp({ data: { phoneNumberId: numeroId } }),
+    enabled: Boolean(numeroSelecionado),
   });
-
-  const contas = useMemo(() => {
-    const mapa = new Map<string, string>();
-    for (const numero of numeros.data ?? []) {
-      if (!mapa.has(numero.waba_id)) {
-        mapa.set(numero.waba_id, numero.display_phone_number ?? numero.waba_id);
-      }
-    }
-    return [...mapa.entries()].map(([id, rotulo]) => ({ id, rotulo }));
-  }, [numeros.data]);
+  const rotulo = (n: (typeof listaNumeros)[number]) => n.nome?.trim() || n.display_phone_number || n.phone_number_id;
 
   const criar = useMutation({
     mutationFn: async () => {
       const variaveis = contarVariaveis(form.body);
       return criarTemplateWhatsapp({
         data: {
-          wabaId: form.wabaId || contas[0]?.id || "",
+          wabaId: form.wabaId,
           name: form.name.trim().toLowerCase().replace(/\s+/g, "_"),
           language: form.language,
           category: form.category,
@@ -211,7 +207,7 @@ function TemplatesPage() {
             <Button
               variant="outline"
               onClick={() => void templates.refetch()}
-              disabled={templates.isFetching}
+              disabled={!numeroSelecionado || templates.isFetching}
             >
               {templates.isFetching ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -222,10 +218,11 @@ function TemplatesPage() {
             </Button>
             <Button
               onClick={() => {
-                setForm({ ...vazio, wabaId: contas[0]?.id ?? "" });
+                setForm({ ...vazio, wabaId: numeroSelecionado?.waba_id ?? "" });
+                setNumeroCriacaoId(numeroId);
                 setAberto(true);
               }}
-              disabled={contas.length === 0}
+              disabled={!numeroSelecionado}
             >
               <Plus className="mr-2 h-4 w-4" />
               Novo modelo
@@ -233,7 +230,15 @@ function TemplatesPage() {
           </div>
         </div>
 
-        {contas.length === 0 && !numeros.isLoading ? (
+        <div className="max-w-md space-y-1.5">
+          <Label>Número de WhatsApp</Label>
+          <Select value={numeroId} onValueChange={setNumeroId}>
+            <SelectTrigger aria-label="Número de WhatsApp"><SelectValue placeholder="Escolha um número" /></SelectTrigger>
+            <SelectContent>{listaNumeros.map((n) => <SelectItem key={n.id} value={n.phone_number_id}>{rotulo(n)}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        {templates.isError ? <p role="alert" className="text-sm text-destructive">{templates.error.message}</p> : null}
+        {listaNumeros.length === 0 && !numeros.isLoading ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
               Conecte um número de WhatsApp para gerenciar seus modelos.
@@ -241,7 +246,7 @@ function TemplatesPage() {
           </Card>
         ) : null}
 
-        {templates.isLoading ? (
+        {!numeroSelecionado ? null : templates.isLoading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
@@ -289,7 +294,7 @@ function TemplatesPage() {
                 </Card>
               );
             })}
-            {(templates.data ?? []).length === 0 && !templates.isLoading && contas.length > 0 ? (
+            {(templates.data ?? []).length === 0 && !templates.isLoading && !templates.isError && Boolean(numeroSelecionado) ? (
               <Card className="md:col-span-2 xl:col-span-3">
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
                   <FileText className="mx-auto mb-2 h-6 w-6" />
@@ -315,21 +320,15 @@ function TemplatesPage() {
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Conta</Label>
-                <Select
-                  value={form.wabaId}
-                  onValueChange={(valor) => setForm({ ...form, wabaId: valor })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Escolha a conta" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {contas.map((conta) => (
-                      <SelectItem key={conta.id} value={conta.id}>
-                        {conta.rotulo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
+                <Label>Número de WhatsApp</Label>
+                <Select value={numeroCriacaoId} onValueChange={(valor) => {
+                  const numero = listaNumeros.find((n) => n.phone_number_id === valor);
+                  if (!numero) return;
+                  setNumeroCriacaoId(valor);
+                  setForm({ ...form, wabaId: numero.waba_id });
+                }}>
+                  <SelectTrigger><SelectValue placeholder="Escolha um número" /></SelectTrigger>
+                  <SelectContent>{listaNumeros.map((n) => <SelectItem key={n.id} value={n.phone_number_id}>{rotulo(n)}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">

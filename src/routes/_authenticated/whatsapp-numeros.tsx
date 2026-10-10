@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, Hash, Loader2, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Hash, Loader2, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -36,6 +36,7 @@ import {
   reenviarCodigoWhatsapp,
   ativarNumeroWhatsapp,
   sincronizarNumerosWhatsapp,
+  salvarNomeNumeroWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { bindWhatsappNumberAgent, listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
 
@@ -109,6 +110,10 @@ function WhatsappNumerosPage() {
   const ativarNumero = useServerFn(ativarNumeroWhatsapp);
   const carregarAssistentes = useServerFn(listWhatsappAiAgents);
   const vincularAssistente = useServerFn(bindWhatsappNumberAgent);
+  const salvarNome = useServerFn(salvarNomeNumeroWhatsapp);
+  const [nomeNovo, setNomeNovo] = useState("");
+  const [cadastroAberto, setCadastroAberto] = useState(false);
+  const [edicaoNome, setEdicaoNome] = useState<{ id: string; nome: string } | null>(null);
   const [abrindo, setAbrindo] = useState(false);
   const [verificando, setVerificando] = useState<string | null>(null);
   const [codigo, setCodigo] = useState("");
@@ -184,6 +189,7 @@ function WhatsappNumerosPage() {
       code: string;
       wabaId?: string | null;
       phoneNumberId?: string | null;
+      nome?: string;
     }) => conectar({ data: input }),
     onSuccess: (r: { total: number; aviso: string | null }) => {
       if (r.aviso) {
@@ -193,6 +199,8 @@ function WhatsappNumerosPage() {
         setDiagnostico(null);
         toast.success("WhatsApp conectado com sucesso.");
       }
+      setCadastroAberto(false);
+      setNomeNovo("");
       queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -267,6 +275,16 @@ function WhatsappNumerosPage() {
     onError: (erro: Error) => toast.error(erro.message),
   });
 
+  const nomeMutation = useMutation({
+    mutationFn: (dados: { id: string; nome: string }) => salvarNome({ data: dados }),
+    onSuccess: () => {
+      setEdicaoNome(null);
+      toast.success("Nome do número atualizado.");
+      void queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
+    },
+    onError: (erro: Error) => toast.error(erro.message),
+  });
+
   async function iniciarConexao() {
     const dados = config.data;
     if (!dados?.appId || !dados.configId || !dados.configurado) {
@@ -293,6 +311,7 @@ function WhatsappNumerosPage() {
             code,
             wabaId: sessaoRef.current.wabaId ?? null,
             phoneNumberId: sessaoRef.current.phoneNumberId ?? null,
+            nome: nomeNovo,
           });
         },
         {
@@ -346,7 +365,7 @@ function WhatsappNumerosPage() {
               )}
               Atualizar números
             </Button>
-            <Button onClick={iniciarConexao} disabled={ocupado}>
+            <Button onClick={() => setCadastroAberto(true)} disabled={ocupado}>
               {ocupado ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -404,13 +423,14 @@ function WhatsappNumerosPage() {
                 <CardHeader className="flex flex-row items-start justify-between gap-4">
                   <div>
                     <CardTitle className="text-base">
-                      {n.display_phone_number ?? n.phone_number_id}
+                      {n.nome?.trim() || n.display_phone_number || n.phone_number_id}
                     </CardTitle>
                     <CardDescription>
-                      {n.verified_name ?? "Conta comercial"}
+                      {n.nome ? `${n.display_phone_number ?? n.phone_number_id} · ` : ""}{n.verified_name ?? "Conta comercial"}
                     </CardDescription>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button variant="ghost" size="icon" aria-label="Editar nome do número" title="Editar nome do número" onClick={() => setEdicaoNome({ id: n.id, nome: n.nome ?? "" })}><Pencil className="h-4 w-4" /></Button>
                     <Badge variant={n.status === "conectado" ? "default" : "secondary"}>
                       {n.status === "conectado" ? (
                         <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -479,6 +499,22 @@ function WhatsappNumerosPage() {
         )}
       </div>
 
+      <Dialog open={cadastroAberto} onOpenChange={setCadastroAberto}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Conectar WhatsApp</DialogTitle><DialogDescription>Nome do número (opcional)</DialogDescription></DialogHeader>
+          <Label htmlFor="nome-novo-numero">Nome</Label>
+          <Input id="nome-novo-numero" maxLength={100} value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} placeholder="Ex.: Atendimento" />
+          <DialogFooter><Button onClick={iniciarConexao} disabled={ocupado}>{ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Continuar com a Meta</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(edicaoNome)} onOpenChange={(aberto) => { if (!aberto) setEdicaoNome(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Nome do número</DialogTitle><DialogDescription>Opcional</DialogDescription></DialogHeader>
+          <Label htmlFor="editar-nome-numero">Nome</Label>
+          <Input id="editar-nome-numero" maxLength={100} value={edicaoNome?.nome ?? ""} onChange={(e) => setEdicaoNome((atual) => atual ? { ...atual, nome: e.target.value } : null)} />
+          <DialogFooter><Button disabled={nomeMutation.isPending} onClick={() => { if (edicaoNome) nomeMutation.mutate(edicaoNome); }}>Salvar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={Boolean(verificando)}
         onOpenChange={(aberto) => {
