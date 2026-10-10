@@ -359,15 +359,16 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
       )}
 
       {hostControls && !isSelf && (
-        <div className="absolute right-1.5 top-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+        <div className="absolute right-1.5 top-1.5 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <Button variant="ghost" size="icon"
                 aria-label={`Opções para ${name}`}
-                className="grid h-7 w-7 place-items-center rounded-md bg-background/75 text-foreground backdrop-blur-sm hover:bg-background"
+                title={`Opções para ${name}`}
+                className="h-7 w-7 rounded-md bg-background/75 text-foreground backdrop-blur-sm hover:bg-background"
               >
                 <MoreVertical className="h-4 w-4" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
@@ -393,7 +394,7 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
               {podeSalvarLead && (
                 <DropdownMenuItem onClick={() => setLeadAberto(true)}>
                   <UserPlus className="mr-2 h-4 w-4" />
-                  Salvar como lead
+                  Adicionar lead
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>

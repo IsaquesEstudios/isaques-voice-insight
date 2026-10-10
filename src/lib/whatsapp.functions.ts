@@ -44,7 +44,7 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
     if (error && (error.code === "42703" || error.code === "PGRST204")) {
       const antigo = await supabaseAdmin.from("whatsapp_numeros").select(campos)
         .eq("user_id", context.userId).order("created_at", { ascending: true });
-      data = antigo.data;
+      data = antigo.data?.map((n) => ({ ...n, nome: null })) ?? null;
       error = antigo.error;
     }
     if (error) throw new Error(error.message);
