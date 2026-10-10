@@ -104,7 +104,7 @@ export const buscarLead = createServerFn({ method: "POST" })
 export const salvarLead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: LeadInput) => {
-    const status = STATUS_LEAD.some((s) => s.id === i?.status) ? (i.status as string) : "novo";
+    const status = txt(i?.status, 60) ?? "novo";
     return {
       id: typeof i?.id === "string" && /^[0-9a-f-]{36}$/i.test(i.id) ? i.id : null,
       nome: txt(i?.nome, 120),
@@ -139,4 +139,44 @@ export const excluirLead = createServerFn({ method: "POST" })
     const { error } = await chatDb.from("leads").delete().eq("id", data.id).eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export type StatusLead = { id: string; nome: string };
+
+const AVISO_ESTRUTURA =
+  "A tabela de estrutura de leads ainda não existe no banco externo. Rode o SQL docs/migrations/20261010_leads_estrutura.sql.";
+
+/** Etiquetas (status) configuradas pelo usuário; usa o padrão quando ainda não houver configuração. */
+export const obterEstruturaLeads = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const chatDb = await db();
+    const { data, error } = await chatDb
+      .from("leads_estrutura")
+      .select("status")
+      .eq("user_id", context.userId)
+      .maybeSingle<{ status: StatusLead[] }>();
+    if (error && !tabelaAusente(error)) throw new Error(error.message);
+    const lista = Array.isArray(data?.status) && data.status.length ? data.status : STATUS_LEAD.map((s) => ({ ...s }));
+    return { status: lista as StatusLead[] };
+  });
+
+export const salvarEstruturaLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { status: StatusLead[] }) => {
+    const vistos = new Set<string>();
+    const status = (Array.isArray(i?.status) ? i.status : [])
+      .map((s) => ({ id: txt(s?.id, 60) ?? "", nome: txt(s?.nome, 40) ?? "" }))
+      .filter((s) => s.id && s.nome && !vistos.has(s.id) && vistos.add(s.id))
+      .slice(0, 30);
+    if (!status.length) throw new Error("Mantenha pelo menos uma etiqueta.");
+    return { status };
+  })
+  .handler(async ({ data, context }) => {
+    const chatDb = await db();
+    const { error } = await chatDb
+      .from("leads_estrutura")
+      .upsert({ user_id: context.userId, status: data.status, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) throw new Error(tabelaAusente(error) ? AVISO_ESTRUTURA : error.message);
+    return data;
   });
