@@ -13,3 +13,4 @@
 - Collaborators: the external auth middleware maps a member login to the owner account (context.userId = owner), so all data stays scoped to the owner; module visibility uses src/lib/equipe.ts. Why: one account, many staff logins.
 - WhatsApp flows run in the webhook before the AI (src/lib/whatsapp-fluxos.server.ts); per-conversation state lives in whatsapp_fluxo_execucoes and restarts only after "Encerrar atendimento". Why: deterministic routing first, AI as fallback.
 - Leads live in the external DB table `leads` (src/lib/leads.functions.ts) and are created from one shared LeadDialog used by WhatsApp, Ligação and Reunião. Why: one popup, prefilled per channel.
+- WhatsApp number aliases are stored locally in external `whatsapp_numeros.nome` and omitted from Meta sync upserts; template number filters resolve the owner's WABA server-side. Why: preserve user labels and respect Meta's account-level template ownership.

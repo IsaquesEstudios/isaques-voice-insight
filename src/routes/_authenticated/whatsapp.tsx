@@ -1,5 +1,6 @@
 import { LeadDialog } from "@/components/leads/lead-dialog";
-import { UserPlus } from "lucide-react";
+import { MoreVertical, UserPlus } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
@@ -921,20 +922,100 @@ function WhatsappPage() {
   const possuiIa = Boolean(numeroSelecionado?.whatsapp_ai_agent_id);
   const rotuloNumero = (phoneNumberId: string) => {
     const n = listaNumeros.find((x) => x.phone_number_id === phoneNumberId);
-    return n?.display_phone_number ?? n?.verified_name ?? "Número";
+    return n?.nome?.trim() || n?.display_phone_number || n?.phone_number_id || "Número";
   };
   const filtradas = lista;
 
+  const acoesAtendimento = (<>
+<AlertDialog>
+                       <AlertDialogTrigger asChild>
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
+                           title="Encerrar atendimento"
+                           aria-label="Encerrar atendimento"
+                           disabled={encerrarMutation.isPending}
+                         >
+                           {encerrarMutation.isPending ? <Loader2 className="animate-spin" /> : <CircleCheck />}
+                           <span>Finalizar</span>
+                         </Button>
+                       </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Encerrar este atendimento?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            O cliente receberá uma mensagem informando que o atendimento foi encerrado, com o nome do atendente e a área. Se ele escrever de novo, a IA volta a atender.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => encerrarMutation.mutate()}>Encerrar</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                    {possuiIa ? (
+                      <Button
+                        variant={conversaSelecionada?.manual_takeover ? "default" : "destructive"}
+                        size="sm"
+                        className={`h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm ${conversaSelecionada?.manual_takeover ? "bg-success text-success-foreground hover:bg-success/90" : ""}`}
+                        title={
+                          conversaSelecionada?.manual_takeover
+                            ? "Clique para ativar a IA"
+                            : "Clique para desativar a IA"
+                        }
+                        aria-label={
+                          conversaSelecionada?.manual_takeover ? "Ativar IA" : "Desativar IA"
+                        }
+                        disabled={atendimentoMutation.isPending}
+                        onClick={() => atendimentoMutation.mutate(!conversaSelecionada?.manual_takeover)}
+                      >
+                        {atendimentoMutation.isPending ? (
+                          <Loader2 className="animate-spin" />
+                        ) : conversaSelecionada?.manual_takeover ? (
+                          <UserRound />
+                        ) : (
+                          <Bot />
+                        )}
+                        <span>{conversaSelecionada?.manual_takeover ? "IA: ON" : "IA: OFF"}</span>
+                      </Button>
+                    ) : null}
+                    
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Opções da conversa" title="Opções da conversa">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setLeadAberto(true)}>
+                            <UserPlus className="mr-2 h-4 w-4" />Adicionar lead
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+  </>);
+
   return (
     <DashboardShell>
+<LeadDialog
+                       open={leadAberto}
+                       onOpenChange={setLeadAberto}
+                       inicial={{
+                         nome: conversaSelecionada?.contato_nome ?? "",
+                         whatsapp: conversaSelecionada?.contato_wa_id ?? "",
+                         telefone: conversaSelecionada?.contato_wa_id ?? "",
+                         origem: "whatsapp",
+                       }}
+                     />
       <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-3">
         {listaNumeros.length > 0 ? (
-          <div className="flex items-center gap-2 overflow-x-auto border-b border-border/60 pb-3 pt-2">
+          <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/60 pb-3 pt-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-2">
             {[...listaNumeros]
               .sort((a, b) => Number(b.phone_number_id === fixado) - Number(a.phone_number_id === fixado))
               .map((numero) => {
               const ativo = numeroFiltro === numero.phone_number_id;
-              const rotulo = numero.display_phone_number ?? numero.verified_name ?? "Número";
+              const rotulo = rotuloNumero(numero.phone_number_id);
               const qtd = naoLidas.data?.porNumero?.[numero.phone_number_id] ?? 0;
               const eFixo = fixado === numero.phone_number_id;
 
@@ -973,6 +1054,8 @@ function WhatsappPage() {
                 </div>
               );
             })}
+            </div>
+            {selecionada ? <div className="hidden shrink-0 items-center gap-2 md:flex">{acoesAtendimento}</div> : null}
           </div>
         ) : null}
         <div className="grid flex-1 gap-4 lg:grid-cols-[320px_1fr]">
@@ -1178,7 +1261,7 @@ function WhatsappPage() {
             <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-10rem)] md:min-h-[560px]">
               {selecionada ? (
                 <>
-                  <div className="grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/60 bg-card px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
+                  <div className="flex min-h-16 flex-wrap justify-between items-center gap-2 border-b border-border/60 bg-card px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
                     <Button
                       type="button"
                       size="icon"
@@ -1195,7 +1278,7 @@ function WhatsappPage() {
                       nome={conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id ?? ""}
                       telefone={conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                     >
-                    <button type="button" className="min-w-0 text-left" title="Ver dados do contato">
+                    <button type="button" className="min-w-0 flex-1 text-left" title="Ver dados do contato">
                       <p className="truncate text-sm font-semibold hover:underline">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
@@ -1205,82 +1288,7 @@ function WhatsappPage() {
                       ) : null}
                     </button>
                     </DadosContatoDialog>
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                     <Button
-                       variant="outline"
-                       size="sm"
-                       className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
-                       title="Salvar como lead"
-                       aria-label="Salvar como lead"
-                       onClick={() => setLeadAberto(true)}
-                     >
-                       <UserPlus />
-                       <span className="hidden sm:inline">Lead</span>
-                     </Button>
-                     <LeadDialog
-                       open={leadAberto}
-                       onOpenChange={setLeadAberto}
-                       inicial={{
-                         nome: conversaSelecionada?.contato_nome ?? "",
-                         whatsapp: conversaSelecionada?.contato_wa_id ?? "",
-                         telefone: conversaSelecionada?.contato_wa_id ?? "",
-                         origem: "whatsapp",
-                       }}
-                     />
-                     <AlertDialog>
-                       <AlertDialogTrigger asChild>
-                         <Button
-                           variant="outline"
-                           size="sm"
-                           className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
-                           title="Encerrar atendimento"
-                           aria-label="Encerrar atendimento"
-                           disabled={encerrarMutation.isPending}
-                         >
-                           {encerrarMutation.isPending ? <Loader2 className="animate-spin" /> : <CircleCheck />}
-                           <span>Finalizar</span>
-                         </Button>
-                       </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Encerrar este atendimento?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            O cliente receberá uma mensagem informando que o atendimento foi encerrado, com o nome do atendente e a área. Se ele escrever de novo, a IA volta a atender.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => encerrarMutation.mutate()}>Encerrar</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                    {possuiIa ? (
-                      <Button
-                        variant={conversaSelecionada?.manual_takeover ? "default" : "destructive"}
-                        size="sm"
-                        className={`h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm ${conversaSelecionada?.manual_takeover ? "bg-success text-success-foreground hover:bg-success/90" : ""}`}
-                        title={
-                          conversaSelecionada?.manual_takeover
-                            ? "Clique para ativar a IA"
-                            : "Clique para desativar a IA"
-                        }
-                        aria-label={
-                          conversaSelecionada?.manual_takeover ? "Ativar IA" : "Desativar IA"
-                        }
-                        disabled={atendimentoMutation.isPending}
-                        onClick={() => atendimentoMutation.mutate(!conversaSelecionada?.manual_takeover)}
-                      >
-                        {atendimentoMutation.isPending ? (
-                          <Loader2 className="animate-spin" />
-                        ) : conversaSelecionada?.manual_takeover ? (
-                          <UserRound />
-                        ) : (
-                          <Bot />
-                        )}
-                        <span>{conversaSelecionada?.manual_takeover ? "IA: ON" : "IA: OFF"}</span>
-                      </Button>
-                    ) : null}
-                    </div>
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:hidden">{acoesAtendimento}</div>
                   </div>
                   <div className="min-h-0 flex-1">
                     <Virtuoso

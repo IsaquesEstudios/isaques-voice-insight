@@ -11,7 +11,9 @@ import {
   Plus,
   Server,
   UserPlus,
+  MoreVertical,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LeadDialog } from "@/components/leads/lead-dialog";
 import { toast } from "sonner";
 
@@ -53,6 +55,8 @@ export const Route = createFileRoute("/_authenticated/ligacao")({
       { name: "description", content: "Gerencie suas linhas SIP e dispare ligações com a IA." },
       { property: "og:title", content: "Ligação — Omniasyn" },
       { property: "og:description", content: "Gerencie suas linhas SIP e dispare ligações com a IA." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: LigacaoPage,
@@ -349,9 +353,10 @@ function LigacaoPage() {
               )}
             </div>
 
+            <div className="flex items-center justify-between gap-2">
             <Button
               size="lg"
-              className="w-full"
+              className="min-w-0 flex-1"
               onClick={() => ligar.mutate()}
               disabled={!destinoValido || !linhaId || ligar.isPending}
             >
@@ -368,15 +373,17 @@ function LigacaoPage() {
               )}
             </Button>
 
-            <Button
-              variant="outline"
-              className="w-full"
-              disabled={!destinoValido}
-              onClick={() => setLeadAberto(true)}
-            >
-              <UserPlus className="mr-2 h-4 w-4" />
-              Salvar contato da ligação como lead
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Opções da ligação" title="Opções da ligação"><MoreVertical className="h-4 w-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={!destinoValido} onSelect={() => setLeadAberto(true)}>
+                  <UserPlus className="mr-2 h-4 w-4" />Adicionar lead
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            </div>
             <LeadDialog
               open={leadAberto}
               onOpenChange={setLeadAberto}

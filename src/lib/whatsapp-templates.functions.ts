@@ -68,12 +68,26 @@ export type ComponenteTemplate = {
 
 export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: { phoneNumberId?: string } | undefined) =>
+    z.object({ phoneNumberId: z.string().min(1).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ context, data }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
-    const { data: contas } = await supabaseAdmin
+    let wabaId: string | undefined;
+    if (data.phoneNumberId) {
+      const { data: numero, error } = await supabaseAdmin.from("whatsapp_numeros")
+        .select("waba_id").eq("phone_number_id", data.phoneNumberId)
+        .eq("user_id", context.userId).maybeSingle();
+      if (error || !numero) throw new Error("Número não encontrado nesta conta.");
+      wabaId = numero.waba_id;
+    }
+    let consulta = supabaseAdmin
       .from("whatsapp_accounts")
       .select("waba_id, access_token")
       .eq("user_id", context.userId);
+    if (wabaId) consulta = consulta.eq("waba_id", wabaId);
+    const { data: contas, error: contasError } = await consulta;
+    if (contasError) throw new Error("Não foi possível consultar as contas do WhatsApp.");
 
     const resultado: {
       wabaId: string;
@@ -87,12 +101,18 @@ export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
     }[] = [];
 
     for (const conta of contas ?? []) {
-      if (!conta.access_token) continue;
-      const res = await fetch(
-        `${GRAPH}/${conta.waba_id}/message_templates?limit=200&fields=id,name,language,category,status,rejected_reason,components`,
+      if (!conta.access_token) {
+        if (wabaId) throw new Error("Conecte o WhatsApp novamente para consultar os modelos.");
+        continue;
+      }
+      let cursor: string | undefined;
+      do {
+        const res = await fetch(
+        `${GRAPH}/${conta.waba_id}/message_templates?limit=200&fields=id,name,language,category,status,rejected_reason,components${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
         { headers: { Authorization: `Bearer ${conta.access_token}` } },
       );
       const json = (await res.json()) as {
+        paging?: { next?: string; cursors?: { after?: string } };
         data?: {
           id: string;
           name: string;
@@ -103,7 +123,7 @@ export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
           components?: ComponenteTemplate[];
         }[];
       };
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error("A Meta não liberou a consulta dos modelos. Atualize a conexão do WhatsApp e tente novamente.");
       for (const t of json.data ?? []) {
         resultado.push({
           wabaId: conta.waba_id,
@@ -116,6 +136,9 @@ export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
           components: t.components ?? [],
         });
       }
+      const proximo = json.paging?.next ? json.paging.cursors?.after : undefined;
+      cursor = proximo !== cursor ? proximo : undefined;
+      } while (cursor);
     }
     return resultado;
   });

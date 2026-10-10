@@ -34,15 +34,23 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
-    const { data, error } = await supabaseAdmin
+    const campos = "id, waba_id, phone_number_id, display_phone_number, verified_name, status, whatsapp_ai_agent_id";
+    let { data, error } = await supabaseAdmin
       .from("whatsapp_numeros")
-      .select("id, waba_id, phone_number_id, display_phone_number, verified_name, status, whatsapp_ai_agent_id")
+      .select(`${campos}, nome`)
       .eq("user_id", context.userId)
       .order("created_at", { ascending: true });
+    // Mantém a lista disponível antes de aplicar a migração no banco externo.
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      const antigo = await supabaseAdmin.from("whatsapp_numeros").select(campos)
+        .eq("user_id", context.userId).order("created_at", { ascending: true });
+      data = antigo.data?.map((n) => ({ ...n, nome: null })) ?? null;
+      error = antigo.error;
+    }
     if (error) throw new Error(error.message);
     const lista = (data ?? []) as {
       id: string; waba_id: string; phone_number_id: string; display_phone_number: string | null;
-      verified_name: string | null; status: string; whatsapp_ai_agent_id: string | null;
+      verified_name: string | null; status: string; whatsapp_ai_agent_id: string | null; nome?: string | null;
     }[];
     if (lista.length === 0) return lista;
 
@@ -76,6 +84,29 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
       }
     }
     return lista;
+  });
+
+export const salvarNomeNumeroWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; nome: string }) => {
+    if (!input?.id || typeof input.nome !== "string" || input.nome.trim().length > 100) {
+      throw new Error("Informe um nome com até 100 caracteres.");
+    }
+    return { id: input.id, nome: input.nome.trim() || null };
+  })
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero, error } = await chatDb.from("whatsapp_numeros")
+      .update({ nome: data.nome }).eq("id", data.id).eq("user_id", context.userId)
+      .select("id").maybeSingle();
+    if (error) {
+      if (error.code === "42703" || error.code === "PGRST204") {
+        throw new Error("Aplique a atualização de nomes no banco externo antes de salvar.");
+      }
+      throw new Error("Não foi possível salvar o nome do número.");
+    }
+    if (!numero) throw new Error("Número não encontrado nesta conta.");
+    return { ok: true };
   });
 
 /** Ativa (registra) um número já verificado que está offline na Meta. */
@@ -340,6 +371,7 @@ type ConectarInput = {
   code: string;
   wabaId?: string | null;
   phoneNumberId?: string | null;
+  nome?: string;
 };
 
 /** Troca o código do Cadastro Incorporado por um token e salva os números da conta. */
@@ -347,7 +379,10 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: ConectarInput) => {
     if (!input?.code) throw new Error("Código de autorização ausente.");
-    return input;
+    if (input.nome !== undefined && (typeof input.nome !== "string" || input.nome.trim().length > 100)) {
+      throw new Error("Informe um nome com até 100 caracteres.");
+    }
+    return { ...input, nome: input.nome?.trim() };
   })
   .handler(async ({ data, context }) => {
     const appId = process.env["META_APP_ID"];
@@ -478,7 +513,7 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("whatsapp_numeros").upsert(
       lista.map((n) => ({
         user_id: context.userId,
-        waba_id: wabaId!,
+        waba_id: wabaId,
         phone_number_id: n.id,
         display_phone_number: n.display_phone_number ?? null,
         verified_name: n.verified_name ?? null,
@@ -488,7 +523,18 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     );
     if (error) throw new Error(error.message);
 
-    return { ok: true, total: lista.length, aviso: null };
+    let aviso: string | null = null;
+    if (data.nome) {
+      const escolhido = lista.find((n) => n.id === data.phoneNumberId) ?? (lista.length === 1 ? lista[0] : undefined);
+      if (escolhido) {
+        const { error: nomeError } = await supabaseAdmin.from("whatsapp_numeros")
+          .update({ nome: data.nome }).eq("phone_number_id", escolhido.id).eq("user_id", context.userId);
+        if (nomeError) aviso = "Número conectado, mas o nome não foi salvo. Aplique a atualização de nomes no banco externo e salve o nome na página Números.";
+      } else {
+        aviso = "Números conectados. Defina o nome de cada um na página Números.";
+      }
+    }
+    return { ok: true, total: lista.length, aviso };
 
 
   });
