@@ -264,6 +264,16 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
   const speaking = useIsSpeaking(participant);
   const name = participant.name || participant.identity;
   const isHostTile = !isScreen && participantRole(participant) === "host";
+  const [leadAberto, setLeadAberto] = useState(false);
+  const podeSalvarLead = !!hostControls && !isSelf && !isScreen;
+  const emailParticipante = (() => {
+    try {
+      const e = JSON.parse(participant.metadata ?? "{}").email;
+      return typeof e === "string" ? e : "";
+    } catch {
+      return "";
+    }
+  })();
 
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -295,6 +305,9 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
   }, [onRatio, trackRef]);
 
   return (
+    <>
+    <ContextMenu>
+    <ContextMenuTrigger asChild disabled={!podeSalvarLead}>
     <div
       ref={rootRef}
       className={`group relative h-full w-full overflow-hidden rounded-lg bg-muted ring-2 transition-shadow ${
