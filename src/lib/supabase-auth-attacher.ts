@@ -12,7 +12,7 @@ export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
       const renovada = await client.auth.refreshSession();
       if (renovada.error || !renovada.data.session) {
         await client.auth.signOut();
-        if (typeof window !== "undefined") window.location.assign("/auth");
+        if (typeof window !== "undefined") window.location.assign("/");
       }
       data = { session: renovada.data.session } as typeof data;
     }
@@ -29,7 +29,7 @@ export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
         const renovada = await client.auth.refreshSession().catch(() => null);
         if (!renovada || renovada.error || !renovada.data.session) {
           await client.auth.signOut().catch(() => {});
-          window.location.assign("/auth");
+          window.location.assign("/");
           return new Promise<never>(() => {});
         }
       }
