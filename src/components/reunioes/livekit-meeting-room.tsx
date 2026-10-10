@@ -1,3 +1,6 @@
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { LeadDialog } from "@/components/leads/lead-dialog";
+import { UserPlus } from "lucide-react";
 import {
   Component,
   useCallback,
@@ -388,11 +391,33 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
                   ? "Remover permissão de apresentar"
                   : "Permitir apresentar"}
               </DropdownMenuItem>
+              {podeSalvarLead && (
+                <DropdownMenuItem onClick={() => setLeadAberto(true)}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Salvar como lead
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       )}
     </div>
+    </ContextMenuTrigger>
+    <ContextMenuContent>
+      <ContextMenuItem onSelect={() => setLeadAberto(true)}>
+        <UserPlus className="mr-2 h-4 w-4" />
+        Salvar {name} como lead
+      </ContextMenuItem>
+    </ContextMenuContent>
+    </ContextMenu>
+    {podeSalvarLead && (
+      <LeadDialog
+        open={leadAberto}
+        onOpenChange={setLeadAberto}
+        inicial={{ nome: name, email: emailParticipante, origem: "reuniao" }}
+      />
+    )}
+    </>
   );
 }
 
