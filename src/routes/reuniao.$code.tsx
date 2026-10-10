@@ -42,6 +42,7 @@ export const Route = createFileRoute("/reuniao/$code")({
 function GuestMeetingPage() {
   const { code } = Route.useParams();
   const [displayName, setDisplayName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
   const [session, setSession] = useState<MeetingSession | null>(null);
   const [ended, setEnded] = useState(false);
   const [busy, setBusy] = useState(false);
