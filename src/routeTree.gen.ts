@@ -22,6 +22,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
 import { Route as AuthenticatedGanheConoscoRouteImport } from './routes/_authenticated/ganhe-conosco'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
+import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
 import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
@@ -103,6 +104,11 @@ const AuthenticatedGanheConoscoRoute =
 const AuthenticatedHistoricoRoute = AuthenticatedHistoricoRouteImport.update({
   id: '/historico',
   path: '/historico',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLeadsRoute = AuthenticatedLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLigacaoRoute = AuthenticatedLigacaoRouteImport.update({
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/equipe': typeof AuthenticatedEquipeRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
+  '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/equipe': typeof AuthenticatedEquipeRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
+  '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/_authenticated/equipe': typeof AuthenticatedEquipeRoute
   '/_authenticated/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
+  '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
   '/_authenticated/reunioes': typeof AuthenticatedReunioesRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/equipe'
     | '/ganhe-conosco'
     | '/historico'
+    | '/leads'
     | '/ligacao'
     | '/reunioes'
     | '/whatsapp'
@@ -313,6 +323,7 @@ export interface FileRouteTypes {
     | '/equipe'
     | '/ganhe-conosco'
     | '/historico'
+    | '/leads'
     | '/ligacao'
     | '/reunioes'
     | '/whatsapp'
@@ -342,6 +353,7 @@ export interface FileRouteTypes {
     | '/_authenticated/equipe'
     | '/_authenticated/ganhe-conosco'
     | '/_authenticated/historico'
+    | '/_authenticated/leads'
     | '/_authenticated/ligacao'
     | '/_authenticated/reunioes'
     | '/_authenticated/whatsapp'
@@ -463,6 +475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoricoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/leads': {
+      id: '/_authenticated/leads'
+      path: '/leads'
+      fullPath: '/leads'
+      preLoaderRoute: typeof AuthenticatedLeadsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ligacao': {
       id: '/_authenticated/ligacao'
       path: '/ligacao'
@@ -575,6 +594,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEquipeRoute: typeof AuthenticatedEquipeRoute
   AuthenticatedGanheConoscoRoute: typeof AuthenticatedGanheConoscoRoute
   AuthenticatedHistoricoRoute: typeof AuthenticatedHistoricoRoute
+  AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
   AuthenticatedReunioesRoute: typeof AuthenticatedReunioesRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
@@ -596,6 +616,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEquipeRoute: AuthenticatedEquipeRoute,
   AuthenticatedGanheConoscoRoute: AuthenticatedGanheConoscoRoute,
   AuthenticatedHistoricoRoute: AuthenticatedHistoricoRoute,
+  AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
   AuthenticatedReunioesRoute: AuthenticatedReunioesRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
