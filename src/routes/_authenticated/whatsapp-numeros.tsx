@@ -29,6 +29,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ativarNumeroWhatsapp,
+  alterarPinWhatsapp,
   conectarWhatsapp,
   confirmarCodigoWhatsapp,
   listarNumerosWhatsapp,
@@ -120,6 +121,10 @@ function WhatsappNumerosPage() {
   const finalizar = useServerFn(ativarNumeroWhatsapp);
   const [pinNumero, setPinNumero] = useState<string | null>(null);
   const [pin, setPin] = useState("");
+  const [esqueciPin, setEsqueciPin] = useState(false);
+  const alterarPin = useServerFn(alterarPinWhatsapp);
+  const [trocaPin, setTrocaPin] = useState<string | null>(null);
+  const [novoPin, setNovoPin] = useState("");
 
   const config = useQuery({
     queryKey: ["whatsapp-config"],
@@ -278,6 +283,16 @@ function WhatsappNumerosPage() {
     onError: (erro: Error) => toast.error(erro.message),
   });
 
+  const trocaPinMutation = useMutation({
+    mutationFn: (input: { phoneNumberId: string; pin: string }) => alterarPin({ data: input }),
+    onSuccess: () => {
+      setTrocaPin(null);
+      setNovoPin("");
+      toast.success("PIN salvo na Meta. Guarde esse número.");
+    },
+    onError: (erro: Error) => toast.error(erro.message),
+  });
+
   async function iniciarConexao() {
     const dados = config.data;
     if (!dados?.appId || !dados.configId || !dados.configurado) {
@@ -418,18 +433,6 @@ function WhatsappNumerosPage() {
                       ) : null}
                       {n.status === "conectado" ? "Conectado" : n.status === "offline" ? "Offline" : "Pendente"}
                     </Badge>
-                    {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setVerificando(n.phone_number_id);
-                          setCodigo("");
-                        }}
-                      >
-                        Verificar
-                      </Button>
-                    ) : null}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -442,16 +445,54 @@ function WhatsappNumerosPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="border-t border-border/60 pt-4">
+                  {(() => {
+                    const conectado = n.status === "conectado";
+                    const verificado = conectado || n.verification_status === "VERIFIED";
+                    const etapas = [
+                      { titulo: "Conectado à Meta", feito: true },
+                      { titulo: "Propriedade verificada", feito: verificado },
+                      { titulo: "Configuração finalizada", feito: conectado },
+                      { titulo: "Assistente de IA", feito: Boolean(n.whatsapp_ai_agent_id) },
+                    ];
+                    const atual = etapas.findIndex((e) => !e.feito);
+                    return (
+                      <ol className="mb-4 grid gap-2 sm:grid-cols-4">
+                        {etapas.map((e, i) => (
+                          <li key={e.titulo} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${e.feito ? "border-primary/40 text-foreground" : i === atual ? "border-primary text-foreground" : "border-border/60 text-muted-foreground"}`}>
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+                              {e.feito ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
+                            </span>
+                            <span>{e.titulo}{!e.feito && i === atual ? " · próximo passo" : ""}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    );
+                  })()}
+                  {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
+                    <Alert className="mb-4">
+                      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                        <span>Passo 2: confirme que o número é seu com um código por SMS ou ligação.</span>
+                        <Button size="sm" onClick={() => { setVerificando(n.phone_number_id); setCodigo(""); }}>Verificar número</Button>
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
                   {n.status !== "conectado" && n.verification_status === "VERIFIED" ? (
                     <Alert className="mb-4">
                       <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                        <span>Número verificado. Falta só concluir a configuração com a Meta.</span>
+                        <span>Passo 3: número verificado. Falta só concluir a configuração com a Meta.</span>
                         <Button size="sm" disabled={finalizarMutation.isPending} onClick={() => finalizarMutation.mutate({ phoneNumberId: n.phone_number_id })}>
                           {finalizarMutation.isPending && finalizarMutation.variables?.phoneNumberId === n.phone_number_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                           Finalizar configuração
                         </Button>
                       </AlertDescription>
                     </Alert>
+                  ) : null}
+                  {n.status === "conectado" ? (
+                    <div className="mb-4 flex justify-end">
+                      <Button variant="outline" size="sm" onClick={() => { setTrocaPin(n.phone_number_id); setNovoPin(""); }}>
+                        <ShieldCheck className="mr-2 h-4 w-4" />Criar ou trocar PIN
+                      </Button>
+                    </div>
                   ) : null}
                   <div className="space-y-1.5">
                     <Label>Assistente de IA</Label>
@@ -515,18 +556,54 @@ function WhatsappNumerosPage() {
           <DialogFooter><Button disabled={nomeMutation.isPending} onClick={() => { if (edicaoNome) nomeMutation.mutate(edicaoNome); }}>Salvar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(pinNumero)} onOpenChange={(aberto) => { if (!aberto && !finalizarMutation.isPending) { setPinNumero(null); setPin(""); } }}>
+      <Dialog open={Boolean(pinNumero)} onOpenChange={(aberto) => { if (!aberto && !finalizarMutation.isPending) { setPinNumero(null); setPin(""); setEsqueciPin(false); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>PIN de confirmação em duas etapas</DialogTitle>
-            <DialogDescription>Este número já tem um PIN de 6 dígitos na Meta. Digite-o para concluir a configuração.</DialogDescription>
+            <DialogTitle>{esqueciPin ? "Redefinir PIN na Meta" : "PIN de confirmação em duas etapas"}</DialogTitle>
+            <DialogDescription>
+              {esqueciPin ? "Só a Meta consegue apagar um PIN esquecido. Siga os passos abaixo e depois volte aqui." : "Este número já tem um PIN de 6 dígitos na Meta. Digite-o para concluir a configuração."}
+            </DialogDescription>
           </DialogHeader>
-          <Label htmlFor="pin-numero">PIN</Label>
-          <Input id="pin-numero" inputMode="numeric" maxLength={6} placeholder="000000" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
-          <p className="text-xs text-muted-foreground">Não lembra o PIN? Redefina em Gerenciador do WhatsApp da Meta &gt; seu número &gt; Confirmação em duas etapas.</p>
+          {esqueciPin ? (
+            <ol className="list-decimal space-y-2 pl-5 text-sm">
+              <li>Abra o Gerenciador do WhatsApp da Meta (botão abaixo).</li>
+              <li>Clique em <strong>Números de telefone</strong> e escolha este número.</li>
+              <li>Abra <strong>Confirmação em duas etapas</strong> e desative ou troque o PIN.</li>
+              <li>Se a Meta não deixar, clique em <strong>Fale conosco</strong> e peça a redefinição.</li>
+              <li>Volte aqui e clique em <strong>Finalizar configuração</strong> de novo.</li>
+            </ol>
+          ) : (
+            <>
+              <Label htmlFor="pin-numero">PIN</Label>
+              <Input id="pin-numero" inputMode="numeric" maxLength={6} placeholder="000000" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+              <Button variant="link" className="h-auto justify-start p-0 text-xs" onClick={() => setEsqueciPin(true)}>Esqueci meu PIN</Button>
+            </>
+          )}
           <DialogFooter>
-            <Button disabled={pin.length !== 6 || finalizarMutation.isPending} onClick={() => pinNumero && finalizarMutation.mutate({ phoneNumberId: pinNumero, pin })}>
-              {finalizarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Concluir
+            {esqueciPin ? (
+              <>
+                <Button variant="outline" onClick={() => setEsqueciPin(false)}>Voltar</Button>
+                <Button asChild><a href="https://business.facebook.com/wa/manage/phone-numbers/" target="_blank" rel="noreferrer">Abrir Gerenciador da Meta</a></Button>
+              </>
+            ) : (
+              <Button disabled={pin.length !== 6 || finalizarMutation.isPending} onClick={() => pinNumero && finalizarMutation.mutate({ phoneNumberId: pinNumero, pin })}>
+                {finalizarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Concluir
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(trocaPin)} onOpenChange={(aberto) => { if (!aberto && !trocaPinMutation.isPending) { setTrocaPin(null); setNovoPin(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Criar ou trocar PIN</DialogTitle>
+            <DialogDescription>Escolha um PIN de 6 dígitos e guarde-o. A Meta pode pedir esse PIN se o número for reconectado.</DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="novo-pin">Novo PIN</Label>
+          <Input id="novo-pin" inputMode="numeric" maxLength={6} placeholder="000000" value={novoPin} onChange={(e) => setNovoPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          <DialogFooter>
+            <Button disabled={novoPin.length !== 6 || trocaPinMutation.isPending} onClick={() => trocaPin && trocaPinMutation.mutate({ phoneNumberId: trocaPin, pin: novoPin })}>
+              {trocaPinMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar PIN
             </Button>
           </DialogFooter>
         </DialogContent>
