@@ -515,6 +515,22 @@ function WhatsappNumerosPage() {
           <DialogFooter><Button disabled={nomeMutation.isPending} onClick={() => { if (edicaoNome) nomeMutation.mutate(edicaoNome); }}>Salvar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={Boolean(pinNumero)} onOpenChange={(aberto) => { if (!aberto && !finalizarMutation.isPending) { setPinNumero(null); setPin(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>PIN de confirmação em duas etapas</DialogTitle>
+            <DialogDescription>Este número já tem um PIN de 6 dígitos na Meta. Digite-o para concluir a configuração.</DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="pin-numero">PIN</Label>
+          <Input id="pin-numero" inputMode="numeric" maxLength={6} placeholder="000000" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          <p className="text-xs text-muted-foreground">Não lembra o PIN? Redefina em Gerenciador do WhatsApp da Meta &gt; seu número &gt; Confirmação em duas etapas.</p>
+          <DialogFooter>
+            <Button disabled={pin.length !== 6 || finalizarMutation.isPending} onClick={() => pinNumero && finalizarMutation.mutate({ phoneNumberId: pinNumero, pin })}>
+              {finalizarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Concluir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={Boolean(verificando)}
         onOpenChange={(aberto) => {
