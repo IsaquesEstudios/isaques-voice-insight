@@ -119,6 +119,7 @@ function WhatsappNumerosPage() {
   const [codigo, setCodigo] = useState("");
   const sessaoRef = useRef<{ wabaId?: string; phoneNumberId?: string }>({});
   const [diagnostico, setDiagnostico] = useState<string | null>(null);
+  const desativarPin = useServerFn(desativarPinWhatsapp);
   const finalizar = useServerFn(ativarNumeroWhatsapp);
   const [pinNumero, setPinNumero] = useState<string | null>(null);
   const [pin, setPin] = useState("");
