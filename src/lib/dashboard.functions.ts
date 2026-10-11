@@ -79,39 +79,29 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     const startIso = start.toISOString();
     const last24HoursIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: profile } = await chatDb
-      .from("profiles")
-      .select("timezone")
-      .eq("id", context.userId)
-      .maybeSingle();
-    const timezone = typeof profile?.timezone === "string" ? profile.timezone : "America/Sao_Paulo";
-    const localDay = (value: string | Date) => {
+    const livePromise: Promise<Set<string>> = (async () => {
       try {
-        return new Intl.DateTimeFormat("en-CA", {
-          timeZone: timezone,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date(value));
+        const { getLivekitEnv, listLivekitRoomNames } = await import("@/lib/livekit.server");
+        return await Promise.race([
+          listLivekitRoomNames(getLivekitEnv()),
+          new Promise<Set<string>>((resolve) => setTimeout(() => resolve(new Set()), 1500)),
+        ]);
       } catch {
-        return new Intl.DateTimeFormat("en-CA", {
-          timeZone: "America/Sao_Paulo",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date(value));
+        return new Set<string>();
       }
-    };
-    const todayKey = localDay(now);
+    })();
 
     const [
+      profileResult,
       numbersResult,
       conversationsResult,
       messagesResult,
       campaignsResult,
       meetingsResult,
       transcriptsResult,
+      activeMeetingCodes,
     ] = await Promise.all([
+      chatDb.from("profiles").select("timezone").eq("id", context.userId).maybeSingle(),
       chatDb
         .from("whatsapp_numeros")
         .select("id, status, whatsapp_ai_agent_id")
@@ -124,7 +114,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         .limit(1000),
       chatDb
         .from("whatsapp_mensagens")
-        .select("id, direcao, criado_em")
+        .select("criado_em")
         .eq("user_id", context.userId)
         .gte("criado_em", startIso)
         .order("criado_em", { ascending: false })
@@ -146,7 +136,28 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         .select("nome_sala")
         .eq("user_id", context.userId)
         .limit(1000),
+      livePromise,
     ]);
+    const profile = profileResult.data;
+    const timezone = typeof profile?.timezone === "string" ? profile.timezone : "America/Sao_Paulo";
+    const localDay = (value: string | Date) => {
+      try {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: timezone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(value));
+      } catch {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Sao_Paulo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(value));
+      }
+    };
+    const todayKey = localDay(now);
 
     const numbers = (numbersResult.data ?? []) as Array<{
       id: string;
@@ -161,11 +172,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       ultima_em: string;
       nao_lidas: number;
     }>;
-    const messages = (messagesResult.data ?? []) as Array<{
-      id: string;
-      direcao: string;
-      criado_em: string;
-    }>;
+    const messages = (messagesResult.data ?? []) as Array<{ criado_em: string }>;
     const campaigns = (campaignsResult.data ?? []) as Array<{
       id: string;
       nome: string;
@@ -200,14 +207,6 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     const scheduledMeetings = meetings
       .filter((meeting) => meeting.scheduled_at && !meeting.ended_at && meeting.scheduled_at > now.toISOString())
       .sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
-    let activeMeetingCodes = new Set<string>();
-    try {
-      const { getLivekitEnv, listLivekitRoomNames } = await import("@/lib/livekit.server");
-      activeMeetingCodes = await listLivekitRoomNames(getLivekitEnv());
-    } catch {
-      activeMeetingCodes = new Set();
-    }
-
     const chartMap = new Map<string, DashboardChannelPoint>();
     for (let offset = 0; offset < data.days; offset += 1) {
       const date = new Date(start);

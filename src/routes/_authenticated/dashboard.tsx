@@ -45,6 +45,7 @@ function DashboardPage() {
     queryKey: ["dashboard-overview", rangeDays],
     queryFn: () => overviewFn({ data: { days: rangeDays } }),
     staleTime: 60_000,
+    placeholderData: (previous) => previous,
     refetchInterval: 60_000,
   });
   const data = overview.data;
