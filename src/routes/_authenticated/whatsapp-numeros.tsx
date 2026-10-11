@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, Hash, Loader2, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Hash, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -34,8 +34,6 @@ import {
   obterConfigWhatsapp,
   removerNumeroWhatsapp,
   reenviarCodigoWhatsapp,
-  ativarNumeroWhatsapp,
-  sincronizarNumerosWhatsapp,
   salvarNomeNumeroWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { bindWhatsappNumberAgent, listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
@@ -104,16 +102,15 @@ function WhatsappNumerosPage() {
   const carregarNumeros = useServerFn(listarNumerosWhatsapp);
   const conectar = useServerFn(conectarWhatsapp);
   const remover = useServerFn(removerNumeroWhatsapp);
-  const sincronizar = useServerFn(sincronizarNumerosWhatsapp);
   const enviarCodigo = useServerFn(reenviarCodigoWhatsapp);
   const confirmarCodigo = useServerFn(confirmarCodigoWhatsapp);
-  const ativarNumero = useServerFn(ativarNumeroWhatsapp);
   const carregarAssistentes = useServerFn(listWhatsappAiAgents);
   const vincularAssistente = useServerFn(bindWhatsappNumberAgent);
   const salvarNome = useServerFn(salvarNomeNumeroWhatsapp);
   const [nomeNovo, setNomeNovo] = useState("");
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [edicaoNome, setEdicaoNome] = useState<{ id: string; nome: string } | null>(null);
+  const [excluindo, setExcluindo] = useState<{ id: string; nome: string } | null>(null);
   const [abrindo, setAbrindo] = useState(false);
   const [verificando, setVerificando] = useState<string | null>(null);
   const [codigo, setCodigo] = useState("");
@@ -210,6 +207,7 @@ function WhatsappNumerosPage() {
     mutationFn: (id: string) => remover({ data: { id } }),
     onSuccess: () => {
       toast.success("Número e conversas removidos.");
+      setExcluindo(null);
       queryClient.invalidateQueries();
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -235,31 +233,6 @@ function WhatsappNumerosPage() {
       toast.success("Número verificado e pronto para uso.");
       setVerificando(null);
       setCodigo("");
-      queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
-    },
-    onError: (erro: Error) => toast.error(erro.message),
-  });
-
-  const ativarMutation = useMutation({
-    mutationFn: (phoneNumberId: string) => ativarNumero({ data: { phoneNumberId } }),
-    onSuccess: () => {
-      toast.success("Número ativado e pronto para uso.");
-      setVerificando(null);
-      queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
-    },
-    onError: (erro: Error) => toast.error(erro.message),
-  });
-
-  const sincronizarMutation = useMutation({
-    mutationFn: () => sincronizar({ data: {} as never }),
-    onSuccess: (r: { total: number; aviso: string | null }) => {
-      if (r.aviso) {
-        setDiagnostico(r.aviso);
-        toast.warning(r.aviso);
-      } else {
-        setDiagnostico(null);
-        toast.success(`${r.total} número(s) atualizado(s).`);
-      }
       queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -341,9 +314,9 @@ function WhatsappNumerosPage() {
 
   return (
     <DashboardShell>
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+      <div className="flex w-full min-w-0 flex-col gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 sm:flex sm:justify-between">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Números de WhatsApp
             </h1>
@@ -352,19 +325,7 @@ function WhatsappNumerosPage() {
               número — tudo pela janela oficial da Meta.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => sincronizarMutation.mutate()}
-              disabled={sincronizarMutation.isPending}
-            >
-              {sincronizarMutation.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-2 h-4 w-4" />
-              )}
-              Atualizar números
-            </Button>
+          <div className="shrink-0">
             <Button onClick={() => setCadastroAberto(true)} disabled={ocupado}>
               {ocupado ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -437,7 +398,7 @@ function WhatsappNumerosPage() {
                       ) : null}
                       {n.status === "conectado" ? "Conectado" : n.status === "offline" ? "Offline" : "Pendente"}
                     </Badge>
-                    {n.status !== "conectado" ? (
+                    {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -454,20 +415,18 @@ function WhatsappNumerosPage() {
                       size="icon"
                       aria-label="Remover número"
                       disabled={removerMutation.isPending}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Remover este número? Ele será desconectado da Meta e todas as conversas dele serão apagadas. Essa ação não pode ser desfeita."
-                          )
-                        )
-                          removerMutation.mutate(n.id);
-                      }}
+                      onClick={() => setExcluindo({ id: n.id, nome: n.nome?.trim() || n.display_phone_number || n.phone_number_id })}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="border-t border-border/60 pt-4">
+                  {n.status !== "conectado" && n.verification_status === "VERIFIED" ? (
+                    <Alert className="mb-4" variant={n.activation_error ? "destructive" : "default"}>
+                      <AlertDescription>{n.activation_error ?? "Propriedade verificada. Aguardando a ativação pela Meta."}</AlertDescription>
+                    </Alert>
+                  ) : null}
                   <div className="space-y-1.5">
                     <Label>Assistente de IA</Label>
                     <Select
@@ -498,6 +457,21 @@ function WhatsappNumerosPage() {
           </div>
         )}
       </div>
+
+      <Dialog open={Boolean(excluindo)} onOpenChange={(aberto) => { if (!aberto && !removerMutation.isPending) setExcluindo(null); }}>
+        <DialogContent onEscapeKeyDown={(event) => { if (removerMutation.isPending) event.preventDefault(); }} onPointerDownOutside={(event) => { if (removerMutation.isPending) event.preventDefault(); }}>
+          <DialogHeader>
+            <DialogTitle>Excluir número de WhatsApp?</DialogTitle>
+            <DialogDescription>O número {excluindo?.nome} será desconectado da Meta e todas as conversas, mensagens e dados vinculados a ele serão apagados. Esta ação não pode ser desfeita.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={removerMutation.isPending} onClick={() => setExcluindo(null)}>Cancelar</Button>
+            <Button variant="destructive" disabled={removerMutation.isPending} onClick={() => { if (excluindo) removerMutation.mutate(excluindo.id); }}>
+              {removerMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Excluir número
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={cadastroAberto} onOpenChange={setCadastroAberto}>
         <DialogContent>
@@ -588,14 +562,6 @@ function WhatsappNumerosPage() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
               Confirmar código
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={ativarMutation.isPending}
-              onClick={() => verificando && ativarMutation.mutate(verificando)}
-            >
-              {ativarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Já verificado? Ativar número
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 
-// Só conta como conectado quando o número foi verificado E registrado na Cloud API.
-// Número novo na mesma conta comercial vem como VERIFIED do nome, mas sem registro.
+// CONNECTED é o status operacional; VERIFIED sozinho confirma apenas a propriedade.
 function numeroAtivo(n: { code_verification_status?: string; status?: string; platform_type?: string }) {
   // CONNECTED já significa funcionando (inclui coexistência com o WhatsApp Business no celular,
   // que vem como NOT_VERIFIED/SMB mesmo enviando e recebendo normalmente).
@@ -51,6 +50,7 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
     const lista = (data ?? []) as {
       id: string; waba_id: string; phone_number_id: string; display_phone_number: string | null;
       verified_name: string | null; status: string; whatsapp_ai_agent_id: string | null; nome?: string | null;
+      verification_status?: string; activation_error?: string | null;
     }[];
     if (lista.length === 0) return lista;
 
@@ -59,30 +59,58 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
       .from("whatsapp_accounts")
       .select("waba_id, access_token")
       .eq("user_id", context.userId);
-    const reais = new Map<string, string>();
-    for (const c of (contas ?? []) as { waba_id: string; access_token: string | null }[]) {
-      if (!c.access_token) continue;
+    const reais = new Map<string, { status: string; verification_status?: string; activation_error: string | null }>();
+    await Promise.all(((contas ?? []) as { waba_id: string; access_token: string | null }[]).map(async (c) => {
+      if (!c.access_token) return;
+      const token = c.access_token;
       try {
         const r = await fetch(
           `${GRAPH}/${c.waba_id}/phone_numbers?fields=id,code_verification_status,status,platform_type`,
-          { headers: { Authorization: `Bearer ${c.access_token}` } },
+          { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) },
         );
-        if (!r.ok) continue;
+        if (!r.ok) return;
         const j = (await r.json()) as {
           data?: { id: string; code_verification_status?: string; status?: string; platform_type?: string }[];
         };
-        for (const n of j.data ?? []) reais.set(n.id, statusReal(n));
+        await Promise.all((j.data ?? []).filter((n) => lista.some((local) => local.phone_number_id === n.id && local.waba_id === c.waba_id)).map(async (n) => {
+          let activationError: string | null = null;
+          // Coexistência não usa /register. Nunca registrar sem confirmação de propriedade.
+          if (!numeroAtivo(n) && n.code_verification_status === "VERIFIED" && n.platform_type === "CLOUD_API") {
+            try {
+              const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+              const registro = await fetch(`${GRAPH}/${n.id}/register`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+                signal: AbortSignal.timeout(10_000),
+              });
+              if (!registro.ok) throw await erroMeta(registro, "A Meta não concluiu a ativação automática.");
+              const detalhe = await fetch(`${GRAPH}/${n.id}?fields=code_verification_status,status,platform_type`, {
+                headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000),
+              });
+              if (!detalhe.ok) throw new Error("A ativação foi solicitada. Aguardando confirmação do status pela Meta.");
+              Object.assign(n, await detalhe.json());
+            } catch (erro) {
+              activationError = erro instanceof Error ? erro.message : "Não foi possível concluir a ativação automática.";
+            }
+          }
+          reais.set(n.id, { status: statusReal(n), verification_status: n.code_verification_status, activation_error: activationError });
+        }));
       } catch {
         /* mantém o último status salvo */
       }
-    }
-    for (const n of lista) {
+    }));
+    await Promise.all(lista.map(async (n) => {
       const real = reais.get(n.phone_number_id);
-      if (real && real !== n.status) {
-        n.status = real;
-        await supabaseAdmin.from("whatsapp_numeros").update({ status: real }).eq("id", n.id);
+      if (real) {
+        n.verification_status = real.verification_status;
+        n.activation_error = real.activation_error;
+        if (real.status !== n.status) {
+          n.status = real.status;
+          await supabaseAdmin.from("whatsapp_numeros").update({ status: real.status }).eq("id", n.id).eq("user_id", context.userId);
+        }
       }
-    }
+    }));
     return lista;
   });
 
