@@ -203,6 +203,32 @@ export const alterarPinWhatsapp = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+/** Desativa a confirmação em duas etapas de um número enviando PIN vazio à Meta. */
+export const desativarPinWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { phoneNumberId: string }) => {
+    if (!input?.phoneNumberId) throw new Error("Número inválido.");
+    return { phoneNumberId: input.phoneNumberId };
+  })
+  .handler(async ({ data, context }) => {
+    const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("waba_id")
+      .eq("phone_number_id", data.phoneNumberId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!numero) throw new Error("Número não encontrado.");
+    const token = await tokenDaConta(context.userId, numero.waba_id);
+    const res = await fetch(`${GRAPH}/${data.phoneNumberId}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: "" }),
+    });
+    if (!res.ok) throw await erroMeta(res, "A Meta não desativou a confirmação em duas etapas deste número.");
+    return { ok: true as const };
+  });
+
 /** Rebusca na Meta os números das contas já autorizadas pelo usuário. */
 export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
