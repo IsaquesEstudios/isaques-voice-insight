@@ -1,4 +1,7 @@
 # Ajustes WhatsApp e atendimento
+- [ ] Padronizar as páginas do painel na largura disponível.
+- [ ] Atualizar números automaticamente e confirmar exclusão dentro do painel.
+- [ ] Consultar verificação da Meta e ativar números verificados automaticamente, com testes.
 - [x] Modelos filtrados pelo número selecionado, usando a conta comercial da Meta.
 - [x] Nome opcional no cadastro/edição e exibido em Números, WhatsApp e Modelos.
 - [x] Adicionar lead nos menus de três pontos do WhatsApp, ligação e reunião.
