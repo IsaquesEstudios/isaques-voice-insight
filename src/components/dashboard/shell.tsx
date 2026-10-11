@@ -25,7 +25,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           
           <ReferralClaim />
           <Topbar />
-          <main className="flex-1 p-4 md:p-6 lg:p-8">
+          <main className="min-w-0 w-full flex-1 p-4 md:p-6 lg:p-8">
             {!acesso.data && !acesso.isError ? (
               <div className="flex justify-center py-24 text-muted-foreground"><Loader2 className="animate-spin" /></div>
             ) : !liberado && !acesso.isError ? (
