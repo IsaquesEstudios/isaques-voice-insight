@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  ativarNumeroWhatsapp,
   conectarWhatsapp,
   confirmarCodigoWhatsapp,
   listarNumerosWhatsapp,
@@ -116,6 +117,9 @@ function WhatsappNumerosPage() {
   const [codigo, setCodigo] = useState("");
   const sessaoRef = useRef<{ wabaId?: string; phoneNumberId?: string }>({});
   const [diagnostico, setDiagnostico] = useState<string | null>(null);
+  const finalizar = useServerFn(ativarNumeroWhatsapp);
+  const [pinNumero, setPinNumero] = useState<string | null>(null);
+  const [pin, setPin] = useState("");
 
   const config = useQuery({
     queryKey: ["whatsapp-config"],
@@ -253,6 +257,22 @@ function WhatsappNumerosPage() {
     onSuccess: () => {
       setEdicaoNome(null);
       toast.success("Nome do número atualizado.");
+      void queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
+    },
+    onError: (erro: Error) => toast.error(erro.message),
+  });
+
+  const finalizarMutation = useMutation({
+    mutationFn: (input: { phoneNumberId: string; pin?: string }) => finalizar({ data: input }),
+    onSuccess: (r, input) => {
+      if (r.precisaPin) {
+        if (r.pinIncorreto) toast.error("PIN incorreto. Confira e tente de novo.");
+        setPinNumero(input.phoneNumberId);
+        return;
+      }
+      setPinNumero(null);
+      setPin("");
+      toast.success("Configuração concluída. Número conectado.");
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -423,8 +443,14 @@ function WhatsappNumerosPage() {
                 </CardHeader>
                 <CardContent className="border-t border-border/60 pt-4">
                   {n.status !== "conectado" && n.verification_status === "VERIFIED" ? (
-                    <Alert className="mb-4" variant={n.activation_error ? "destructive" : "default"}>
-                      <AlertDescription>{n.activation_error ?? "Propriedade verificada. Aguardando a ativação pela Meta."}</AlertDescription>
+                    <Alert className="mb-4">
+                      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                        <span>Número verificado. Falta só concluir a configuração com a Meta.</span>
+                        <Button size="sm" disabled={finalizarMutation.isPending} onClick={() => finalizarMutation.mutate({ phoneNumberId: n.phone_number_id })}>
+                          {finalizarMutation.isPending && finalizarMutation.variables?.phoneNumberId === n.phone_number_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                          Finalizar configuração
+                        </Button>
+                      </AlertDescription>
                     </Alert>
                   ) : null}
                   <div className="space-y-1.5">
