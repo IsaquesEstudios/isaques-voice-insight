@@ -295,6 +295,18 @@ function WhatsappNumerosPage() {
     onError: (erro: Error) => toast.error(erro.message),
   });
 
+  const desativarPinMutation = useMutation({
+    mutationFn: (input: { phoneNumberId: string }) => desativarPin({ data: input }),
+    onSuccess: (_r, input) => {
+      setPinNumero(null);
+      setPin("");
+      setEsqueciPin(false);
+      toast.success("PIN desativado na Meta. Concluindo a configuração...");
+      finalizarMutation.mutate({ phoneNumberId: input.phoneNumberId });
+    },
+    onError: (erro: Error) => toast.error(erro.message),
+  });
+
   async function iniciarConexao() {
     const dados = config.data;
     if (!dados?.appId || !dados.configId || !dados.configurado) {
