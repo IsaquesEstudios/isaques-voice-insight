@@ -29,6 +29,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ativarNumeroWhatsapp,
+  alterarPinWhatsapp,
   conectarWhatsapp,
   confirmarCodigoWhatsapp,
   listarNumerosWhatsapp,
@@ -432,18 +433,6 @@ function WhatsappNumerosPage() {
                       ) : null}
                       {n.status === "conectado" ? "Conectado" : n.status === "offline" ? "Offline" : "Pendente"}
                     </Badge>
-                    {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setVerificando(n.phone_number_id);
-                          setCodigo("");
-                        }}
-                      >
-                        Verificar
-                      </Button>
-                    ) : null}
                     <Button
                       variant="ghost"
                       size="icon"
