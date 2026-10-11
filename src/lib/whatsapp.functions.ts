@@ -176,6 +176,33 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
     return { ok: true as const, precisaPin: false as const, pinIncorreto: false };
   });
 
+/** Cria ou troca o PIN de confirmação em duas etapas de um número conectado. */
+export const alterarPinWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { phoneNumberId: string; pin: string }) => {
+    if (!input?.phoneNumberId) throw new Error("Número inválido.");
+    if (!/^\d{6}$/.test(input.pin ?? "")) throw new Error("O PIN precisa ter 6 dígitos.");
+    return { phoneNumberId: input.phoneNumberId, pin: input.pin };
+  })
+  .handler(async ({ data, context }) => {
+    const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero } = await supabaseAdmin
+      .from("whatsapp_numeros")
+      .select("waba_id")
+      .eq("phone_number_id", data.phoneNumberId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!numero) throw new Error("Número não encontrado.");
+    const token = await tokenDaConta(context.userId, numero.waba_id);
+    const res = await fetch(`${GRAPH}/${data.phoneNumberId}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: data.pin }),
+    });
+    if (!res.ok) throw await erroMeta(res, "A Meta não aceitou o novo PIN.");
+    return { ok: true as const };
+  });
+
 /** Rebusca na Meta os números das contas já autorizadas pelo usuário. */
 export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
