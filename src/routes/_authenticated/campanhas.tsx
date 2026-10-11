@@ -79,6 +79,8 @@ export const Route = createFileRoute("/_authenticated/campanhas")({
         property: "og:description",
         content: "Crie e acompanhe campanhas de discagem automática.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: CampanhasPage,
