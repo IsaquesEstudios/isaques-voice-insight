@@ -591,6 +591,12 @@ function WhatsappNumerosPage() {
               <Label htmlFor="pin-numero">PIN</Label>
               <Input id="pin-numero" inputMode="numeric" maxLength={6} placeholder="000000" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
               <Button variant="link" className="h-auto justify-start p-0 text-xs" onClick={() => setEsqueciPin(true)}>Esqueci meu PIN</Button>
+              <p className="text-xs text-muted-foreground">
+                Já sabe o PIN? Desative a confirmação em duas etapas deste número e a conexão continua sem ela.
+              </p>
+              <Button variant="outline" size="sm" className="w-fit" disabled={desativarPinMutation.isPending && desativarPinMutation.variables?.phoneNumberId === pinNumero} onClick={() => pinNumero && desativarPinMutation.mutate({ phoneNumberId: pinNumero })}>
+                {desativarPinMutation.isPending && desativarPinMutation.variables?.phoneNumberId === pinNumero ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Desativar confirmação em duas etapas
+              </Button>
             </>
           )}
           <DialogFooter>
