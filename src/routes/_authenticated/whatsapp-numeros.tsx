@@ -32,6 +32,7 @@ import {
   alterarPinWhatsapp,
   conectarWhatsapp,
   confirmarCodigoWhatsapp,
+  desativarPinWhatsapp,
   listarNumerosWhatsapp,
   obterConfigWhatsapp,
   removerNumeroWhatsapp,
