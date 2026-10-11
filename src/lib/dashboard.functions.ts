@@ -172,11 +172,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       ultima_em: string;
       nao_lidas: number;
     }>;
-    const messages = (messagesResult.data ?? []) as Array<{
-      id: string;
-      direcao: string;
-      criado_em: string;
-    }>;
+    const messages = (messagesResult.data ?? []) as Array<{ criado_em: string }>;
     const campaigns = (campaignsResult.data ?? []) as Array<{
       id: string;
       nome: string;
@@ -211,14 +207,6 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     const scheduledMeetings = meetings
       .filter((meeting) => meeting.scheduled_at && !meeting.ended_at && meeting.scheduled_at > now.toISOString())
       .sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
-    let activeMeetingCodes = new Set<string>();
-    try {
-      const { getLivekitEnv, listLivekitRoomNames } = await import("@/lib/livekit.server");
-      activeMeetingCodes = await listLivekitRoomNames(getLivekitEnv());
-    } catch {
-      activeMeetingCodes = new Set();
-    }
-
     const chartMap = new Map<string, DashboardChannelPoint>();
     for (let offset = 0; offset < data.days; offset += 1) {
       const date = new Date(start);
