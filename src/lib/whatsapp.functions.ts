@@ -140,9 +140,10 @@ export const salvarNomeNumeroWhatsapp = createServerFn({ method: "POST" })
 /** Ativa (registra) um número já verificado que está offline na Meta. */
 export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { phoneNumberId: string }) => {
+  .inputValidator((input: { phoneNumberId: string; pin?: string }) => {
     if (!input?.phoneNumberId) throw new Error("Número inválido.");
-    return { phoneNumberId: input.phoneNumberId };
+    if (input.pin !== undefined && !/^\d{6}$/.test(input.pin)) throw new Error("O PIN precisa ter 6 dígitos.");
+    return { phoneNumberId: input.phoneNumberId, pin: input.pin };
   })
   .handler(async ({ data, context }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
@@ -154,13 +155,17 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!numero) throw new Error("Número não encontrado.");
     const token = await tokenDaConta(context.userId, numero.waba_id);
-    const pin = String(Math.floor(100000 + Math.random() * 900000));
+    const pin = data.pin ?? String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
     const res = await fetch(`${GRAPH}/${data.phoneNumberId}/register`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", pin }),
     });
     if (!res.ok) {
+      const corpo = (await res.clone().json().catch(() => null)) as { error?: { code?: number } } | null;
+      if (corpo?.error?.code === 133005) {
+        return { ok: false as const, precisaPin: true as const, pinIncorreto: Boolean(data.pin) };
+      }
       throw await erroMeta(res, "A Meta não ativou o número. Verifique o código por SMS primeiro.");
     }
     await supabaseAdmin
@@ -168,7 +173,7 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
       .update({ status: "conectado" })
       .eq("phone_number_id", data.phoneNumberId)
       .eq("user_id", context.userId);
-    return { ok: true };
+    return { ok: true as const, precisaPin: false as const, pinIncorreto: false };
   });
 
 /** Rebusca na Meta os números das contas já autorizadas pelo usuário. */
