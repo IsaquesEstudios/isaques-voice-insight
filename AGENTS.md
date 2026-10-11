@@ -14,3 +14,4 @@
 - WhatsApp flows run in the webhook before the AI (src/lib/whatsapp-fluxos.server.ts); per-conversation state lives in whatsapp_fluxo_execucoes and restarts only after "Encerrar atendimento". Why: deterministic routing first, AI as fallback.
 - Leads live in the external DB table `leads` (src/lib/leads.functions.ts) and are created from one shared LeadDialog used by WhatsApp, Ligação and Reunião. Why: one popup, prefilled per channel.
 - WhatsApp number aliases are stored locally in external `whatsapp_numeros.nome` and omitted from Meta sync upserts; template number filters resolve the owner's WABA server-side. Why: preserve user labels and respect Meta's account-level template ownership.
+- WhatsApp status polling registers only owner-linked, property-verified Cloud API numbers, then reads operational status again; connected coexistence numbers bypass registration. Why: automatic activation must not invent connectivity or disrupt the mobile app.
