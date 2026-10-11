@@ -79,6 +79,8 @@ export const Route = createFileRoute("/_authenticated/campanhas")({
         property: "og:description",
         content: "Crie e acompanhe campanhas de discagem automática.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: CampanhasPage,
@@ -278,7 +280,7 @@ function CampanhasPage() {
 
   return (
     <DashboardShell>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex w-full min-w-0 flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">

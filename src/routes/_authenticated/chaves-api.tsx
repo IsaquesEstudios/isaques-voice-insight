@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/chaves-api")({
           <h1 className="text-2xl font-bold tracking-tight text-foreground">API e chaves</h1>
           <p className="mt-1 text-sm text-muted-foreground">Chaves usadas pela IA nos atendimentos, resumos de reunião e fluxos.</p>
         </div>
-        <div className="max-w-3xl"><ApiKeysSection /></div>
+        <div className="w-full min-w-0"><ApiKeysSection /></div>
       </div>
     </DashboardShell>
   ),
