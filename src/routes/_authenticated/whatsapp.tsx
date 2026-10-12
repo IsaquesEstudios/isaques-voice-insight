@@ -9,7 +9,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Plus, Search, Send, Smartphone, Smile, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+const EMOJIS = ["😀","😂","😊","😍","😘","😉","😎","🤔","😅","😢","😭","😡","🙏","👍","👎","👏","🙌","💪","👋","🤝","❤️","🔥","✨","🎉","✅","❌","⭐","📌","📞","📅","💰","🚀"];
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { toast } from "sonner";
 
@@ -1260,12 +1263,12 @@ function WhatsappPage() {
             <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-10rem)] md:min-h-[560px]">
               {selecionada ? (
                 <>
-                  <div className="flex min-h-16 flex-wrap justify-between items-center gap-2 border-b border-border/60 bg-card px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
+                  <div className="flex min-h-16 items-center justify-between gap-2 bg-card px-2 py-2 sm:gap-3 sm:px-4">
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="shrink-0 md:hidden"
+                      className="shrink-0 rounded-full md:hidden"
                       aria-label="Voltar para conversas"
                       title="Voltar para conversas"
                       onClick={() => setSelecionada(null)}
@@ -1277,14 +1280,18 @@ function WhatsappPage() {
                       nome={conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id ?? ""}
                       telefone={conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                     >
-                    <button type="button" className="min-w-0 flex-1 text-left" title="Ver dados do contato">
-                      <p className="truncate text-sm font-semibold hover:underline">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
-                      </p>
-                      {conversaSelecionada?.atendente_nome ? (
-                        <p className="truncate text-xs font-medium text-primary">Atendente: {conversaSelecionada.atendente_nome}</p>
-                      ) : null}
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" title="Ver dados do contato">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                        <UserRound className="size-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-medium">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {conversaSelecionada?.atendente_nome
+                            ? `Atendente: ${conversaSelecionada.atendente_nome}`
+                            : conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
+                        </span>
+                      </span>
                     </button>
                     </DadosContatoDialog>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
@@ -1347,16 +1354,84 @@ function WhatsappPage() {
                       )}
                     />
                   </div>
-                  <div className="border-t border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <PromptInput
-                      onSubmit={({ text }) => {
-                        const value = (text || rascunho).trim();
-                        if (value) enviarMensagem(value);
+                  <div className="flex items-end gap-1 bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3">
+                    <input
+                      ref={inputImagemRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => {
+                        const arquivo = event.target.files?.[0];
+                        event.target.value = "";
+                        if (arquivo)
+                          reduzirImagem(arquivo, 1280, 0.65)
+                            .then((leve) =>
+                              midiaMutation.mutate({
+                                arquivo: leve,
+                                nome: arquivo.name.replace(/\.[^.]+$/, "") + ".jpg",
+                                tipo: "image",
+                                mime: "image/jpeg",
+                              }),
+                            )
+                            .catch(() => toast.error("Não foi possível preparar a imagem."));
                       }}
-                    >
-                      <PromptInputBody>
+                    />
+                    <input
+                      ref={inputDocumentoRef}
+                      type="file"
+                      className="hidden"
+                      onChange={(event) => {
+                        const arquivo = event.target.files?.[0];
+                        event.target.value = "";
+                        if (arquivo)
+                          midiaMutation.mutate({
+                            arquivo,
+                            nome: arquivo.name,
+                            tipo: "document",
+                            mime: arquivo.type || "application/octet-stream",
+                          });
+                      }}
+                    />
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon" variant="ghost" className="h-10 w-10 shrink-0 rounded-full text-muted-foreground" title="Anexar" aria-label="Anexar" disabled={midiaMutation.isPending || gravando}>
+                          <Plus className="size-6" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent side="top" align="start" className="w-48">
+                        <DropdownMenuItem onSelect={() => inputDocumentoRef.current?.click()}>
+                          <FileText className="mr-2 h-4 w-4 text-primary" />Documento
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => inputImagemRef.current?.click()}>
+                          <ImageIcon className="mr-2 h-4 w-4 text-primary" />Fotos e vídeos
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <div className="flex min-w-0 flex-1 items-end rounded-3xl bg-muted px-1">
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button type="button" size="icon" variant="ghost" className="h-10 w-10 shrink-0 rounded-full text-muted-foreground hover:bg-transparent" title="Emojis" aria-label="Emojis">
+                            <Smile className="size-6" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent side="top" align="start" className="w-72 p-2">
+                          <div className="grid grid-cols-8 gap-1">
+                            {EMOJIS.map((e) => (
+                              <button key={e} type="button" className="rounded p-1 text-xl hover:bg-muted" onClick={() => setRascunho((r) => r + e)}>
+                                {e}
+                              </button>
+                            ))}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                      {gravando ? (
+                        <span className="flex min-h-10 flex-1 items-center gap-2 px-1 text-sm text-destructive">
+                          <span className="size-2 animate-pulse rounded-full bg-destructive" />Gravando áudio...
+                        </span>
+                      ) : (
                         <Textarea
                           value={rascunho}
+                          rows={1}
                           onChange={(event) => setRascunho(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" && !event.shiftKey) {
@@ -1364,86 +1439,29 @@ function WhatsappPage() {
                               enviarMensagem(rascunho);
                             }
                           }}
-                          placeholder="Escreva uma mensagem"
-                          className="min-h-12 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+                          placeholder="Digite uma mensagem"
+                          className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
                         />
-                      </PromptInputBody>
-                      <PromptInputFooter>
-                        <div className="flex items-center gap-1">
-                          <input
-                            ref={inputImagemRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(event) => {
-                              const arquivo = event.target.files?.[0];
-                              event.target.value = "";
-                              if (arquivo)
-                                reduzirImagem(arquivo, 1280, 0.65)
-                                  .then((leve) =>
-                                    midiaMutation.mutate({
-                                      arquivo: leve,
-                                      nome: arquivo.name.replace(/\.[^.]+$/, "") + ".jpg",
-                                      tipo: "image",
-                                      mime: "image/jpeg",
-                                    }),
-                                  )
-                                  .catch(() => toast.error("Não foi possível preparar a imagem."));
-                            }}
-                          />
-                          <input
-                            ref={inputDocumentoRef}
-                            type="file"
-                            className="hidden"
-                            onChange={(event) => {
-                              const arquivo = event.target.files?.[0];
-                              event.target.value = "";
-                              if (arquivo)
-                                midiaMutation.mutate({
-                                  arquivo,
-                                  nome: arquivo.name,
-                                  tipo: "document",
-                                  mime: arquivo.type || "application/octet-stream",
-                                });
-                            }}
-                          />
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            title="Enviar foto"
-                            disabled={midiaMutation.isPending}
-                            onClick={() => inputImagemRef.current?.click()}
-                          >
-                            <ImageIcon />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            title="Enviar documento"
-                            disabled={midiaMutation.isPending}
-                            onClick={() => inputDocumentoRef.current?.click()}
-                          >
-                            <Paperclip />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant={gravando ? "destructive" : "ghost"}
-                            title={gravando ? "Parar e enviar áudio" : "Gravar áudio"}
-                            disabled={midiaMutation.isPending}
-                            onClick={() => (gravando ? pararGravacao() : iniciarGravacao())}
-                          >
-                            {midiaMutation.isPending ? <Loader2 className="animate-spin" /> : gravando ? <Square /> : <Mic />}
-                          </Button>
-                          <span className="ml-1 hidden text-xs text-muted-foreground sm:inline">
-                            {gravando ? "Gravando... toque no quadrado para enviar" : "Enter para enviar · Shift + Enter para quebrar linha"}
-                          </span>
-                        </div>
-                        <PromptInputSubmit disabled={!rascunho.trim()} status="ready" />
-                      </PromptInputFooter>
-                    </PromptInput>
+                      )}
+                    </div>
+                    {rascunho.trim() && !gravando ? (
+                      <Button type="button" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-success text-success-foreground hover:bg-success/90" title="Enviar" aria-label="Enviar" onClick={() => enviarMensagem(rascunho)}>
+                        <Send className="size-5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant={gravando ? "default" : "ghost"}
+                        className={`h-10 w-10 shrink-0 rounded-full ${gravando ? "bg-success text-success-foreground hover:bg-success/90" : "text-muted-foreground"}`}
+                        title={gravando ? "Parar e enviar áudio" : "Gravar áudio"}
+                        aria-label={gravando ? "Parar e enviar áudio" : "Gravar áudio"}
+                        disabled={midiaMutation.isPending}
+                        onClick={() => (gravando ? pararGravacao() : iniciarGravacao())}
+                      >
+                        {midiaMutation.isPending ? <Loader2 className="animate-spin" /> : gravando ? <Send className="size-5" /> : <Mic className="size-6" />}
+                      </Button>
+                    )}
                   </div>
                 </>
               ) : (
