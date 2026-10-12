@@ -9,7 +9,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Search, Smartphone, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Plus, Search, SendHorizontal, Smartphone, Smile, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+const EMOJIS = ["😀","😂","😊","😍","😘","😉","😎","🤔","😅","😢","😭","😡","🙏","👍","👎","👏","🙌","💪","👋","🤝","❤️","🔥","✨","🎉","✅","❌","⭐","📌","📞","📅","💰","🚀"];
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { toast } from "sonner";
 
