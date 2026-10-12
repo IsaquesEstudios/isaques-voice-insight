@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Plus, Search, SendHorizontal, Smartphone, Smile, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, Bot, CheckCheck, Download, FileText, ImageIcon, Loader2, MessageCircle, Mic, Paperclip, Pause, Pin, PinOff, Play, Plus, Search, Send, Smartphone, Smile, Square, CircleCheck, Trash2, UserRound, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const EMOJIS = ["😀","😂","😊","😍","😘","😉","😎","🤔","😅","😢","😭","😡","🙏","👍","👎","👏","🙌","💪","👋","🤝","❤️","🔥","✨","🎉","✅","❌","⭐","📌","📞","📅","💰","🚀"];
@@ -1446,7 +1446,7 @@ function WhatsappPage() {
                     </div>
                     {rascunho.trim() && !gravando ? (
                       <Button type="button" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-success text-success-foreground hover:bg-success/90" title="Enviar" aria-label="Enviar" onClick={() => enviarMensagem(rascunho)}>
-                        <SendHorizontal className="size-5" />
+                        <Send className="size-5" />
                       </Button>
                     ) : (
                       <Button
@@ -1459,7 +1459,7 @@ function WhatsappPage() {
                         disabled={midiaMutation.isPending}
                         onClick={() => (gravando ? pararGravacao() : iniciarGravacao())}
                       >
-                        {midiaMutation.isPending ? <Loader2 className="animate-spin" /> : gravando ? <SendHorizontal className="size-5" /> : <Mic className="size-6" />}
+                        {midiaMutation.isPending ? <Loader2 className="animate-spin" /> : gravando ? <Send className="size-5" /> : <Mic className="size-6" />}
                       </Button>
                     )}
                   </div>
