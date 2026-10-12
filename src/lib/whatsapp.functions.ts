@@ -167,13 +167,16 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
       body: JSON.stringify({ messaging_product: "whatsapp", pin }),
     });
     if (!res.ok) {
-      const corpo = (await res.clone().json().catch(() => null)) as { error?: { code?: number } } | null;
+      const corpo = (await res.clone().json().catch(() => null)) as { error?: { code?: number; message?: string } } | null;
       if (corpo?.error?.code === 133005) {
         return { ok: false as const, precisaPin: true as const, pinIncorreto: Boolean(data.pin), bloqueado: false };
       }
       if (corpo?.error?.code === 133016) {
         pausaRegistro.set(data.phoneNumberId, Date.now() + 60 * 60_000);
         return { ok: false as const, precisaPin: false as const, pinIncorreto: false, bloqueado: true };
+      }
+      if (/not exist|não existe/i.test(corpo?.error?.message ?? "")) {
+        throw new Error("A Meta ainda não criou a conta deste número. Clique em \"Verificar número\", confirme o código por SMS ou ligação e depois crie o PIN.");
       }
       throw await erroMeta(res, "A Meta não ativou o número. Verifique o código por SMS primeiro.");
     }
@@ -354,17 +357,23 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("waba_id", numero.waba_id)
       .maybeSingle<{ access_token: string | null }>();
+    let aviso: string | null = null;
     if (conta?.access_token) {
       try {
         const r = await fetch(`${GRAPH}/${numero.phone_number_id}/deregister`, {
           method: "POST",
           headers: { Authorization: `Bearer ${conta.access_token}` },
         });
-        if (!r.ok) console.error("whatsapp deregister", r.status, await r.text());
+        if (!r.ok) {
+          console.error("whatsapp deregister", r.status, await r.text());
+          aviso = "A Meta não desconectou o número (ele provavelmente nunca chegou a ficar ativo). Os dados do painel foram apagados mesmo assim.";
+        }
       } catch (e) {
         console.error("whatsapp deregister", e instanceof Error ? e.message : e);
+        aviso = "Não foi possível falar com a Meta para desconectar o número. Os dados do painel foram apagados mesmo assim.";
       }
     }
+    pausaRegistro.delete(numero.phone_number_id);
 
     // 2) Apaga conversas, mensagens e controles de IA desse número.
     const { data: conversas } = await supabaseAdmin
@@ -460,7 +469,7 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
         /* ignora */
       }
     }
-    return { ok: true };
+    return { ok: true, aviso };
   });
 
 type ConectarInput = {
@@ -805,37 +814,8 @@ export const confirmarCodigoWhatsapp = createServerFn({ method: "POST" })
       throw await erroMeta(verificarRes, "Código incorreto ou expirado.");
     }
 
-    // PIN de seis dígitos exigido pela Meta para ativar o número.
-    const pin = String(Math.floor(100000 + Math.random() * 900000));
-    const registrarRes = await fetch(`${GRAPH}/${data.phoneNumberId}/register`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", pin }),
-    });
-    if (!registrarRes.ok) {
-      throw await erroMeta(registrarRes, "Não foi possível ativar o número na Meta.");
-    }
-
-    const detalheRes = await fetch(
-      `${GRAPH}/${data.phoneNumberId}?fields=display_phone_number,verified_name,code_verification_status,status,platform_type`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    const detalhe = (await detalheRes.json().catch(() => ({}))) as {
-      display_phone_number?: string;
-      verified_name?: string;
-    };
-
-    await supabaseAdmin
-      .from("whatsapp_numeros")
-      .update({
-        status: "conectado",
-        display_phone_number: detalhe.display_phone_number ?? null,
-        verified_name: detalhe.verified_name ?? null,
-      })
-      .eq("phone_number_id", data.phoneNumberId)
-      .eq("user_id", context.userId);
-
-    return { ok: true };
+    // O registro (/register) é feito em seguida, com o PIN escolhido pelo usuário.
+    return { ok: true, proximo: "pin" as const };
   });
 
 /* ------------------------------ Conversas ------------------------------ */
