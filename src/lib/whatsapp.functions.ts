@@ -75,7 +75,8 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
         await Promise.all((j.data ?? []).filter((n) => lista.some((local) => local.phone_number_id === n.id && local.waba_id === c.waba_id)).map(async (n) => {
           let activationError: string | null = null;
           // Coexistência não usa /register. Nunca registrar sem confirmação de propriedade.
-          if (!numeroAtivo(n) && n.code_verification_status === "VERIFIED" && n.platform_type === "CLOUD_API") {
+          const pausa = pausaRegistro.get(n.id) ?? 0;
+          if (!numeroAtivo(n) && n.code_verification_status === "VERIFIED" && n.platform_type === "CLOUD_API" && pausa < Date.now()) {
             try {
               const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
               const registro = await fetch(`${GRAPH}/${n.id}/register`, {
@@ -91,6 +92,8 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
               if (!detalhe.ok) throw new Error("A ativação foi solicitada. Aguardando confirmação do status pela Meta.");
               Object.assign(n, await detalhe.json());
             } catch (erro) {
+              // Evita novas tentativas automáticas (a Meta bloqueia com 133016).
+              pausaRegistro.set(n.id, Date.now() + 60 * 60_000);
               activationError = erro instanceof Error ? erro.message : "Não foi possível concluir a ativação automática.";
             }
           }
@@ -137,6 +140,8 @@ export const salvarNomeNumeroWhatsapp = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const pausaRegistro = new Map<string, number>();
+
 /** Ativa (registra) um número já verificado que está offline na Meta. */
 export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -164,7 +169,11 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
     if (!res.ok) {
       const corpo = (await res.clone().json().catch(() => null)) as { error?: { code?: number } } | null;
       if (corpo?.error?.code === 133005) {
-        return { ok: false as const, precisaPin: true as const, pinIncorreto: Boolean(data.pin) };
+        return { ok: false as const, precisaPin: true as const, pinIncorreto: Boolean(data.pin), bloqueado: false };
+      }
+      if (corpo?.error?.code === 133016) {
+        pausaRegistro.set(data.phoneNumberId, Date.now() + 60 * 60_000);
+        return { ok: false as const, precisaPin: false as const, pinIncorreto: false, bloqueado: true };
       }
       throw await erroMeta(res, "A Meta não ativou o número. Verifique o código por SMS primeiro.");
     }
@@ -173,7 +182,8 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
       .update({ status: "conectado" })
       .eq("phone_number_id", data.phoneNumberId)
       .eq("user_id", context.userId);
-    return { ok: true as const, precisaPin: false as const, pinIncorreto: false };
+    pausaRegistro.delete(data.phoneNumberId);
+    return { ok: true as const, precisaPin: false as const, pinIncorreto: false, bloqueado: false };
   });
 
 /** Cria ou troca o PIN de confirmação em duas etapas de um número conectado. */

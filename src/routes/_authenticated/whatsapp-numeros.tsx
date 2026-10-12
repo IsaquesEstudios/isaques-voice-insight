@@ -127,6 +127,8 @@ function WhatsappNumerosPage() {
   const alterarPin = useServerFn(alterarPinWhatsapp);
   const [trocaPin, setTrocaPin] = useState<string | null>(null);
   const [novoPin, setNovoPin] = useState("");
+  const [criarPin, setCriarPin] = useState<string | null>(null);
+  const [bloqueadoAte, setBloqueadoAte] = useState<Record<string, number>>({});
 
   const config = useQuery({
     queryKey: ["whatsapp-config"],
@@ -272,14 +274,23 @@ function WhatsappNumerosPage() {
   const finalizarMutation = useMutation({
     mutationFn: (input: { phoneNumberId: string; pin?: string }) => finalizar({ data: input }),
     onSuccess: (r, input) => {
+      if (r.bloqueado) {
+        setBloqueadoAte((b) => ({ ...b, [input.phoneNumberId]: Date.now() + 60 * 60_000 }));
+        setCriarPin(null);
+        toast.error("A Meta pausou as tentativas deste número por excesso de pedidos. Aguarde cerca de 1 hora e tente uma única vez.");
+        return;
+      }
       if (r.precisaPin) {
+        setCriarPin(null);
         if (r.pinIncorreto) toast.error("PIN incorreto. Confira e tente de novo.");
         setPinNumero(input.phoneNumberId);
         return;
       }
       setPinNumero(null);
       setPin("");
-      toast.success("Configuração concluída. Número conectado.");
+      setCriarPin(null);
+      setNovoPin("");
+      toast.success(input.pin ? "Configuração concluída. Guarde o PIN que você criou." : "Configuração concluída. Número conectado.");
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -493,10 +504,14 @@ function WhatsappNumerosPage() {
                   {n.status !== "conectado" && n.verification_status === "VERIFIED" ? (
                     <Alert className="mb-4">
                       <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                        <span>Passo 3: número verificado. Falta só concluir a configuração com a Meta.</span>
-                        <Button size="sm" disabled={finalizarMutation.isPending} onClick={() => finalizarMutation.mutate({ phoneNumberId: n.phone_number_id })}>
-                          {finalizarMutation.isPending && finalizarMutation.variables?.phoneNumberId === n.phone_number_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                          Finalizar configuração
+                        <span>
+                          {(bloqueadoAte[n.phone_number_id] ?? 0) > Date.now()
+                            ? `A Meta pausou as tentativas deste número. Tente de novo depois das ${new Date(bloqueadoAte[n.phone_number_id]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
+                            : "Passo 3: número verificado. Crie um PIN de 6 dígitos para concluir a configuração."}
+                        </span>
+                        <Button size="sm" disabled={finalizarMutation.isPending || (bloqueadoAte[n.phone_number_id] ?? 0) > Date.now()} onClick={() => { setCriarPin(n.phone_number_id); setNovoPin(""); }}>
+                          {finalizarMutation.isPending && finalizarMutation.variables?.phoneNumberId === n.phone_number_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                          Criar PIN e finalizar
                         </Button>
                       </AlertDescription>
                     </Alert>
@@ -610,6 +625,21 @@ function WhatsappNumerosPage() {
                 {finalizarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Concluir
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(criarPin)} onOpenChange={(aberto) => { if (!aberto && !finalizarMutation.isPending) { setCriarPin(null); setNovoPin(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Criar PIN e finalizar</DialogTitle>
+            <DialogDescription>Escolha um PIN de 6 dígitos e anote-o. Ele protege o número e a Meta pode pedi-lo numa reconexão. Clique só uma vez: tentativas repetidas fazem a Meta pausar o número.</DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="criar-pin">Novo PIN</Label>
+          <Input id="criar-pin" inputMode="numeric" maxLength={6} placeholder="000000" value={novoPin} onChange={(e) => setNovoPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          <DialogFooter>
+            <Button disabled={novoPin.length !== 6 || finalizarMutation.isPending} onClick={() => criarPin && finalizarMutation.mutate({ phoneNumberId: criarPin, pin: novoPin })}>
+              {finalizarMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar PIN e conectar
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
