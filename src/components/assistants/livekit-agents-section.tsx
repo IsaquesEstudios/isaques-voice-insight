@@ -227,7 +227,7 @@ export function LivekitAgentsSection() {
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground">
-                  Nenhum agente LiveKit ainda
+                  Nenhum agente ainda
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Crie seu primeiro agente e teste a chamada direto no navegador.
