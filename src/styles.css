@@ -98,6 +98,7 @@
   --whatsapp-meta: oklch(0.84 0.025 155);
   --whatsapp-fundo: oklch(0.92 0.012 230);
   --whatsapp-papel-parede: url("/__l5e/assets-v1/79f1fe42-474c-460e-adf3-9566a94b8bf2/whatsapp-fundo-claro.png");
+  --whatsapp-papel-parede-opacidade: 0.05;
 }
 
 .dark {
@@ -142,13 +143,27 @@
   --whatsapp-meta: oklch(0.82 0.03 155);
   --whatsapp-fundo: oklch(0.15 0.01 230);
   --whatsapp-papel-parede: url("/__l5e/assets-v1/8860c3f9-72e8-4c38-a58e-50a46538adf9/whatsapp-fundo-escuro.png");
+  --whatsapp-papel-parede-opacidade: 0.15;
 }
 
 .whatsapp-papel-parede {
+  position: relative;
+  isolation: isolate;
   background-color: var(--whatsapp-fundo);
+}
+
+/* O padrão de fundo fica numa camada própria, atrás das mensagens,
+   com a opacidade controlada por tema (clara 5%, escura 15%). */
+.whatsapp-papel-parede::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image: var(--whatsapp-papel-parede);
   background-repeat: repeat;
   background-size: 576px 384px;
+  opacity: var(--whatsapp-papel-parede-opacidade, 0.05);
 }
 
 /* Ponta superior do balão enviado, como no modelo das conversas. */
