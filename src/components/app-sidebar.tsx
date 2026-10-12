@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -158,8 +158,15 @@ export function AppSidebar() {
 
 
       <SidebarContent>
-        {visiveis.map((group) => (
-          <SidebarGroup key={group.label}>
+        {visiveis.map((group, index) => (
+          <Fragment key={group.label}>
+            {index > 0 ? (
+              <div
+                aria-hidden
+                className="mx-3 my-1 h-px shrink-0 rounded-full bg-sidebar-border"
+              />
+            ) : null}
+            <SidebarGroup>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
