@@ -1010,7 +1010,7 @@ function WhatsappPage() {
                          origem: "whatsapp",
                        }}
                      />
-      <div className="-mt-4 flex flex-col gap-2 md:-mt-6">
+      <div className="-mt-2 flex flex-col gap-2 md:-mt-4 lg:-mt-5">
         {listaNumeros.length > 0 ? (
           <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/60 pb-1.5">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5">
