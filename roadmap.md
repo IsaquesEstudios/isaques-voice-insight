@@ -1,5 +1,8 @@
 # Ajustes WhatsApp e atendimento
+- [x] Reduzir o espaço acima e abaixo da faixa de números no WhatsApp.
+- [x] Aumentar os ícones do menu lateral quando recolhido.
 - [x] Aplicar os fundos enviados na conversa conforme o tema e mostrar o horário da última mensagem na lista.
+
 - [x] Deixar o padrão de fundo do chat em 15% no tema claro e 75% no tema escuro.
 - [x] Padronizar as páginas do painel na largura disponível.
 - [x] Atualizar números automaticamente e confirmar exclusão dentro do painel.

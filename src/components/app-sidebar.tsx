@@ -183,8 +183,9 @@ export function AppSidebar() {
                           className="h-auto rounded-xl border border-dashed border-success/50 bg-success/10 py-2.5 text-success hover:bg-success/15 hover:text-success data-[active=true]:bg-success/15 data-[active=true]:text-success"
                         >
                           <Link to={item.url} className="flex items-center gap-3">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:text-success">
-                              <item.icon className="h-4 w-4" />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-5 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:text-success">
+                              <item.icon className="h-4 w-4 group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-5" />
+
                             </span>
                             <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
                               <span className="font-semibold">{item.title}</span>
