@@ -220,7 +220,8 @@ export function AppSidebar() {
                 })}
               </SidebarMenu>
             </SidebarGroupContent>
-          </SidebarGroup>
+            </SidebarGroup>
+          </Fragment>
         ))}
       </SidebarContent>
 
