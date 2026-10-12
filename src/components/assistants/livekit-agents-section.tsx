@@ -185,14 +185,9 @@ export function LivekitAgentsSection() {
             <Radio className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold tracking-tight text-foreground">
-                Agentes Omniasyn
-              </h2>
-              <span className="rounded-full bg-gradient-to-r from-primary to-chart-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
-                LiveKit
-              </span>
-            </div>
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              Agentes Omniasyn
+            </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Agentes de voz na nossa infraestrutura própria.
             </p>
