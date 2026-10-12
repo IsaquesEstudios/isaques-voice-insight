@@ -97,6 +97,7 @@
   --whatsapp-outgoing-foreground: oklch(1 0 0);
   --whatsapp-meta: oklch(0.84 0.025 155);
   --whatsapp-fundo: oklch(0.92 0.012 230);
+  --whatsapp-papel-parede: url("/__l5e/assets-v1/79f1fe42-474c-460e-adf3-9566a94b8bf2/whatsapp-fundo-claro.png");
 }
 
 .dark {
@@ -140,6 +141,14 @@
   --whatsapp-outgoing-foreground: oklch(1 0 0);
   --whatsapp-meta: oklch(0.82 0.03 155);
   --whatsapp-fundo: oklch(0.15 0.01 230);
+  --whatsapp-papel-parede: url("/__l5e/assets-v1/8860c3f9-72e8-4c38-a58e-50a46538adf9/whatsapp-fundo-escuro.png");
+}
+
+.whatsapp-papel-parede {
+  background-color: var(--whatsapp-fundo);
+  background-image: var(--whatsapp-papel-parede);
+  background-repeat: repeat;
+  background-size: 576px 384px;
 }
 
 /* Ponta superior do balão enviado, como no modelo das conversas. */
