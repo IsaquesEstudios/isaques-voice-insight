@@ -1,5 +1,6 @@
 # Ajustes WhatsApp e atendimento
 - [x] Aplicar os fundos enviados na conversa conforme o tema e mostrar o horário da última mensagem na lista.
+- [x] Deixar o padrão de fundo do chat em 5% no tema claro e 15% no tema escuro.
 - [x] Padronizar as páginas do painel na largura disponível.
 - [x] Atualizar números automaticamente e confirmar exclusão dentro do painel.
 - [x] Consultar verificação da Meta e ativar números verificados automaticamente, com 6 testes aprovados.
