@@ -179,7 +179,7 @@ export function AppSidebar() {
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:text-success">
                               <item.icon className="h-4 w-4" />
                             </span>
-                            <span className="flex min-w-0 flex-col leading-tight">
+                            <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
                               <span className="font-semibold">{item.title}</span>
                               <span className="truncate text-xs text-muted-foreground">
                                 Fature com a rede de afiliado
@@ -200,7 +200,7 @@ export function AppSidebar() {
                       >
                         <Link to={item.url} className="relative flex items-center gap-3">
                           <item.icon className="h-4 w-4" />
-                          <span>{item.title}</span>
+                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                           {item.url === "/whatsapp" && conversasPendentes > 0 ? (
                             <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-semibold text-success-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
                               {conversasPendentes > 99 ? "99+" : conversasPendentes}
