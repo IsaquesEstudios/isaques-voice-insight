@@ -218,8 +218,9 @@ function WhatsappNumerosPage() {
 
   const removerMutation = useMutation({
     mutationFn: (id: string) => remover({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Número e conversas removidos.");
+    onSuccess: (r) => {
+      toast.success("Número e todas as configurações removidos.");
+      if (r?.aviso) toast.warning(r.aviso);
       setExcluindo(null);
       queryClient.invalidateQueries();
     },
@@ -242,10 +243,12 @@ function WhatsappNumerosPage() {
   const confirmarCodigoMutation = useMutation({
     mutationFn: (input: { phoneNumberId: string; codigo: string }) =>
       confirmarCodigo({ data: input }),
-    onSuccess: () => {
-      toast.success("Número verificado e pronto para uso.");
+    onSuccess: (_r, input) => {
+      toast.success("Código confirmado. Agora crie o PIN de 6 dígitos para conectar.");
       setVerificando(null);
       setCodigo("");
+      setNovoPin("");
+      setCriarPin(input.phoneNumberId);
       queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
