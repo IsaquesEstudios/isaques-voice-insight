@@ -1147,9 +1147,20 @@ function WhatsappPage() {
                         <p className="truncate text-xs text-muted-foreground">
                           {c.ultima_mensagem ?? ""}
                         </p>
-                        <p className="truncate text-[10px] text-muted-foreground/80">
-                          via {rotuloNumero(c.phone_number_id)}
-                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="min-w-0 truncate text-[10px] text-muted-foreground/80">
+                            via {rotuloNumero(c.phone_number_id)}
+                          </p>
+                          {c.ultima_em && !Number.isNaN(Date.parse(c.ultima_em)) ? (
+                            <time
+                              dateTime={c.ultima_em}
+                              title={new Date(c.ultima_em).toLocaleString("pt-BR")}
+                              className="shrink-0 text-[10px] tabular-nums text-muted-foreground"
+                            >
+                              {hora(c.ultima_em)}
+                            </time>
+                          ) : null}
+                        </div>
                         {(tagsPorConversa.get(c.id) ?? []).length > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-1">
                             {(tagsPorConversa.get(c.id) ?? []).map((t) => (
@@ -1296,7 +1307,7 @@ function WhatsappPage() {
                     </DadosContatoDialog>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
                   </div>
-                  <div className="min-h-0 flex-1">
+                  <div className="whatsapp-papel-parede min-h-0 flex-1">
                     <Virtuoso
                       key={`${selecionada}-${exibidas.length > 0 ? "c" : "v"}`}
                       className="h-full"
