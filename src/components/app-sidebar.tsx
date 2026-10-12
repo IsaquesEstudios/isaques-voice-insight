@@ -147,7 +147,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="border-b border-sidebar-border">
+      <SidebarHeader className="border-b border-sidebar-border group-data-[collapsible=icon]:hidden">
         <div className="flex items-center gap-3 px-2 py-3">
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <BrandLogo className="h-5" />
@@ -196,7 +196,7 @@ export function AppSidebar() {
                         asChild
                         isActive={active}
                         tooltip={item.title}
-                        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
+                        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary group-data-[collapsible=icon]:!overflow-visible"
                       >
                         <Link to={item.url} className="relative flex items-center gap-3">
                           <item.icon className="h-4 w-4" />
