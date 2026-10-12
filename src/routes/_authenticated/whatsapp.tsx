@@ -1010,7 +1010,7 @@ function WhatsappPage() {
                          origem: "whatsapp",
                        }}
                      />
-      <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {listaNumeros.length > 0 ? (
           <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/60 pb-3 pt-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-2">
@@ -1062,7 +1062,7 @@ function WhatsappPage() {
         ) : null}
         <div className="grid flex-1 gap-4 lg:grid-cols-[320px_1fr]">
           <Card className="border-border/60 bg-card/70">
-            <CardContent className="flex h-[calc(100dvh-10rem)] min-h-[560px] flex-col gap-3 p-3">
+            <CardContent className="flex h-[calc(100dvh-14rem)] min-h-[360px] flex-col gap-3 p-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -1260,7 +1260,7 @@ function WhatsappPage() {
                 : "hidden md:block"
             }`}
           >
-            <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-10rem)] md:min-h-[560px]">
+            <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-14rem)] md:min-h-[360px]">
               {selecionada ? (
                 <>
                   <div className="flex min-h-16 items-center justify-between gap-2 bg-card px-2 py-2 sm:gap-3 sm:px-4">

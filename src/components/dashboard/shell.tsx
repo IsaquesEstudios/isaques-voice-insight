@@ -18,7 +18,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const acesso = useMeuAcesso();
   const liberado = podeAcessar(pathname, acesso.data);
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={false}>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex min-w-0 flex-1 flex-col bg-transparent">
