@@ -1260,12 +1260,12 @@ function WhatsappPage() {
             <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-10rem)] md:min-h-[560px]">
               {selecionada ? (
                 <>
-                  <div className="flex min-h-16 flex-wrap justify-between items-center gap-2 border-b border-border/60 bg-card px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
+                  <div className="flex min-h-16 items-center justify-between gap-2 bg-card px-2 py-2 sm:gap-3 sm:px-4">
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="shrink-0 md:hidden"
+                      className="shrink-0 rounded-full md:hidden"
                       aria-label="Voltar para conversas"
                       title="Voltar para conversas"
                       onClick={() => setSelecionada(null)}
@@ -1277,14 +1277,18 @@ function WhatsappPage() {
                       nome={conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id ?? ""}
                       telefone={conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                     >
-                    <button type="button" className="min-w-0 flex-1 text-left" title="Ver dados do contato">
-                      <p className="truncate text-sm font-semibold hover:underline">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
-                      </p>
-                      {conversaSelecionada?.atendente_nome ? (
-                        <p className="truncate text-xs font-medium text-primary">Atendente: {conversaSelecionada.atendente_nome}</p>
-                      ) : null}
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" title="Ver dados do contato">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                        <UserRound className="size-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-medium">{conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {conversaSelecionada?.atendente_nome
+                            ? `Atendente: ${conversaSelecionada.atendente_nome}`
+                            : conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
+                        </span>
+                      </span>
                     </button>
                     </DadosContatoDialog>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
