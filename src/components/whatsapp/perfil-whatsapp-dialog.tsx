@@ -94,7 +94,7 @@ export function PerfilWhatsappDialog({ numero, onClose }: { numero: { id: string
           <DialogTitle>Editar perfil do WhatsApp</DialogTitle>
           <DialogDescription>{numero?.titulo} — é isso que seus clientes veem ao abrir o perfil da empresa.</DialogDescription>
         </DialogHeader>
-        {perfil.isLoading ? (
+        {perfil.isLoading || perfil.isFetching ? (
           <div className="flex justify-center py-10 text-muted-foreground"><Loader2 className="animate-spin" /></div>
         ) : perfil.isError ? (
           <p className="py-6 text-sm text-destructive">{perfil.error instanceof Error ? perfil.error.message : "Não foi possível carregar o perfil."}</p>
