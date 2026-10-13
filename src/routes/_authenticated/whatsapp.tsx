@@ -4,6 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
+import { audioGlobal, useAudioGlobal } from "@/lib/audio-global";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -168,6 +169,29 @@ function formatarDuracao(segundos: number) {
   return `${minutos}:${String(restante).padStart(2, "0")}`;
 }
 
+const rotulosMidia: Record<string, string> = {
+  audio: "🎤 Áudio",
+  voice: "🎤 Áudio",
+  image: "📷 Foto",
+  video: "🎥 Vídeo",
+  document: "📄 Documento",
+  sticker: "🏷️ Figurinha",
+};
+
+function previaUltima(c: { ultima_mensagem?: string | null; ultima_direcao?: string | null; ultima_tipo?: string | null }) {
+  const bruto = (c.ultima_mensagem ?? "").trim();
+  const tipo = c.ultima_tipo ?? "";
+  const tecnico = /^\[(audio|image|video|document|sticker|voice)\]$/i.test(bruto);
+  let texto = bruto;
+  if (rotulosMidia[tipo]) {
+    const legenda = tecnico || /^(🎤|📷|📎|🎥|📄|🏷️)/u.test(bruto) ? "" : bruto;
+    texto = tipo === "audio" || tipo === "voice" || !legenda ? rotulosMidia[tipo] : `${rotulosMidia[tipo].split(" ")[0]} ${legenda}`;
+  } else if (tecnico) {
+    texto = rotulosMidia[bruto.slice(1, -1).toLowerCase()] ?? bruto;
+  }
+  return c.ultima_direcao === "saida" ? `Você: ${texto}` : texto;
+}
+
 const barrasAudio = [
   "h-2", "h-3", "h-5", "h-3", "h-6", "h-4", "h-2.5", "h-5", "h-7", "h-3.5",
   "h-5", "h-2.5", "h-4", "h-6", "h-3", "h-5", "h-2", "h-5", "h-4", "h-7",
@@ -175,38 +199,26 @@ const barrasAudio = [
   "h-6", "h-3.5",
 ];
 
-function PlayerAudio({ src }: { src: string }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [tocando, setTocando] = useState(false);
-  const [duracao, setDuracao] = useState(0);
-  const [atual, setAtual] = useState(0);
+function PlayerAudio({ src, titulo = "Áudio do WhatsApp" }: { src: string; titulo?: string }) {
+  const global = useAudioGlobal();
+  const ativo = global.src === src;
+  const [duracaoLocal, setDuracaoLocal] = useState(0);
+  const tocando = ativo && global.tocando;
+  const duracao = ativo && global.duracao > 0 ? global.duracao : duracaoLocal;
+  const atual = ativo ? global.atual : 0;
   const progresso = duracao > 0 ? Math.min(atual / duracao, 1) : 0;
+  useEffect(() => audioGlobal.montar(src), [src]);
 
-  const alternar = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      await audio.play();
-    } else {
-      audio.pause();
-    }
-  };
+  const alternar = () => audioGlobal.alternar(src, titulo);
 
   return (
     <div className="flex w-64 min-w-0 max-w-full items-center gap-3 py-1">
       <audio
-        ref={audioRef}
         src={src}
         preload="metadata"
-        onLoadedMetadata={(event) => setDuracao(event.currentTarget.duration)}
-        onDurationChange={(event) => setDuracao(event.currentTarget.duration)}
-        onTimeUpdate={(event) => setAtual(event.currentTarget.currentTime)}
-        onPlay={() => setTocando(true)}
-        onPause={() => setTocando(false)}
-        onEnded={() => {
-          setTocando(false);
-          setAtual(0);
-        }}
+        className="hidden"
+        onLoadedMetadata={(event) => setDuracaoLocal(event.currentTarget.duration)}
+        onDurationChange={(event) => setDuracaoLocal(event.currentTarget.duration)}
       />
       <Button
         type="button"
@@ -225,10 +237,9 @@ function PlayerAudio({ src }: { src: string }) {
           className="flex h-8 w-full items-center gap-0.5 rounded-none p-0 hover:bg-transparent"
           aria-label={`Áudio em ${formatarDuracao(atual)} de ${formatarDuracao(duracao)}`}
           onClick={(event) => {
-            const audio = audioRef.current;
-            if (!audio || duracao <= 0) return;
+            if (!ativo || duracao <= 0) return;
             const caixa = event.currentTarget.getBoundingClientRect();
-            audio.currentTime = ((event.clientX - caixa.left) / caixa.width) * duracao;
+            audioGlobal.buscar(src, ((event.clientX - caixa.left) / caixa.width) * duracao);
           }}
         >
           {barrasAudio.map((altura, indice) => {
@@ -770,7 +781,7 @@ function WhatsappPage() {
             pages: d.pages.map((p: any) => ({
               ...p,
               itens: p.itens.map((c: any) =>
-                c.id === item.conversaId ? { ...c, ultima_em: item.criado_em, ultima_mensagem: item.texto } : c,
+                c.id === item.conversaId ? { ...c, ultima_em: item.criado_em, ultima_mensagem: item.texto, ultima_direcao: "saida", ultima_tipo: "text" } : c,
               ),
             })),
           }
@@ -1146,7 +1157,7 @@ function WhatsappPage() {
                           ) : null}
                         </div>
                         <p className="truncate text-xs text-muted-foreground">
-                          {c.ultima_mensagem ?? ""}
+                          {previaUltima(c)}
                         </p>
                         <div className="flex items-center justify-between gap-2">
                           <p className="min-w-0 truncate text-[10px] text-muted-foreground/80">

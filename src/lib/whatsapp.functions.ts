@@ -872,6 +872,8 @@ type ConversaLista = {
   nao_lidas: number;
   manual_takeover: boolean;
   atendente_nome: string | null;
+  ultima_direcao?: string | null;
+  ultima_tipo?: string | null;
 };
 
 export const listarConversasWhatsapp = createServerFn({ method: "POST" })
@@ -961,9 +963,25 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
       for (const m of (membros ?? []) as { id: string; nome: string }[]) nomes.set(m.id, m.nome);
     }
     const atendenteById = new Map(ctrls.map((c) => [c.conversation_id, c.atendente_membro_id ? nomes.get(c.atendente_membro_id) ?? null : null]));
+    // Quem enviou a última mensagem e o tipo dela (para a prévia "Você: ...").
+    const ultimas = new Map<string, { direcao: string; tipo: string }>();
+    await Promise.all(
+      ids.map(async (id) => {
+        const { data: m } = await chatDb
+          .from("whatsapp_mensagens")
+          .select("direcao, tipo")
+          .eq("conversa_id", id)
+          .order("criado_em", { ascending: false })
+          .limit(1)
+          .maybeSingle<{ direcao: string; tipo: string }>();
+        if (m) ultimas.set(id, m);
+      }),
+    );
     return {
       itens: conversations.map((conversation) => ({
         ...conversation,
+        ultima_direcao: ultimas.get(conversation.id)?.direcao ?? null,
+        ultima_tipo: ultimas.get(conversation.id)?.tipo ?? null,
         manual_takeover: manualById.get(conversation.id) ?? false,
         atendente_nome: atendenteById.get(conversation.id) ?? null,
       })),
@@ -1417,4 +1435,140 @@ export const salvarCacheImagemWhatsapp = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     // Se a coluna ainda não existir no banco externo, apenas ignoramos.
     return { ok: !error };
+  });
+
+
+/* ---------------- perfil comercial do WhatsApp ---------------- */
+
+async function tokenDoNumero(userId: string, numeroId: string) {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const { data: numero } = await chatDb
+    .from("whatsapp_numeros")
+    .select("waba_id, phone_number_id")
+    .eq("id", numeroId)
+    .eq("user_id", userId)
+    .maybeSingle<{ waba_id: string; phone_number_id: string }>();
+  if (!numero) throw new Error("Número não encontrado.");
+  const { data: conta } = await chatDb
+    .from("whatsapp_accounts")
+    .select("access_token")
+    .eq("user_id", userId)
+    .eq("waba_id", numero.waba_id)
+    .maybeSingle<{ access_token: string | null }>();
+  if (!conta?.access_token) throw new Error("A conta da Meta deste número não está conectada.");
+  return { token: conta.access_token, phoneNumberId: numero.phone_number_id };
+}
+
+function erroPerfilMeta(j: { error?: { message?: string; error_user_msg?: string; code?: number } }, padrao: string) {
+  const e = j.error;
+  if (!e) return padrao;
+  return `${e.error_user_msg ?? e.message ?? padrao}${e.code ? ` (código ${e.code})` : ""}`;
+}
+
+export type PerfilWhatsapp = {
+  about: string;
+  description: string;
+  vertical: string;
+  email: string;
+  address: string;
+  websites: string[];
+  profile_picture_url: string | null;
+};
+
+export const obterPerfilWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => {
+    if (!input?.id || typeof input.id !== "string") throw new Error("Número inválido.");
+    return { id: input.id };
+  })
+  .handler(async ({ data, context }): Promise<PerfilWhatsapp> => {
+    const { token, phoneNumberId } = await tokenDoNumero(context.userId, data.id);
+    const r = await fetch(
+      `${GRAPH}/${phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,profile_picture_url,websites,vertical`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    const j = (await r.json().catch(() => ({}))) as { data?: Partial<PerfilWhatsapp>[]; error?: { message?: string; code?: number } };
+    if (!r.ok) throw new Error(erroPerfilMeta(j, "Não foi possível ler o perfil na Meta."));
+    const p = j.data?.[0] ?? {};
+    return {
+      about: p.about ?? "",
+      description: p.description ?? "",
+      vertical: p.vertical ?? "",
+      email: p.email ?? "",
+      address: p.address ?? "",
+      websites: p.websites ?? [],
+      profile_picture_url: p.profile_picture_url ?? null,
+    };
+  });
+
+const VERTICAIS = ["UNDEFINED","OTHER","AUTO","BEAUTY","APPAREL","EDU","ENTERTAIN","EVENT_PLAN","FINANCE","GROCERY","GOVT","HOTEL","HEALTH","NONPROFIT","PROF_SERVICES","RETAIL","TRAVEL","RESTAURANT","NOT_A_BIZ"];
+
+export const salvarPerfilWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: {
+    id: string; about: string; description: string; vertical: string; email: string; address: string; websites: string[];
+    foto?: { base64: string; mime: string; nome: string } | null;
+  }) => {
+    if (!input?.id) throw new Error("Número inválido.");
+    const about = String(input.about ?? "").trim();
+    const description = String(input.description ?? "").trim();
+    const address = String(input.address ?? "").trim();
+    const email = String(input.email ?? "").trim();
+    const vertical = String(input.vertical ?? "");
+    const websites = (Array.isArray(input.websites) ? input.websites : []).map((w) => String(w).trim()).filter(Boolean);
+    if (about.length < 1 || about.length > 139) throw new Error("O recado precisa ter entre 1 e 139 caracteres.");
+    if (description.length > 512) throw new Error("A descrição pode ter no máximo 512 caracteres.");
+    if (address.length > 256) throw new Error("O endereço pode ter no máximo 256 caracteres.");
+    if (email && (email.length > 128 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new Error("E-mail inválido.");
+    if (websites.length > 2) throw new Error("Informe no máximo 2 sites.");
+    for (const w of websites) if (!/^https?:\/\/\S+$/i.test(w) || w.length > 256) throw new Error(`Site inválido: ${w}. Comece com http:// ou https://`);
+    if (vertical && !VERTICAIS.includes(vertical)) throw new Error("Categoria inválida.");
+    const foto = input.foto ?? null;
+    if (foto && !/^image\/(jpeg|png)$/.test(foto.mime)) throw new Error("A foto precisa ser JPG ou PNG.");
+    if (foto && foto.base64.length > 7_000_000) throw new Error("A foto passa de 5 MB.");
+    return { id: input.id, about, description, address, email, vertical, websites, foto };
+  })
+  .handler(async ({ data, context }) => {
+    const { token, phoneNumberId } = await tokenDoNumero(context.userId, data.id);
+    const corpo: Record<string, unknown> = {
+      messaging_product: "whatsapp",
+      about: data.about,
+      description: data.description,
+      address: data.address,
+      email: data.email,
+      websites: data.websites,
+    };
+    if (data.vertical) corpo["vertical"] = data.vertical;
+
+    if (data.foto) {
+      const appId = process.env["META_APP_ID"];
+      if (!appId) throw new Error("O envio de foto não está configurado.");
+      const bytes = Uint8Array.from(atob(data.foto.base64), (c) => c.charCodeAt(0));
+      const sessao = await fetch(
+        `${GRAPH}/${appId}/uploads?file_length=${bytes.length}&file_type=${encodeURIComponent(data.foto.mime)}&file_name=${encodeURIComponent(data.foto.nome)}`,
+        { method: "POST", headers: { Authorization: `Bearer ${token}` } },
+      );
+      const sj = (await sessao.json().catch(() => ({}))) as { id?: string; error?: { message?: string; code?: number } };
+      if (!sessao.ok || !sj.id) throw new Error(erroPerfilMeta(sj, "A Meta recusou o envio da foto."));
+      const envio = await fetch(`${GRAPH}/${sj.id}`, {
+        method: "POST",
+        headers: { Authorization: `OAuth ${token}`, file_offset: "0" },
+        body: bytes,
+      });
+      const ej = (await envio.json().catch(() => ({}))) as { h?: string; error?: { message?: string; code?: number } };
+      if (!envio.ok || !ej.h) throw new Error(erroPerfilMeta(ej, "A Meta recusou o envio da foto."));
+      corpo["profile_picture_handle"] = ej.h;
+    }
+
+    const r = await fetch(`${GRAPH}/${phoneNumberId}/whatsapp_business_profile`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    const j = (await r.json().catch(() => ({}))) as { error?: { message?: string; code?: number } };
+    if (!r.ok) {
+      console.error("whatsapp perfil", r.status, JSON.stringify(j));
+      throw new Error(erroPerfilMeta(j, "A Meta recusou a atualização do perfil."));
+    }
+    return { ok: true };
   });

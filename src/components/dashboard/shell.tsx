@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AudioFlutuante } from "@/components/audio-flutuante";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Loader2, Lock } from "lucide-react";
 
@@ -12,13 +13,30 @@ import { podeAcessar } from "@/lib/equipe";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
+// Lembra se o menu lateral foi aberto, mesmo trocando de página.
+let menuAberto: boolean | null = null;
+const CHAVE_MENU = "omniasyn-menu-aberto";
+
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (l) => l.pathname });
   const protegido = pathname.startsWith("/whatsapp");
   const acesso = useMeuAcesso();
   const liberado = podeAcessar(pathname, acesso.data);
+  const [aberto, setAberto] = useState(menuAberto ?? false);
+  useEffect(() => {
+    if (menuAberto === null) {
+      menuAberto = localStorage.getItem(CHAVE_MENU) === "1";
+      setAberto(menuAberto);
+    }
+  }, []);
+  const mudarMenu = (v: boolean) => {
+    menuAberto = v;
+    setAberto(v);
+    try { localStorage.setItem(CHAVE_MENU, v ? "1" : "0"); } catch { /* ignora */ }
+  };
   return (
-    <SidebarProvider defaultOpen={false}>
+    <SidebarProvider open={aberto} onOpenChange={mudarMenu}>
+      <AudioFlutuante />
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex min-w-0 flex-1 flex-col bg-transparent">
