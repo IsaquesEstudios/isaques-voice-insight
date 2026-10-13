@@ -67,14 +67,15 @@ const groups: NavGroup[] = [
       },
     ],
   },
-  {
-    label: "Ligação",
-    items: [
-      { title: "Ligação", url: "/ligacao", icon: PhoneCall },
-      { title: "Recepcionista", url: "/atendente-ia", icon: Headphones },
-      { title: "Campanhas", url: "/campanhas", icon: Megaphone },
-    ],
-  },
+  // Oculto temporariamente do menu (páginas continuam existindo).
+  // {
+  //   label: "Ligação",
+  //   items: [
+  //     { title: "Ligação", url: "/ligacao", icon: PhoneCall },
+  //     { title: "Recepcionista", url: "/atendente-ia", icon: Headphones },
+  //     { title: "Campanhas", url: "/campanhas", icon: Megaphone },
+  //   ],
+  // },
   {
     label: "WhatsApp",
     items: [
@@ -87,7 +88,7 @@ const groups: NavGroup[] = [
   {
     label: "Outros",
     items: [
-      { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
+      // Oculto temporariamente: { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Leads", url: "/leads", icon: Contact },
       { title: "Equipe", url: "/equipe", icon: Users },
       { title: "API", url: "/chaves-api", icon: KeyRound },
