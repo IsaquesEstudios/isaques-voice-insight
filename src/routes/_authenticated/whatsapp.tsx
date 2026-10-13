@@ -4,6 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
+import { audioGlobal, useAudioGlobal } from "@/lib/audio-global";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -198,38 +199,26 @@ const barrasAudio = [
   "h-6", "h-3.5",
 ];
 
-function PlayerAudio({ src }: { src: string }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [tocando, setTocando] = useState(false);
-  const [duracao, setDuracao] = useState(0);
-  const [atual, setAtual] = useState(0);
+function PlayerAudio({ src, titulo = "Áudio do WhatsApp" }: { src: string; titulo?: string }) {
+  const global = useAudioGlobal();
+  const ativo = global.src === src;
+  const [duracaoLocal, setDuracaoLocal] = useState(0);
+  const tocando = ativo && global.tocando;
+  const duracao = ativo && global.duracao > 0 ? global.duracao : duracaoLocal;
+  const atual = ativo ? global.atual : 0;
   const progresso = duracao > 0 ? Math.min(atual / duracao, 1) : 0;
+  useEffect(() => audioGlobal.montar(src), [src]);
 
-  const alternar = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      await audio.play();
-    } else {
-      audio.pause();
-    }
-  };
+  const alternar = () => audioGlobal.alternar(src, titulo);
 
   return (
     <div className="flex w-64 min-w-0 max-w-full items-center gap-3 py-1">
       <audio
-        ref={audioRef}
         src={src}
         preload="metadata"
-        onLoadedMetadata={(event) => setDuracao(event.currentTarget.duration)}
-        onDurationChange={(event) => setDuracao(event.currentTarget.duration)}
-        onTimeUpdate={(event) => setAtual(event.currentTarget.currentTime)}
-        onPlay={() => setTocando(true)}
-        onPause={() => setTocando(false)}
-        onEnded={() => {
-          setTocando(false);
-          setAtual(0);
-        }}
+        className="hidden"
+        onLoadedMetadata={(event) => setDuracaoLocal(event.currentTarget.duration)}
+        onDurationChange={(event) => setDuracaoLocal(event.currentTarget.duration)}
       />
       <Button
         type="button"
@@ -248,10 +237,9 @@ function PlayerAudio({ src }: { src: string }) {
           className="flex h-8 w-full items-center gap-0.5 rounded-none p-0 hover:bg-transparent"
           aria-label={`Áudio em ${formatarDuracao(atual)} de ${formatarDuracao(duracao)}`}
           onClick={(event) => {
-            const audio = audioRef.current;
-            if (!audio || duracao <= 0) return;
+            if (!ativo || duracao <= 0) return;
             const caixa = event.currentTarget.getBoundingClientRect();
-            audio.currentTime = ((event.clientX - caixa.left) / caixa.width) * duracao;
+            audioGlobal.buscar(src, ((event.clientX - caixa.left) / caixa.width) * duracao);
           }}
         >
           {barrasAudio.map((altura, indice) => {
