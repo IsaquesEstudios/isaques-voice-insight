@@ -44,16 +44,18 @@ function AssistentesPage() {
         </div>
 
         <Tabs
-          value={aba ?? "voz"}
+          value="whatsapp"
           onValueChange={(v) => navigate({ search: { aba: v as "voz" | "whatsapp" } })}
         >
+          {/* Aba de voz (Agentes Omniasyn) oculta temporariamente */}
           <TabsList>
-            <TabsTrigger value="voz">Voz (ligações)</TabsTrigger>
             <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
           </TabsList>
-          <TabsContent value="voz" className="mt-6">
-            <LivekitAgentsSection />
-          </TabsContent>
+          {false && aba === "voz" && (
+            <TabsContent value="voz" className="mt-6">
+              <LivekitAgentsSection />
+            </TabsContent>
+          )}
           <TabsContent value="whatsapp" className="mt-6">
             <WhatsappAgentsSection />
           </TabsContent>
