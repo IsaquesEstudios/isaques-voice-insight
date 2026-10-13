@@ -1459,7 +1459,7 @@ async function tokenDoNumero(userId: string, numeroId: string) {
   return { token: conta.access_token, phoneNumberId: numero.phone_number_id };
 }
 
-function erroMeta(j: { error?: { message?: string; error_user_msg?: string; code?: number } }, padrao: string) {
+function erroPerfilMeta(j: { error?: { message?: string; error_user_msg?: string; code?: number } }, padrao: string) {
   const e = j.error;
   if (!e) return padrao;
   return `${e.error_user_msg ?? e.message ?? padrao}${e.code ? ` (código ${e.code})` : ""}`;
@@ -1488,7 +1488,7 @@ export const obterPerfilWhatsapp = createServerFn({ method: "POST" })
       { headers: { Authorization: `Bearer ${token}` } },
     );
     const j = (await r.json().catch(() => ({}))) as { data?: Partial<PerfilWhatsapp>[]; error?: { message?: string; code?: number } };
-    if (!r.ok) throw new Error(erroMeta(j, "Não foi possível ler o perfil na Meta."));
+    if (!r.ok) throw new Error(erroPerfilMeta(j, "Não foi possível ler o perfil na Meta."));
     const p = j.data?.[0] ?? {};
     return {
       about: p.about ?? "",
@@ -1549,14 +1549,14 @@ export const salvarPerfilWhatsapp = createServerFn({ method: "POST" })
         { method: "POST", headers: { Authorization: `Bearer ${token}` } },
       );
       const sj = (await sessao.json().catch(() => ({}))) as { id?: string; error?: { message?: string; code?: number } };
-      if (!sessao.ok || !sj.id) throw new Error(erroMeta(sj, "A Meta recusou o envio da foto."));
+      if (!sessao.ok || !sj.id) throw new Error(erroPerfilMeta(sj, "A Meta recusou o envio da foto."));
       const envio = await fetch(`${GRAPH}/${sj.id}`, {
         method: "POST",
         headers: { Authorization: `OAuth ${token}`, file_offset: "0" },
         body: bytes,
       });
       const ej = (await envio.json().catch(() => ({}))) as { h?: string; error?: { message?: string; code?: number } };
-      if (!envio.ok || !ej.h) throw new Error(erroMeta(ej, "A Meta recusou o envio da foto."));
+      if (!envio.ok || !ej.h) throw new Error(erroPerfilMeta(ej, "A Meta recusou o envio da foto."));
       corpo["profile_picture_handle"] = ej.h;
     }
 
@@ -1568,7 +1568,7 @@ export const salvarPerfilWhatsapp = createServerFn({ method: "POST" })
     const j = (await r.json().catch(() => ({}))) as { error?: { message?: string; code?: number } };
     if (!r.ok) {
       console.error("whatsapp perfil", r.status, JSON.stringify(j));
-      throw new Error(erroMeta(j, "A Meta recusou a atualização do perfil."));
+      throw new Error(erroPerfilMeta(j, "A Meta recusou a atualização do perfil."));
     }
     return { ok: true };
   });
