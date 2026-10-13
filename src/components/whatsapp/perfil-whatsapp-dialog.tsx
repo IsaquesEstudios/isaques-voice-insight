@@ -50,6 +50,9 @@ export function PerfilWhatsappDialog({ numero, onClose }: { numero: { id: string
     queryFn: () => obter({ data: { id: numero!.id } }),
     enabled: Boolean(numero),
     retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
   });
   const [about, setAbout] = useState("");
   const [description, setDescription] = useState("");
@@ -62,13 +65,14 @@ export function PerfilWhatsappDialog({ numero, onClose }: { numero: { id: string
   const [previa, setPrevia] = useState<string | null>(null);
   const inputFoto = useRef<HTMLInputElement>(null);
 
+  // Sempre que o diálogo abrir (ou os dados da Meta chegarem), preenche os campos com o perfil atual.
   useEffect(() => {
     const p = perfil.data;
-    if (!p) return;
+    if (!numero || !p) return;
     setAbout(p.about); setDescription(p.description); setVertical(p.vertical === "UNDEFINED" ? "" : p.vertical);
     setEmail(p.email); setAddress(p.address); setSite1(p.websites[0] ?? ""); setSite2(p.websites[1] ?? "");
     setFoto(null); setPrevia(p.profile_picture_url);
-  }, [perfil.data]);
+  }, [perfil.data, numero]);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -90,7 +94,7 @@ export function PerfilWhatsappDialog({ numero, onClose }: { numero: { id: string
           <DialogTitle>Editar perfil do WhatsApp</DialogTitle>
           <DialogDescription>{numero?.titulo} — é isso que seus clientes veem ao abrir o perfil da empresa.</DialogDescription>
         </DialogHeader>
-        {perfil.isLoading ? (
+        {perfil.isLoading || perfil.isFetching ? (
           <div className="flex justify-center py-10 text-muted-foreground"><Loader2 className="animate-spin" /></div>
         ) : perfil.isError ? (
           <p className="py-6 text-sm text-destructive">{perfil.error instanceof Error ? perfil.error.message : "Não foi possível carregar o perfil."}</p>
