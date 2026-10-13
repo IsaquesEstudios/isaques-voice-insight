@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, Hash, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Store, CheckCircle2, Hash, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -39,6 +39,7 @@ import {
   reenviarCodigoWhatsapp,
   salvarNomeNumeroWhatsapp,
 } from "@/lib/whatsapp.functions";
+import { PerfilWhatsappDialog } from "@/components/whatsapp/perfil-whatsapp-dialog";
 import { bindWhatsappNumberAgent, listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/whatsapp-numeros")({
@@ -100,6 +101,7 @@ function carregarSdkMeta(appId: string) {
 }
 
 function WhatsappNumerosPage() {
+  const [perfilNumero, setPerfilNumero] = useState<{ id: string; titulo: string } | null>(null);
   const queryClient = useQueryClient();
   const carregarConfig = useServerFn(obterConfigWhatsapp);
   const carregarNumeros = useServerFn(listarNumerosWhatsapp);
@@ -520,7 +522,10 @@ function WhatsappNumerosPage() {
                     </Alert>
                   ) : null}
                   {n.status === "conectado" ? (
-                    <div className="mb-4 flex justify-end">
+                    <div className="mb-4 flex flex-wrap justify-end gap-2">
+                      <Button size="sm" onClick={() => setPerfilNumero({ id: n.id, titulo: n.nome?.trim() || n.display_phone_number || n.phone_number_id })}>
+                        <Store className="mr-2 h-4 w-4" />Editar perfil do WhatsApp
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => { setTrocaPin(n.phone_number_id); setNovoPin(""); }}>
                         <ShieldCheck className="mr-2 h-4 w-4" />Criar ou trocar PIN
                       </Button>
@@ -557,6 +562,7 @@ function WhatsappNumerosPage() {
         )}
       </div>
 
+      <PerfilWhatsappDialog numero={perfilNumero} onClose={() => setPerfilNumero(null)} />
       <Dialog open={Boolean(excluindo)} onOpenChange={(aberto) => { if (!aberto && !removerMutation.isPending) setExcluindo(null); }}>
         <DialogContent onEscapeKeyDown={(event) => { if (removerMutation.isPending) event.preventDefault(); }} onPointerDownOutside={(event) => { if (removerMutation.isPending) event.preventDefault(); }}>
           <DialogHeader>
