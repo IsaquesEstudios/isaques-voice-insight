@@ -991,7 +991,7 @@ function WhatsappPage() {
                         ) : (
                           <Bot />
                         )}
-                        <span>{conversaSelecionada?.manual_takeover ? "IA: ON" : "Desligar IA"}</span>
+                        <span>{conversaSelecionada?.manual_takeover ? "Ligar IA" : "Desligar IA"}</span>
                       </Button>
                     ) : null}
                     
