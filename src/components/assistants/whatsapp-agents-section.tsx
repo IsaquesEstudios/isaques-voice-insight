@@ -31,6 +31,7 @@ type FormState = {
   knowledge: string;
   captureFields: string[];
   autoAtender: boolean;
+  assinarNome: boolean;
 };
 
 const emptyForm: FormState = {
@@ -46,6 +47,7 @@ const emptyForm: FormState = {
   knowledge: "",
   captureFields: [],
   autoAtender: true,
+  assinarNome: false,
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -64,6 +66,7 @@ function agentToForm(agent: Agent): FormState {
       ? ((agent as { capture_fields: string[] }).capture_fields)
       : [],
     autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false,
+    assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true,
   };
 }
 
@@ -176,6 +179,13 @@ export function WhatsappAgentsSection() {
                 <p className="mt-1 text-xs text-muted-foreground">Ligado: toda conversa começa com a IA ativa. Desligado: a IA só responde quando você ativar o botão "IA" na conversa.</p>
               </div>
               <Switch id="auto-atender" checked={form.autoAtender} onCheckedChange={(autoAtender) => setForm({ ...form, autoAtender })} />
+            </div>
+            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+              <div>
+                <Label htmlFor="assinar-nome">Assinatura de atendente no começo da mensagem</Label>
+                <p className="mt-1 text-xs text-muted-foreground">Ligado: as respostas da IA começam com o nome do assistente em negrito. Desligado: a mensagem vai sem o nome.</p>
+              </div>
+              <Switch id="assinar-nome" checked={form.assinarNome} onCheckedChange={(assinarNome) => setForm({ ...form, assinarNome })} />
             </div>
             <Field label="Dados a capturar na conversa">
               <p className="text-xs text-muted-foreground">Cada campo é uma informação que a IA identifica nas mensagens e salva no perfil do contato (ex.: Nome completo, E-mail, CPF).</p>

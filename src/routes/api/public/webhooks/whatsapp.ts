@@ -211,6 +211,17 @@ async function responderComIa(input: {
       jaCumprimentou,
     });
 
+    const assinaturaRes = await chatDb
+      .from("whatsapp_ai_agents")
+      .select("assinar_nome")
+      .eq("id", input.agentId)
+      .eq("user_id", input.userId)
+      .maybeSingle<{ assinar_nome: boolean | null }>();
+    const corpoResposta =
+      !assinaturaRes.error && assinaturaRes.data?.assinar_nome && agent.name?.trim()
+        ? `*${agent.name.replace(/\*/g, "").trim()}*\n\n${reply}`
+        : reply;
+
     const sendResponse = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
       method: "POST",
       headers: {
@@ -221,7 +232,7 @@ async function responderComIa(input: {
         messaging_product: "whatsapp",
         to: input.contactWaId,
         type: "text",
-        text: { body: reply },
+        text: { body: corpoResposta },
       }),
     });
     const sendPayload = (await sendResponse.json().catch(() => ({}))) as {
