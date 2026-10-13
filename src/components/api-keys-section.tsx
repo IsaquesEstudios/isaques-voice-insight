@@ -57,7 +57,7 @@ export function ApiKeysSection() {
           <Label htmlFor="gemini-key">{status.data?.configured ? "Substituir chave" : "Chave da API Gemini"}</Label>
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Input id="gemini-key" type={show ? "text" : "password"} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Cole sua chave do Google AI Studio" className="pr-10" autoComplete="off" />
+              <Input id="gemini-key" name="gemini-api-key" type={show ? "text" : "password"} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={status.data?.configured ? "Alterar chave" : "Cole sua chave do Google AI Studio"} className="pr-10" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" />
               <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0" aria-label={show ? "Ocultar chave" : "Mostrar chave"} onClick={() => setShow((value) => !value)}>{show ? <EyeOff /> : <Eye />}</Button>
             </div>
             <Button disabled={!apiKey.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="animate-spin" /> : <Check />}Salvar</Button>
