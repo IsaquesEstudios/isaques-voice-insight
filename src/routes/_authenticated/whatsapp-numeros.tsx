@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Store, CheckCircle2, Hash, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Store, CheckCircle2, Hash, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -402,9 +402,9 @@ function WhatsappNumerosPage() {
           </div>
         </div>
 
-        <Alert>
+        <Alert className="border-primary text-primary [&>svg]:text-primary">
           <ShieldCheck className="h-4 w-4" />
-          <AlertDescription>
+          <AlertDescription className="text-primary">
             Ao clicar em “Conectar WhatsApp”, a janela da Meta guia você pela conexão da
             conta comercial e pelo cadastro do número com verificação por SMS ou ligação.
             O faturamento continua direto com a Meta, na sua conta.
@@ -457,12 +457,19 @@ function WhatsappNumerosPage() {
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <Button variant="ghost" size="icon" aria-label="Editar nome do número" title="Editar nome do número" onClick={() => setEdicaoNome({ id: n.id, nome: n.nome ?? "" })}><Pencil className="h-4 w-4" /></Button>
-                    <Badge variant={n.status === "conectado" ? "default" : "secondary"}>
-                      {n.status === "conectado" ? (
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                      ) : null}
-                      {n.status === "conectado" ? "Conectado" : n.status === "offline" ? "Offline" : "Pendente"}
-                    </Badge>
+                    {n.status === "conectado" ? (
+                      n.whatsapp_ai_agent_id ? (
+                        <Badge className="border-transparent bg-success text-success-foreground hover:bg-success">
+                          <CheckCircle2 className="mr-1 h-3 w-3" />Conectado
+                        </Badge>
+                      ) : (
+                        <Badge title="Existem conexões pendentes." className="cursor-help border-transparent bg-warning text-warning-foreground hover:bg-warning">
+                          <AlertCircle className="mr-1 h-3 w-3" />Conectado
+                        </Badge>
+                      )
+                    ) : (
+                      <Badge variant="secondary">{n.status === "offline" ? "Offline" : "Pendente"}</Badge>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -486,16 +493,19 @@ function WhatsappNumerosPage() {
                     ];
                     const atual = etapas.findIndex((e) => !e.feito);
                     return (
+                      <>
+                      <p className="mb-2 text-sm font-medium text-foreground">Conexões com o seu agente</p>
                       <ol className="mb-4 grid gap-2 sm:grid-cols-4">
                         {etapas.map((e, i) => (
-                          <li key={e.titulo} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${e.feito ? "border-primary/40 text-foreground" : i === atual ? "border-primary text-foreground" : "border-border/60 text-muted-foreground"}`}>
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+                          <li key={e.titulo} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${e.feito ? "border-success/60 bg-success/10 text-foreground" : "border-warning/70 bg-warning/10 text-warning"}`}>
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground"}`}>
                               {e.feito ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
                             </span>
                             <span>{e.titulo}{!e.feito && i === atual ? " · próximo passo" : ""}</span>
                           </li>
                         ))}
                       </ol>
+                      </>
                     );
                   })()}
                   {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
@@ -532,7 +542,7 @@ function WhatsappNumerosPage() {
                     </div>
                   ) : null}
                   <div className="space-y-1.5">
-                    <Label>Assistente de IA</Label>
+                    <Label className={n.whatsapp_ai_agent_id ? "text-success" : "text-warning"}>Vincular assistente de IA</Label>
                     <Select
                       value={n.whatsapp_ai_agent_id ?? "sem-ia"}
                       onValueChange={(value) =>
@@ -543,7 +553,7 @@ function WhatsappNumerosPage() {
                       }
                       disabled={vincularMutation.isPending}
                     >
-                      <SelectTrigger><SelectValue placeholder="Selecionar assistente" /></SelectTrigger>
+                      <SelectTrigger className={n.whatsapp_ai_agent_id ? "border-success text-success" : "border-warning text-warning"}><SelectValue placeholder="Selecionar assistente" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="sem-ia">Sem atendimento por IA</SelectItem>
                         {(assistentes.data ?? []).map((agent) => (
