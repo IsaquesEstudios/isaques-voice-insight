@@ -168,6 +168,29 @@ function formatarDuracao(segundos: number) {
   return `${minutos}:${String(restante).padStart(2, "0")}`;
 }
 
+const rotulosMidia: Record<string, string> = {
+  audio: "🎤 Áudio",
+  voice: "🎤 Áudio",
+  image: "📷 Foto",
+  video: "🎥 Vídeo",
+  document: "📄 Documento",
+  sticker: "🏷️ Figurinha",
+};
+
+function previaUltima(c: { ultima_mensagem?: string | null; ultima_direcao?: string | null; ultima_tipo?: string | null }) {
+  const bruto = (c.ultima_mensagem ?? "").trim();
+  const tipo = c.ultima_tipo ?? "";
+  const tecnico = /^\[(audio|image|video|document|sticker|voice)\]$/i.test(bruto);
+  let texto = bruto;
+  if (rotulosMidia[tipo]) {
+    const legenda = tecnico || /^(🎤|📷|📎|🎥|📄|🏷️)/u.test(bruto) ? "" : bruto;
+    texto = tipo === "audio" || tipo === "voice" || !legenda ? rotulosMidia[tipo] : `${rotulosMidia[tipo].split(" ")[0]} ${legenda}`;
+  } else if (tecnico) {
+    texto = rotulosMidia[bruto.slice(1, -1).toLowerCase()] ?? bruto;
+  }
+  return c.ultima_direcao === "saida" ? `Você: ${texto}` : texto;
+}
+
 const barrasAudio = [
   "h-2", "h-3", "h-5", "h-3", "h-6", "h-4", "h-2.5", "h-5", "h-7", "h-3.5",
   "h-5", "h-2.5", "h-4", "h-6", "h-3", "h-5", "h-2", "h-5", "h-4", "h-7",
@@ -770,7 +793,7 @@ function WhatsappPage() {
             pages: d.pages.map((p: any) => ({
               ...p,
               itens: p.itens.map((c: any) =>
-                c.id === item.conversaId ? { ...c, ultima_em: item.criado_em, ultima_mensagem: item.texto } : c,
+                c.id === item.conversaId ? { ...c, ultima_em: item.criado_em, ultima_mensagem: item.texto, ultima_direcao: "saida", ultima_tipo: "text" } : c,
               ),
             })),
           }
@@ -1146,7 +1169,7 @@ function WhatsappPage() {
                           ) : null}
                         </div>
                         <p className="truncate text-xs text-muted-foreground">
-                          {c.ultima_mensagem ?? ""}
+                          {previaUltima(c)}
                         </p>
                         <div className="flex items-center justify-between gap-2">
                           <p className="min-w-0 truncate text-[10px] text-muted-foreground/80">
