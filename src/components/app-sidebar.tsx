@@ -34,7 +34,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
@@ -137,6 +139,7 @@ function useNaoLidasWhatsapp(ativo: boolean) {
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
+  const { open, toggleSidebar } = useSidebar();
   const acesso = useMeuAcesso();
   const conversasPendentes = useNaoLidasWhatsapp(
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
@@ -158,6 +161,21 @@ export function AppSidebar() {
 
 
       <SidebarContent>
+        <SidebarGroup className="pb-0">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={toggleSidebar}
+                tooltip={open ? "Recolher menu" : "Abrir menu"}
+                className="text-foreground hover:text-foreground"
+              >
+                {open ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                <span className="group-data-[collapsible=icon]:hidden">Recolher menu</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+        <div aria-hidden className="mx-3 my-1 h-px shrink-0 rounded-full bg-sidebar-border" />
         {visiveis.map((group, index) => (
           <Fragment key={group.label}>
             {index > 0 ? (
