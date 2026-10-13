@@ -24,6 +24,7 @@ export function ApiKeysSection() {
       setApiKey("");
       toast.success("Chave Gemini salva com segurança.");
       queryClient.invalidateQueries({ queryKey: ["gemini-credential"] });
+      queryClient.invalidateQueries({ queryKey: ["gemini-credential-status"] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -32,6 +33,7 @@ export function ApiKeysSection() {
     onSuccess: () => {
       toast.success("Chave Gemini removida.");
       queryClient.invalidateQueries({ queryKey: ["gemini-credential"] });
+      queryClient.invalidateQueries({ queryKey: ["gemini-credential-status"] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
