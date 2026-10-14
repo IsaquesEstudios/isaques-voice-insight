@@ -212,7 +212,6 @@ export function WhatsappAgentsSection() {
                 </Button>
               </div>
             </Field>
-            <Field label="Não deve"><Textarea rows={3} value={form.restrictions} placeholder="Prometer descontos, pedir dados sensíveis..." onChange={(e) => setForm({ ...form, restrictions: e.target.value })} /></Field>
             <Field label="Inteligência">
               <Textarea rows={8} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
               <div className="flex flex-wrap items-center gap-2">
