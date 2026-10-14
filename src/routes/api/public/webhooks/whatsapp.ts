@@ -266,6 +266,20 @@ async function responderComIa(input: {
       .update({ status: "completed", error_message: null })
       .eq("inbound_message_id", input.inboundMessageId);
 
+    if (redirecionar) {
+      const base = { user_id: input.userId, conversation_id: input.conversationId, manual_takeover: true };
+      const r = await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .upsert(
+          { ...base, redirecionado_em: now, redirecionado_motivo: redirecionar },
+          { onConflict: "user_id,conversation_id" },
+        );
+      if (r.error) {
+        await chatDb.from("whatsapp_ai_conversation_controls").upsert(base, { onConflict: "user_id,conversation_id" });
+      }
+      return;
+    }
+
     // Captura dos dados configurados no assistente (falha aqui não afeta a resposta).
     try {
       const { data: cfg } = await chatDb
