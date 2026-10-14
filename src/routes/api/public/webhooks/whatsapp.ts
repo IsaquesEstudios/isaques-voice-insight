@@ -270,12 +270,9 @@ async function responderComIa(input: {
       const base = { user_id: input.userId, conversation_id: input.conversationId, manual_takeover: true };
       const r = await chatDb
         .from("whatsapp_ai_conversation_controls")
-        .upsert(
-          { ...base, redirecionado_em: now, redirecionado_motivo: redirecionar },
-          { onConflict: "user_id,conversation_id" },
-        );
+        .upsert({ ...base, redirecionado_em: now, redirecionado_motivo: redirecionar });
       if (r.error) {
-        await chatDb.from("whatsapp_ai_conversation_controls").upsert(base, { onConflict: "user_id,conversation_id" });
+        await chatDb.from("whatsapp_ai_conversation_controls").upsert(base);
       }
       return;
     }
