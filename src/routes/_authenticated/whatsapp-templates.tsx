@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { FileText, Info, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FileText, Info, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -37,15 +37,15 @@ import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
 export const Route = createFileRoute("/_authenticated/whatsapp-templates")({
   head: () => ({
     meta: [
-      { title: "Modelos de mensagem do WhatsApp — Omniasyn" },
+      { title: "Templates do WhatsApp — Omniasyn" },
       {
         name: "description",
-        content: "Crie e acompanhe os modelos oficiais de mensagem da sua conta do WhatsApp.",
+        content: "Crie e acompanhe os templates de mensagem vinculados ao seu número de WhatsApp.",
       },
-      { property: "og:title", content: "Modelos de mensagem do WhatsApp — Omniasyn" },
+      { property: "og:title", content: "Templates do WhatsApp — Omniasyn" },
       {
         property: "og:description",
-        content: "Cadastre modelos aprovados pela Meta direto do painel Omniasyn.",
+        content: "Cadastre templates aprovados pela Meta direto do painel Omniasyn.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -122,6 +122,7 @@ function arquivoParaBase64(file: File) {
 function TemplatesPage() {
   const queryClient = useQueryClient();
   const [aberto, setAberto] = useState(false);
+  const [etapa, setEtapa] = useState<1 | 2>(1);
   const [form, setForm] = useState<Form>(vazio);
   const [numeroId, setNumeroId] = useState("");
   const [numeroCriacaoId, setNumeroCriacaoId] = useState("");
@@ -147,7 +148,7 @@ function TemplatesPage() {
         .toLowerCase()
         .replace(/[^a-z0-9_]+/g, "_")
         .replace(/^_+|_+$/g, "");
-      if (!nome) throw new Error("Dê um nome ao modelo (ex.: lembrete_consulta).");
+      if (!nome) throw new Error("Dê um nome ao template (ex.: lembrete_consulta).");
       const numerosUsados = (form.body.match(/\{\{\s*(\d+)\s*\}\}/g) ?? []).map((v) =>
         Number(v.replace(/\D/g, "")),
       );
@@ -175,7 +176,7 @@ function TemplatesPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Modelo enviado para análise da Meta.");
+      toast.success("Template enviado para análise da Meta.");
       setAberto(false);
       setForm(vazio);
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-templates"] });
@@ -196,7 +197,7 @@ function TemplatesPage() {
     mutationFn: (dados: { wabaId: string; name: string }) =>
       excluirTemplateWhatsapp({ data: dados }),
     onSuccess: () => {
-      toast.success("Modelo excluído.");
+      toast.success("Template excluído.");
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-templates"] });
     },
     onError: (erro: Error) => toast.error(erro.message),
@@ -224,9 +225,9 @@ function TemplatesPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">Modelos de mensagem</h1>
-            <p className="text-sm text-muted-foreground">
-              Modelos oficiais da sua conta na Meta, usados nos disparos e lembretes.
+            <h1 className="text-2xl font-semibold">Templates</h1>
+            <p className="max-w-3xl text-sm text-muted-foreground">
+              Templates são mensagens necessários para disparo de mensagens com usuários que ainda não interagiram com você, eles estão vinculados com seu numero de WhatsApp. Crie ele de maneira flexível e depois configure o envio na pagina de disparos
             </p>
           </div>
           <div className="flex gap-2">
@@ -246,12 +247,13 @@ function TemplatesPage() {
               onClick={() => {
                 setForm({ ...vazio, wabaId: numeroSelecionado?.waba_id ?? "" });
                 setNumeroCriacaoId(numeroId);
+                setEtapa(1);
                 setAberto(true);
               }}
               disabled={!numeroSelecionado}
             >
               <Plus className="mr-2 h-4 w-4" />
-              Novo modelo
+              Novo template
             </Button>
           </div>
         </div>
@@ -267,7 +269,7 @@ function TemplatesPage() {
         {listaNumeros.length === 0 && !numeros.isLoading ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              Conecte um número de WhatsApp para gerenciar seus modelos.
+              Conecte um número de WhatsApp para gerenciar seus templates.
             </CardContent>
           </Card>
         ) : null}
@@ -324,7 +326,7 @@ function TemplatesPage() {
               <Card className="md:col-span-2 xl:col-span-3">
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
                   <FileText className="mx-auto mb-2 h-6 w-6" />
-                  Nenhum modelo cadastrado ainda.
+                  Nenhum template cadastrado ainda.
                 </CardContent>
               </Card>
             ) : null}
@@ -333,20 +335,26 @@ function TemplatesPage() {
       </div>
 
       <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Novo modelo</DialogTitle>
-            <DialogDescription>
-              A Meta analisa cada modelo antes de liberar o envio. No texto, use
-              {" {{1}} "}
-              e
-              {" {{2}} "}
-              nos lugares que recebem um valor diferente a cada envio — você escolhe esses valores
-              na hora de disparar o template.
-            </DialogDescription>
+            <DialogTitle>Novo template</DialogTitle>
+            <DialogDescription>A Meta analisa cada template antes de liberar o envio.</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <ol className="grid shrink-0 grid-cols-2 gap-3 border-b pb-4" aria-label="Etapas do template">
+            {["Configurações do template", "Corpo da mensagem"].map((titulo, indice) => (
+              <li key={titulo} aria-current={etapa === indice + 1 ? "step" : undefined} className={`flex items-center gap-2 text-sm ${etapa === indice + 1 ? "font-medium text-primary" : "text-muted-foreground"}`}>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${etapa > indice + 1 ? "border-success bg-success/10 text-success" : etapa === indice + 1 ? "border-primary bg-primary/10" : "border-border"}`}>
+                  {etapa > indice + 1 ? <Check className="h-4 w-4" /> : indice + 1}
+                </span>
+                <span>{titulo}</span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+            <h2 className="text-base font-semibold">{etapa === 1 ? "Configurações do template" : "Corpo da mensagem"}</h2>
+            {etapa === 1 ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Número de WhatsApp</Label>
@@ -361,7 +369,7 @@ function TemplatesPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Nome do modelo</Label>
+                <Label>Nome do template</Label>
                 <Input
                   value={form.name}
                   placeholder="lembrete_consulta"
@@ -401,7 +409,8 @@ function TemplatesPage() {
                 </Select>
               </div>
             </div>
-
+            ) : (
+            <>
             <div className="space-y-1.5">
               <Label>Título (opcional)</Label>
               <Select
@@ -706,16 +715,29 @@ function TemplatesPage() {
                 </div>
               ) : null}
             </div>
+            </>
+            )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t pt-4">
             <Button variant="outline" onClick={() => setAberto(false)}>
               Cancelar
             </Button>
+            {etapa === 1 ? (
+              <Button onClick={() => setEtapa(2)}>
+                Continuar <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            ) : (
+              <>
+              <Button variant="outline" onClick={() => setEtapa(1)} disabled={criar.isPending}>
+                <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
+              </Button>
             <Button onClick={() => criar.mutate()} disabled={criar.isPending}>
               {criar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Enviar para análise
             </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
