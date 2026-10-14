@@ -207,7 +207,8 @@ async function responderComIa(input: {
     const reply = await generateGeminiReply({
       apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
       agent,
-      history: ordered,
+      // Contexto: somente as 20 últimas mensagens da conversa atual.
+      history: ordered.slice(-20),
       jaCumprimentou,
     });
 
