@@ -1,4 +1,5 @@
 # Ajustes WhatsApp e atendimento
+- [ ] Renomear Modelos para Templates e dividir a criação em configurações e corpo da mensagem, com botões e prévia.
 - [x] Reduzir o espaço acima e abaixo da faixa de números no WhatsApp.
 - [x] Aumentar os ícones do menu lateral quando recolhido.
 - [x] Aplicar os fundos enviados na conversa conforme o tema e mostrar o horário da última mensagem na lista.
