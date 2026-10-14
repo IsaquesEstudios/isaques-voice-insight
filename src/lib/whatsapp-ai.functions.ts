@@ -12,7 +12,7 @@ const agentSchema = z.object({
   emojiUsage: z.enum(["nunca", "raramente", "frequente"]),
   responseLength: z.enum(["curtas", "medias", "detalhadas"]),
   language: z.enum(["pt-BR", "en", "es", "fr", "it", "de"]).default("pt-BR"),
-  restrictions: z.string().trim().max(3000),
+  restrictions: z.string().trim().max(3000).optional().default(""),
   knowledge: z.string().trim().max(60000),
   captureFields: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   autoAtender: z.boolean().default(true),
@@ -368,4 +368,54 @@ export const obterDadosCapturados = createServerFn({ method: "POST" })
     if (colunaAusente(error)) return { dados: {} as Record<string, string>, aviso: AVISO_COLUNAS };
     if (error) throw new Error(`Não foi possível carregar os dados: ${error.message}`);
     return { dados: (row?.dados_capturados ?? {}) as Record<string, string>, aviso: null as string | null };
+  });
+
+export type Redirecionamento = { conversationId: string; nome: string; motivo: string; em: string };
+
+/** Conversas que a IA passou para atendimento humano e ninguém respondeu ainda. */
+export const listarRedirecionamentos = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Redirecionamento[]> => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data, error } = await chatDb
+      .from("whatsapp_ai_conversation_controls")
+      .select("conversation_id, redirecionado_em, redirecionado_motivo")
+      .eq("user_id", context.userId)
+      .eq("manual_takeover", true)
+      .not("redirecionado_em", "is", null)
+      .order("redirecionado_em", { ascending: false })
+      .limit(100);
+    if (error || !data?.length) return [];
+    const linhas = data as { conversation_id: string; redirecionado_em: string; redirecionado_motivo: string | null }[];
+    const ids = linhas.map((l) => l.conversation_id);
+    const [{ data: convs }, { data: saidas }] = await Promise.all([
+      chatDb.from("whatsapp_conversas").select("id, contato_nome, contato_wa_id").in("id", ids).eq("user_id", context.userId),
+      chatDb
+        .from("whatsapp_mensagens")
+        .select("conversa_id, criado_em")
+        .in("conversa_id", ids)
+        .eq("user_id", context.userId)
+        .neq("direcao", "entrada")
+        .gte("criado_em", linhas[linhas.length - 1].redirecionado_em)
+        .limit(2000),
+    ]);
+    const conv = new Map(((convs ?? []) as { id: string; contato_nome: string | null; contato_wa_id: string }[]).map((c) => [c.id, c]));
+    const ultimaSaida = new Map<string, number>();
+    for (const s of (saidas ?? []) as { conversa_id: string; criado_em: string }[]) {
+      const t = Date.parse(s.criado_em);
+      if (t > (ultimaSaida.get(s.conversa_id) ?? 0)) ultimaSaida.set(s.conversa_id, t);
+    }
+    return linhas
+      .filter((l) => conv.has(l.conversation_id))
+      // Some da lista quando alguém responde depois do aviso de transferência.
+      .filter((l) => (ultimaSaida.get(l.conversation_id) ?? 0) <= Date.parse(l.redirecionado_em) + 2000)
+      .map((l) => {
+        const c = conv.get(l.conversation_id)!;
+        return {
+          conversationId: l.conversation_id,
+          nome: c.contato_nome || c.contato_wa_id,
+          motivo: l.redirecionado_motivo ?? "",
+          em: l.redirecionado_em,
+        };
+      });
   });
