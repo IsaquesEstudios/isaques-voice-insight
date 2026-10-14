@@ -204,13 +204,16 @@ async function responderComIa(input: {
     }
 
     const { decryptApiKey, generateGeminiReply } = await import("@/lib/whatsapp-ai.server");
-    const reply = await generateGeminiReply({
+    const respostaIa = await generateGeminiReply({
       apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
       agent,
       // Contexto: somente as 20 últimas mensagens da conversa atual.
       history: ordered.slice(-20),
       jaCumprimentou,
     });
+    const marcador = respostaIa.match(/^\[\[REDIRECIONAR:(.*)\]\]$/);
+    const redirecionar = marcador ? marcador[1] || "Precisa de atendimento humano" : null;
+    const reply = redirecionar ? "Vou te transferir para um atendente, só um momento." : respostaIa;
 
     const assinaturaRes = await chatDb
       .from("whatsapp_ai_agents")
@@ -262,6 +265,17 @@ async function responderComIa(input: {
       .from("whatsapp_ai_runs")
       .update({ status: "completed", error_message: null })
       .eq("inbound_message_id", input.inboundMessageId);
+
+    if (redirecionar) {
+      const base = { user_id: input.userId, conversation_id: input.conversationId, manual_takeover: true };
+      const r = await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .upsert({ ...base, redirecionado_em: now, redirecionado_motivo: redirecionar });
+      if (r.error) {
+        await chatDb.from("whatsapp_ai_conversation_controls").upsert(base);
+      }
+      return;
+    }
 
     // Captura dos dados configurados no assistente (falha aqui não afeta a resposta).
     try {

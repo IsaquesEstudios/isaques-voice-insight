@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AudioFlutuante } from "@/components/audio-flutuante";
+import { RedirecionamentosFlutuante } from "@/components/redirecionamentos-flutuante";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Loader2, Lock } from "lucide-react";
 
@@ -37,6 +38,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider open={aberto} onOpenChange={mudarMenu}>
       <AudioFlutuante />
+      {liberado && podeAcessar("/whatsapp", acesso.data) ? <RedirecionamentosFlutuante /> : null}
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex min-w-0 flex-1 flex-col bg-transparent">

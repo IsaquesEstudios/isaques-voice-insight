@@ -6,6 +6,7 @@ import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import { audioGlobal, useAudioGlobal } from "@/lib/audio-global";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
@@ -560,6 +561,17 @@ function WhatsappPage() {
       conversaAbertaWhatsapp.id = null;
     };
   }, [selecionada]);
+  useEffect(() => {
+    const abrir = () => {
+      if (abrirConversaPendente.id) {
+        setSelecionada(abrirConversaPendente.id);
+        abrirConversaPendente.id = null;
+      }
+    };
+    abrir();
+    window.addEventListener(EVENTO_ABRIR_CONVERSA, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_CONVERSA, abrir);
+  }, []);
   const [tempoReal, setTempoReal] = useState(false);
   const [numeroFiltro, setNumeroFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
