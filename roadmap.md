@@ -14,3 +14,4 @@
 - [x] Testes de nomes e filtro da Meta aprovados; tela de entrada sem erros.
 - [ ] Aplicar a coluna `whatsapp_numeros.nome` no banco externo — depende de execução do SQL pelo proprietário.
 - [ ] Conferir os menus com conta autenticada e reunião real — sessão externa não disponível neste teste.
+- [x] Dar mais respiro acima da faixa de números e fazer o selo vermelho de contagem aparecer inteiro.
