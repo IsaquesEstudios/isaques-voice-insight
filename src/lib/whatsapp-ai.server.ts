@@ -75,7 +75,7 @@ const SAUDACAO_CLIENTE =
 function systemInstruction(agent: AiAgent) {
   return [
     `Você é ${agent.name}, um assistente de ${agent.area}.`,
-    agent.mission?.trim() ? `Sua missão: ${agent.mission}` : "",
+    
     `Responda sempre em ${IDIOMAS[agent.language ?? "pt-BR"] ?? "português do Brasil"}, com tom ${agent.tone}.`,
     `Uso de emojis: ${agent.emoji_usage}. Respostas: ${agent.response_length}.`,
     [
@@ -96,7 +96,7 @@ function systemInstruction(agent: AiAgent) {
       "- Para redirecionar, responda SOMENTE com: [[REDIRECIONAR: motivo curto em até 12 palavras]]",
       "- Não escreva mais nada junto do marcador.",
     ].join("\n"),
-    agent.restrictions ? `Limites obrigatórios: ${agent.restrictions}` : "",
+    
     agent.knowledge ? `INSTRUÇÕES DO NEGÓCIO:\n${agent.knowledge}` : "",
   ]
     .filter(Boolean)
