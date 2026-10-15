@@ -32,6 +32,7 @@ type FormState = {
   captureFields: string[];
   autoAtender: boolean;
   assinarNome: boolean;
+  quandoRedirecionar: string;
 };
 
 const emptyForm: FormState = {
@@ -48,6 +49,7 @@ const emptyForm: FormState = {
   captureFields: [],
   autoAtender: true,
   assinarNome: false,
+  quandoRedirecionar: "",
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -67,6 +69,7 @@ function agentToForm(agent: Agent): FormState {
       : [],
     autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false,
     assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true,
+    quandoRedirecionar: (agent as { quando_redirecionar?: string | null }).quando_redirecionar ?? "",
   };
 }
 
@@ -187,6 +190,10 @@ export function WhatsappAgentsSection() {
               </div>
               <Switch id="assinar-nome" checked={form.assinarNome} onCheckedChange={(assinarNome) => setForm({ ...form, assinarNome })} />
             </div>
+            <Field label="Quando transferir para um atendente">
+              <p className="text-xs text-muted-foreground">Descreva quando a IA deve parar e acionar o aviso de redirecionamento (ex.: quando o cliente informar valor do imóvel, renda e entrada para o financiamento).</p>
+              <Textarea value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
+            </Field>
             <Field label="Dados a capturar na conversa">
               <p className="text-xs text-muted-foreground">Cada campo é uma informação que a IA identifica nas mensagens e salva no perfil do contato (ex.: Nome completo, E-mail, CPF).</p>
               <div className="grid gap-2">

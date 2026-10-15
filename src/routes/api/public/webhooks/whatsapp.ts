@@ -204,15 +204,21 @@ async function responderComIa(input: {
     }
 
     const { decryptApiKey, generateGeminiReply } = await import("@/lib/whatsapp-ai.server");
+    const regraRes = await chatDb
+      .from("whatsapp_ai_agents")
+      .select("quando_redirecionar")
+      .eq("id", input.agentId)
+      .eq("user_id", input.userId)
+      .maybeSingle<{ quando_redirecionar: string | null }>();
     const respostaIa = await generateGeminiReply({
       apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
-      agent,
+      agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null },
       // Contexto: somente as 20 últimas mensagens da conversa atual.
       history: ordered.slice(-20),
       jaCumprimentou,
     });
-    const marcador = respostaIa.match(/^\[\[REDIRECIONAR:(.*)\]\]$/);
-    const redirecionar = marcador ? marcador[1] || "Precisa de atendimento humano" : null;
+    const marcador = respostaIa.match(/\[\[\s*REDIRECIONAR\s*:?([\s\S]*?)\]\]/i);
+    const redirecionar = marcador ? marcador[1].trim() || "Precisa de atendimento humano" : null;
     const reply = redirecionar ? "Vou te transferir para um atendente, só um momento." : respostaIa;
 
     const assinaturaRes = await chatDb
