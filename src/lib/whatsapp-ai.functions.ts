@@ -17,6 +17,7 @@ const agentSchema = z.object({
   captureFields: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   autoAtender: z.boolean().default(true),
   assinarNome: z.boolean().default(false),
+  quandoRedirecionar: z.string().trim().max(3000).optional().default(""),
 });
 
 const tabelaAusente = (error: { code?: string | null; message?: string | null } | null) => {
@@ -41,10 +42,10 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
     const base = "id, name, provider, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge, created_at";
     let { data, error } = await chatDb
       .from("whatsapp_ai_agents")
-      .select(`${base}, capture_fields, auto_atender, assinar_nome`)
+      .select(`${base}, capture_fields, auto_atender, assinar_nome, quando_redirecionar`)
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
-    if (error && (colunaAusente(error) || /assinar_nome/i.test(error.message ?? ""))) {
+    if (error && (colunaAusente(error) || /assinar_nome|quando_redirecionar/i.test(error.message ?? ""))) {
       ({ data, error } = await chatDb
         .from("whatsapp_ai_agents")
         .select(`${base}, capture_fields, auto_atender`)
@@ -90,15 +91,23 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       capture_fields: data.captureFields,
       auto_atender: data.autoAtender,
       assinar_nome: data.assinarNome,
+      quando_redirecionar: data.quandoRedirecionar,
     };
     const gravar = (r: Record<string, unknown>) =>
       data.id
         ? chatDb.from("whatsapp_ai_agents").update(r).eq("id", data.id).eq("user_id", context.userId)
         : chatDb.from("whatsapp_ai_agents").insert(r);
     let { error } = await gravar(record);
+    if (error && /quando_redirecionar/i.test(error.message ?? "")) {
+      if (data.quandoRedirecionar) throw new Error("Para usar o campo de redirecionamento, rode no banco externo o SQL docs/migrations/20261015_quando_redirecionar.sql.");
+      const { quando_redirecionar: _q, ...semRegra } = record;
+      void _q;
+      ({ error } = await gravar(semRegra));
+    }
     if (error && /assinar_nome/i.test(error.message ?? "")) {
       if (data.assinarNome) throw new Error("Para usar a assinatura, rode no banco externo o SQL docs/migrations/20261013_assinatura_ia.sql.");
-      const { assinar_nome: _s, ...semAssinatura } = record;
+      const { assinar_nome: _s, quando_redirecionar: _r, ...semAssinatura } = record;
+      void _r;
       void _s;
       ({ error } = await gravar(semAssinatura));
     }
