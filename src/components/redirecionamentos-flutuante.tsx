@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Phone } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Headset } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
+import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
 import { listarRedirecionamentos } from "@/lib/whatsapp-ai.functions";
@@ -20,11 +21,31 @@ export function RedirecionamentosFlutuante() {
     refetchOnWindowFocus: true,
   });
   const itens = lista.data ?? [];
+  const [posicao, setPosicao] = useState<{ x: number; y: number } | null>(null);
+  const [arrastando, setArrastando] = useState(false);
+  const botao = useRef<HTMLButtonElement>(null);
+  const arraste = useRef<{ id: number; x: number; y: number; left: number; top: number; moveu: boolean } | null>(null);
+  const limitar = (x: number, y: number) => ({
+    x: Math.max(8, Math.min(x, window.innerWidth - 64)),
+    y: Math.max(8, Math.min(y, window.innerHeight - 64)),
+  });
+  useEffect(() => {
+    const ajustar = () => setPosicao((atual) => atual ? limitar(atual.x, atual.y) : null);
+    window.addEventListener("resize", ajustar);
+    return () => window.removeEventListener("resize", ajustar);
+  }, []);
+  useEffect(() => {
+    if (!arrastando) return;
+    const anterior = document.documentElement.style.cursor;
+    document.documentElement.style.cursor = "move";
+    return () => { document.documentElement.style.cursor = anterior; };
+  }, [arrastando]);
   const vistos = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!lista.data) return;
     const chaves = new Set(lista.data.map((r) => `${r.conversationId}|${r.em}`));
-    if (vistos.current && [...chaves].some((k) => !vistos.current!.has(k))) {
+    const anteriores = vistos.current;
+    if (anteriores && [...chaves].some((k) => !anteriores.has(k))) {
       new Audio(somNotificacao.url).play().catch(() => {});
     }
     vistos.current = chaves;
@@ -34,16 +55,49 @@ export function RedirecionamentosFlutuante() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          ref={botao}
           type="button"
+          size="icon"
           aria-label="Conversas redirecionadas para atendimento humano"
-          className="fixed bottom-6 right-6 z-50 grid h-14 w-14 place-items-center rounded-full bg-success text-success-foreground shadow-lg transition-transform hover:scale-105"
+          title="Aguardando atendente"
+          className={`fixed z-50 grid h-14 w-14 touch-none select-none place-items-center rounded-full bg-success text-success-foreground shadow-lg hover:bg-success/90 [&_svg]:size-6 ${posicao ? "" : "bottom-6 right-6"} ${arrastando ? "cursor-move" : "cursor-pointer"}`}
+          style={posicao ? { left: posicao.x, top: posicao.y } : undefined}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            arraste.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: r.left, top: r.top, moveu: false };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const atual = arraste.current;
+            if (!atual || atual.id !== e.pointerId || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const dx = e.clientX - atual.x;
+            const dy = e.clientY - atual.y;
+            if (!atual.moveu && Math.hypot(dx, dy) < 5) return;
+            atual.moveu = true;
+            setArrastando(true);
+            setPosicao(limitar(atual.left + dx, atual.top + dy));
+          }}
+          onPointerUp={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+            setArrastando(false);
+          }}
+          onPointerCancel={() => { arraste.current = null; setArrastando(false); }}
+          onLostPointerCapture={() => setArrastando(false)}
+          onClickCapture={(e) => {
+            if (arraste.current?.moveu) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+            arraste.current = null;
+          }}
         >
-          <Phone className="h-6 w-6" />
+          <Headset className="h-6 w-6" />
           <span className="absolute -right-1 -top-1 grid min-w-6 place-items-center rounded-full bg-destructive px-1.5 text-xs font-bold leading-6 text-destructive-foreground">
             {itens.length}
           </span>
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent side="top" align="end" className="w-80 p-0">
         <div className="border-b border-border px-4 py-3">
