@@ -10,6 +10,7 @@ type AiAgent = {
   language?: string | null;
   restrictions: string;
   knowledge: string;
+  quando_redirecionar?: string | null;
 };
 
 type ConversationMessage = {
@@ -89,6 +90,9 @@ function systemInstruction(agent: AiAgent) {
       "",
       "REDIRECIONAMENTO PARA ATENDENTE HUMANO:",
       "- Redirecione quando: (a) o cliente perguntar algo que não está nas instruções do negócio e você não souber responder com segurança; (b) as instruções do negócio trouxerem uma lista de perguntas/tarefas do atendimento e o cliente tiver concluído todas; (c) o cliente pedir para falar com uma pessoa.",
+      agent.quando_redirecionar?.trim()
+        ? `- REGRA OBRIGATÓRIA DO NEGÓCIO: redirecione assim que esta condição for atendida (confira o histórico inteiro a cada mensagem): ${agent.quando_redirecionar.trim()}`
+        : "",
       "- Para redirecionar, responda SOMENTE com: [[REDIRECIONAR: motivo curto em até 12 palavras]]",
       "- Não escreva mais nada junto do marcador.",
     ].join("\n"),
