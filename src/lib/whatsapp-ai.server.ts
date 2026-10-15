@@ -109,7 +109,7 @@ function orientacaoAtual(jaCumprimentou: boolean, clienteSaudou: boolean) {
     return "[Orientação interna: a conversa já está em andamento e o cliente acabou de cumprimentar. Responda a saudação brevemente e retome o assunto pendente ou pergunte como pode ajudar. Não se apresente de novo.]";
   if (jaCumprimentou)
     return "[Orientação interna: a conversa já está em andamento. Não use saudações nem se apresente de novo; responda direto à última mensagem.]";
-  return "[Orientação interna: conversa nova. Cumprimente o cliente uma única vez no início da resposta.]";
+  return "[Orientação interna: este é um NOVO atendimento, começando do zero. Desconsidere qualquer atendimento anterior: nenhuma condição de transferência foi cumprida ainda, e uma saudação sozinha nunca é motivo para transferir. Cumprimente o cliente uma única vez no início da resposta e pergunte como pode ajudar.]";
 }
 
 // Cache explícito do Gemini para instruções grandes (cobrança reduzida na leitura).

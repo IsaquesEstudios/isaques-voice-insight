@@ -344,11 +344,14 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
         .maybeSingle<{ auto_atender: boolean | null }>();
       if (!agErr) autoAtender = ag?.auto_atender !== false;
     }
+    // Novo ciclo começa do zero: sem transferência pendente e sem dados do atendimento anterior.
     const { error: ctrlErr } = await chatDb.from("whatsapp_ai_conversation_controls").upsert({
       user_id: context.userId,
       conversation_id: conversa.id,
       manual_takeover: !autoAtender,
       atendente_membro_id: null,
+      redirecionado_em: null,
+      redirecionado_motivo: null,
     });
     if (ctrlErr) {
       await chatDb.from("whatsapp_ai_conversation_controls").upsert({
@@ -357,6 +360,11 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
         manual_takeover: !autoAtender,
       });
     }
+    await chatDb
+      .from("whatsapp_conversas")
+      .update({ dados_capturados: {} })
+      .eq("id", conversa.id)
+      .then(({ error }) => error && console.error("limpar dados capturados", error.message));
     void pediuAvaliacao;
     return { ok: true as const };
   });

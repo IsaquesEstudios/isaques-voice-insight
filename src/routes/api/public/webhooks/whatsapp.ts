@@ -155,7 +155,7 @@ async function responderComIa(input: {
       const ant = Date.parse(todas[i - 1].criado_em ?? "");
       const atual = Date.parse(todas[i].criado_em ?? "");
       if (!Number.isNaN(ant) && !Number.isNaN(atual) && atual - ant > 24 * 60 * 60 * 1000) inicio = i;
-      if (todas[i - 1].direcao !== "entrada" && (todas[i - 1].texto ?? "").includes("Atendimento encerrado")) inicio = i;
+      if (todas[i - 1].direcao !== "entrada" && /atendimento encerrado/i.test(todas[i - 1].texto ?? "")) inicio = i;
     }
     // Também descarta o que tiver mais de 24h em relação à mensagem atual.
     const ultimaMs = Date.parse(todas[todas.length - 1]?.criado_em ?? "");
