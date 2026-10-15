@@ -202,7 +202,7 @@ export async function generateGeminiReply(input: {
           ? { cachedContent: cacheName }
           : { system_instruction: { parts: [{ text: instrucao }] } }),
         contents,
-        generationConfig: { maxOutputTokens: 700 },
+        generationConfig: { maxOutputTokens: 8_192 },
       }),
     });
   let response = await chamar(true);
