@@ -86,7 +86,7 @@ export function WhatsappAgentsSection() {
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: { ...value, captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean) } }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean) } }),
     onSuccess: () => {
       toast.success("Assistente salvo.");
       setForm(null);
@@ -139,7 +139,12 @@ export function WhatsappAgentsSection() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <p className="line-clamp-3 text-sm text-muted-foreground">{agent.mission}</p>
+                    {(() => {
+                      const campos = Array.isArray((agent as { capture_fields?: unknown }).capture_fields) ? ((agent as { capture_fields: string[] }).capture_fields).filter(Boolean) : [];
+                      return campos.length ? (
+                        <div><p className="text-xs font-medium text-foreground">Dados a capturar</p><p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{campos.join(" · ")}</p></div>
+                      ) : <p className="text-sm text-muted-foreground">Nenhum dado a capturar.</p>;
+                    })()}
                     <div className="flex flex-wrap gap-1.5">
                       <Badge variant="secondary">{agent.tone}</Badge>
                       <Badge variant="secondary">respostas {agent.response_length}</Badge>
