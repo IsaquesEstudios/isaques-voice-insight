@@ -135,10 +135,20 @@ export const Route = createFileRoute("/_authenticated/whatsapp")({
 });
 
 function hora(valor: string) {
-  return new Date(valor).toLocaleTimeString("pt-BR", {
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return "";
+  const agora = new Date();
+  const hoje =
+    data.getFullYear() === agora.getFullYear() &&
+    data.getMonth() === agora.getMonth() &&
+    data.getDate() === agora.getDate();
+  const relogio = data.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
   });
+  if (hoje) return relogio;
+  const dia = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return `${dia} ${relogio}`;
 }
 
 function formatarTelefone(valor: string) {
