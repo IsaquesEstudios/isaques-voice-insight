@@ -133,7 +133,7 @@ function DashboardPage() {
           />
         </section>
 
-        <section className="grid grid-cols-2 gap-4 xl:grid-cols-5">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <MetricCard
             label="Tokens no período"
             value={number(tokens.data?.total)}
@@ -162,7 +162,7 @@ function DashboardPage() {
             icon={Layers}
             loading={tokens.isPending}
           />
-          <div className="col-span-2 xl:col-span-1">
+          <div className="sm:col-span-2 xl:col-span-1">
             <MetricCard
               label="Respostas da IA"
               value={number(tokens.data?.respostas)}
