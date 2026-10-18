@@ -155,6 +155,7 @@ export async function generateGeminiReply(input: {
   agent: AiAgent;
   history: ConversationMessage[];
   jaCumprimentou?: boolean;
+  onUsage?: (u: { prompt: number; output: number; cached: number; total: number }) => void;
 }) {
   const ultimaCliente = [...input.history].reverse().find((m) => m.direcao === "entrada");
   const clienteSaudou = !!ultimaCliente?.texto && SAUDACAO_CLIENTE.test(ultimaCliente.texto);
@@ -219,9 +220,26 @@ export async function generateGeminiReply(input: {
   const payload = (await response.json().catch(() => ({}))) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
     error?: { message?: string };
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      thoughtsTokenCount?: number;
+      cachedContentTokenCount?: number;
+      totalTokenCount?: number;
+    };
   };
   if (!response.ok) {
     throw new Error(payload.error?.message ?? "O Gemini recusou a solicitação.");
+  }
+  const u = payload.usageMetadata;
+  if (u && input.onUsage) {
+    input.onUsage({
+      prompt: u.promptTokenCount ?? 0,
+      // Resposta inclui o raciocínio interno, que também é cobrado como saída.
+      output: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
+      cached: u.cachedContentTokenCount ?? 0,
+      total: u.totalTokenCount ?? 0,
+    });
   }
   const text = payload.candidates?.[0]?.content?.parts
     ?.map((part) => part.text ?? "")
