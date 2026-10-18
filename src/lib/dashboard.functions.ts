@@ -303,3 +303,40 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       activity,
     };
   });
+export type TokensIa = {
+  disponivel: boolean;
+  total: number;
+  prompt: number;
+  output: number;
+  cached: number;
+  respostas: number;
+};
+
+/** Soma os tokens do Gemini gastos pelas respostas da IA no período. */
+export const getTokensIa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => inputSchema.parse(input))
+  .handler(async ({ data, context }): Promise<TokensIa> => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - (data.days - 1));
+    const { data: rows, error } = await chatDb
+      .from("whatsapp_ai_runs")
+      .select("prompt_tokens, output_tokens, cached_tokens, total_tokens")
+      .eq("user_id", context.userId)
+      .gte("created_at", start.toISOString())
+      .not("total_tokens", "is", null)
+      .limit(50000);
+    const vazio = { total: 0, prompt: 0, output: 0, cached: 0, respostas: 0 };
+    if (error) return { disponivel: false, ...vazio };
+    const soma = { ...vazio };
+    for (const r of (rows ?? []) as Record<string, number | null>[]) {
+      soma.total += r.total_tokens ?? 0;
+      soma.prompt += r.prompt_tokens ?? 0;
+      soma.output += r.output_tokens ?? 0;
+      soma.cached += r.cached_tokens ?? 0;
+      soma.respostas += 1;
+    }
+    return { disponivel: true, ...soma };
+  });

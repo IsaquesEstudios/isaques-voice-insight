@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, MessagesSquare, Send, UsersRound } from "lucide-react";
+import { CalendarDays, MessagesSquare, Send, Sparkles, UsersRound } from "lucide-react";
 import { useState } from "react";
 
 import { ChannelActivityChart } from "@/components/dashboard/channel-activity-chart";
@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getDashboardOverview } from "@/lib/dashboard.functions";
+import { getDashboardOverview, getTokensIa } from "@/lib/dashboard.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardPage,
@@ -44,6 +44,14 @@ function DashboardPage() {
   const overview = useQuery({
     queryKey: ["dashboard-overview", rangeDays],
     queryFn: () => overviewFn({ data: { days: rangeDays } }),
+    staleTime: 60_000,
+    placeholderData: (previous) => previous,
+    refetchInterval: 60_000,
+  });
+  const tokensFn = useServerFn(getTokensIa);
+  const tokens = useQuery({
+    queryKey: ["dashboard-tokens-ia", rangeDays],
+    queryFn: () => tokensFn({ data: { days: rangeDays } }),
     staleTime: 60_000,
     placeholderData: (previous) => previous,
     refetchInterval: 60_000,
@@ -112,6 +120,20 @@ function DashboardPage() {
             hint={`${number(data?.meetings.transcripts)} com ata disponível`}
             icon={CalendarDays}
             loading={overview.isPending}
+          />
+        </section>
+
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            label="Tokens de IA (Gemini)"
+            value={number(tokens.data?.total)}
+            hint={
+              tokens.data && !tokens.data.disponivel
+                ? "Contagem ainda não ativada no banco"
+                : `Entrada ${number(tokens.data?.prompt)} · Resposta ${number(tokens.data?.output)} · Cache ${number(tokens.data?.cached)} · ${number(tokens.data?.respostas)} respostas`
+            }
+            icon={Sparkles}
+            loading={tokens.isPending}
           />
         </section>
 
