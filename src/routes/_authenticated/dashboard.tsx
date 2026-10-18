@@ -144,13 +144,12 @@ function DashboardPage() {
               loading={overview.isPending}
             />
           </div>
-          <div className="xl:col-span-1">
+          <div className="xl:col-span-1 xl:row-span-2">
             <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
           </div>
-        </section>
-
-        <section className="grid grid-cols-1 gap-4">
-          <QuickPanel />
+          <div className="xl:col-span-2">
+            <QuickPanel />
+          </div>
         </section>
       </div>
     </DashboardShell>
