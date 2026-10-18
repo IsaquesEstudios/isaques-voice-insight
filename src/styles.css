@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./design-system/the-cozy-codex-533835/design-system/styles/theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
