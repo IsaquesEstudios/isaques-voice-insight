@@ -24,7 +24,7 @@ function relativeTime(value: string) {
 
 export function RecentActivity({ items, loading }: { items: DashboardOverview["activity"]; loading?: boolean }) {
   return (
-    <Card className="flex h-full min-h-[520px] flex-col rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
+    <Card className="flex h-full min-h-[480px] flex-col rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Atividade recente</CardTitle>
         <p className="text-xs text-muted-foreground">Últimas movimentações da operação</p>

@@ -63,7 +63,7 @@ function DashboardPage() {
 
   return (
     <DashboardShell>
-      <div className="space-y-6">
+      <div className="flex h-full min-h-0 flex-col space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Visão geral</h1>
@@ -136,7 +136,7 @@ function DashboardPage() {
           />
         </section>
 
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <section className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-3">
           <div className="xl:col-span-2">
             <ChannelActivityChart
               data={data?.chart ?? []}
