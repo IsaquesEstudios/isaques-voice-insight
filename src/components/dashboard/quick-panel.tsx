@@ -16,14 +16,14 @@ export function QuickPanel({
   children?: ReactNode;
 }) {
   return (
-    <Card className="rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
+    <Card className="flex h-full min-h-[200px] flex-col rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
       <CardHeader className="pb-2">
         <CardTitle className="text-base">{title}</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="min-h-0 flex-1">
         {children ?? (
-          <div className="grid min-h-[180px] place-items-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+          <div className="grid h-full min-h-[180px] place-items-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
             Nada por aqui ainda — escolha o que este card vai mostrar.
           </div>
         )}

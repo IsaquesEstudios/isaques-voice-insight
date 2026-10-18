@@ -28,8 +28,8 @@ export function ChannelActivityChart({
           <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-warning" />Reuniões</span>
         </div>
       </CardHeader>
-      <CardContent className="pt-4">
-        <div className="h-[270px] w-full">
+      <CardContent className="flex min-h-0 flex-1 flex-col pt-4">
+        <div className="h-full min-h-[270px] w-full">
           {loading ? (
             <Skeleton className="h-full w-full rounded-lg" />
           ) : !hasData ? (
