@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import appCss from "../styles.css?url";
+import designSystemCss from "../design-system/the-cozy-codex-533835/design-system/styles/theme.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 import { initSupabaseBrowser, getSupabaseBrowser } from "@/integrations/supabase/browser";
@@ -119,6 +120,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "stylesheet", href: designSystemCss },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
