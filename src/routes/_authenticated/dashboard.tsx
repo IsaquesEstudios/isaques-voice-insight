@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { ChannelActivityChart } from "@/components/dashboard/channel-activity-chart";
 import { MetricCard } from "@/components/dashboard/metric-card";
+import { QuickPanel } from "@/components/dashboard/quick-panel";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -146,6 +147,10 @@ function DashboardPage() {
           <div className="xl:col-span-1">
             <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
           </div>
+        </section>
+
+        <section className="grid grid-cols-1 gap-4">
+          <QuickPanel />
         </section>
       </div>
     </DashboardShell>
