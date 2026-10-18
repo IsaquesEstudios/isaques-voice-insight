@@ -155,6 +155,7 @@ export async function generateGeminiReply(input: {
   agent: AiAgent;
   history: ConversationMessage[];
   jaCumprimentou?: boolean;
+  onUsage?: (u: { prompt: number; output: number; cached: number; total: number }) => void;
 }) {
   const ultimaCliente = [...input.history].reverse().find((m) => m.direcao === "entrada");
   const clienteSaudou = !!ultimaCliente?.texto && SAUDACAO_CLIENTE.test(ultimaCliente.texto);
