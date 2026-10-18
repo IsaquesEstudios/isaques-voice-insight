@@ -1,0 +1,710 @@
+{
+  "meta": {
+    "name": "The Cozy Codex",
+    "package": "@ws-f6fd8c90f97325b9b476/e1c763fc-6e2f-4d10-82b7-79fdf7927be1",
+    "version": "1.0.0",
+    "framework": "react",
+    "css_framework": "css-variables",
+    "starter_template": "custom_design_system",
+    "theme_files": [
+      "src/design-system/styles/theme.css"
+    ],
+    "source_type": "local",
+    "source_manifest": {
+      "#enrichment": "5d3c66089f118465a893fe1b9078d92e6de1f66519e0dfd41f0b7e78d6122d43",
+      ".dsignore": "5dc76db8e8768ad1270090c0bd33946d",
+      ".gitignore": "6059213806e442947666752f3db6bfdc",
+      ".lovable/meta.yaml": "d1f4edf35a22268edbfbdaca9f21c0f1",
+      ".lovable/sources.yaml": "04c98d3358f2ccf212d9437490dd3e83",
+      ".lovable/system.md": "556c14fa33a2ec4e16eb80e7798ced07",
+      "AGENTS.md": "7a8a9020c2a57842f2292d3e8b061275",
+      "README.md": "d19675c449605f23c7cfa133c69b398b",
+      "bunfig.toml": "25f4c8696b22b0943db7191e0cdf7942",
+      "eslint.config.js": "07a67437fb1a45ab36d6de0145ff09de",
+      "lovable.toml": "b32568cbef680de9cbb176344986f1a3",
+      "mockupPreviewPlugin.ts": "70d01fe16b7ca25f16ff6bdb97f08b0b",
+      "package.json": "1a8bdd98ba58fdb7e80764fd889c1e26",
+      "public/favicon.png": "402f3953897703bf7647cfb9f9d72a75",
+      "roadmap.md": "ce3288d9ca5f85328e7056318be0672e",
+      "src/assets/logos/omniasyn-logo-light.png": "21299e6ad711b4d66be74b48b5204c2d",
+      "src/assets/logos/omniasyn-logo-light.png.asset.json": "fc96ae514617e77727c512502f2a2fd7",
+      "src/design-system/components/alert.tsx": "c43f38252ea12f432d5e0d34ee3a31fb",
+      "src/design-system/components/avatar.tsx": "466a1ab30fc1d76ec77e753b02861ed1",
+      "src/design-system/components/badge.tsx": "9575627f2a0cbaf18681ad383b890545",
+      "src/design-system/components/button.tsx": "db31e3f41c2841f3e9f7399e7f7b23b9",
+      "src/design-system/components/card.tsx": "34745175a8b0eed736e71e853cca776a",
+      "src/design-system/components/input.tsx": "7addf8b88099229963e900d487dcd072",
+      "src/design-system/components/progress.tsx": "1532f7ac8dc546d17941454fed67f9c2",
+      "src/design-system/components/select.tsx": "7f68ebd03dbc2de3d31d87ef6ce1ace7",
+      "src/design-system/components/switch.tsx": "435b63e741d2e06d553c23192f4350dc",
+      "src/design-system/components/textarea.tsx": "2a966d90af1b56f18114719453912c3f",
+      "src/design-system/lib/utils.ts": "9a5212f6a30eb6c3e11742a724093533",
+      "src/design-system/styles/theme.css": "176d8d49bc537d5d2665e1ace85ff6e2",
+      "src/index.ts": "26ad8ccf4ab288f989622684cbf3dcb3",
+      "src/mockup-preview.d.ts": "ae9d81e2b8514e13fd59b5b6bece9a64",
+      "src/routeTree.gen.ts": "0776a80f3eb6dd9b41a8c7d9250c5caf",
+      "src/router.tsx": "8f905e713b0eba7fa8148b7995a708c9",
+      "src/routes/[__component].preview.$.tsx": "e4bf310e591541d31abf0cfeeb1121a4",
+      "src/routes/[__mockup].preview.$.tsx": "5d9f42470848aa60148f20f9580e240e",
+      "src/routes/__root.tsx": "e62aa8b9be1ab7745bf94327233a5903",
+      "src/routes/index.tsx": "e9dc55ef34461547410c01d2af592795",
+      "src/showcase/showcase.css": "eb515d535d101cee008b8130b9c02954",
+      "src/styles.css": "090858cbbe093211f3d68c76449eb17d",
+      "tsconfig.json": "994abf64c2b9f78b568879f80ed0170e",
+      "vite.config.ts": "a99d983076495f848761d0f97f17062a",
+      "wrangler.jsonc": "680b897d48e44bcc65fe437c29b38f3b"
+    },
+    "pipeline_version": 8
+  },
+  "tokens": {
+    "color": [
+      {
+        "name": "--background",
+        "raw": "oklch(1 0 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--foreground",
+        "raw": "oklch(0.18 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--card",
+        "raw": "oklch(0.99 0.003 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--card-foreground",
+        "raw": "oklch(0.18 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--popover",
+        "raw": "oklch(1 0 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--popover-foreground",
+        "raw": "oklch(0.18 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--primary",
+        "raw": "oklch(0.694 0.134 226.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--primary-foreground",
+        "raw": "oklch(1 0 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--secondary",
+        "raw": "oklch(0.96 0.008 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--secondary-foreground",
+        "raw": "oklch(0.22 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--muted",
+        "raw": "oklch(0.96 0.006 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--muted-foreground",
+        "raw": "oklch(0.5 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--accent",
+        "raw": "oklch(0.94 0.03 200)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--accent-foreground",
+        "raw": "oklch(0.22 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--destructive",
+        "raw": "oklch(0.58 0.22 25)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--destructive-foreground",
+        "raw": "oklch(0.99 0.01 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--success",
+        "raw": "oklch(0.699 0.172 151.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--success-foreground",
+        "raw": "oklch(1 0 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--warning",
+        "raw": "oklch(0.78 0.16 85)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--warning-foreground",
+        "raw": "oklch(0.2 0.03 90)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--border",
+        "raw": "oklch(0.18 0.02 230 / 12%)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--input",
+        "raw": "oklch(0.18 0.02 230 / 16%)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--ring",
+        "raw": "oklch(0.694 0.134 226.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--chart-1",
+        "raw": "oklch(0.694 0.134 226.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--chart-2",
+        "raw": "oklch(0.699 0.172 151.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--chart-3",
+        "raw": "oklch(0.6 0.13 210)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--chart-4",
+        "raw": "oklch(0.78 0.16 85)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--chart-5",
+        "raw": "oklch(0.62 0.2 20)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar",
+        "raw": "oklch(0.98 0.004 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-foreground",
+        "raw": "oklch(0.22 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-primary",
+        "raw": "oklch(0.694 0.134 226.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-primary-foreground",
+        "raw": "oklch(1 0 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-accent",
+        "raw": "oklch(0.94 0.012 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-accent-foreground",
+        "raw": "oklch(0.2 0.02 230)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-border",
+        "raw": "oklch(0.18 0.02 230 / 10%)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--sidebar-ring",
+        "raw": "oklch(0.694 0.134 226.7)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--whatsapp-outgoing",
+        "raw": "oklch(0.36 0.105 155)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--whatsapp-outgoing-foreground",
+        "raw": "oklch(1 0 0)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--whatsapp-meta",
+        "raw": "oklch(0.84 0.025 155)",
+        "source": "src/design-system/styles/theme.css"
+      }
+    ],
+    "spacing": [
+      {
+        "name": "--space-1",
+        "raw": "0.25rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-2",
+        "raw": "0.5rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-3",
+        "raw": "0.75rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-4",
+        "raw": "1rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-5",
+        "raw": "1.25rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-6",
+        "raw": "1.5rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-8",
+        "raw": "2rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-10",
+        "raw": "2.5rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--space-12",
+        "raw": "3rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--border-width",
+        "raw": "1px",
+        "source": "src/design-system/styles/theme.css"
+      }
+    ],
+    "typography": [
+      {
+        "name": "--font-sans",
+        "raw": "'Inter', ui-sans-serif, system-ui, sans-serif",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--font-mono",
+        "raw": "ui-monospace, SFMono-Regular, monospace",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-xs",
+        "raw": "0.75rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-sm",
+        "raw": "0.875rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-md",
+        "raw": "1rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-lg",
+        "raw": "1.125rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-xl",
+        "raw": "1.5rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-2xl",
+        "raw": "2rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--text-3xl",
+        "raw": "2.5rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--line-height",
+        "raw": "1.5",
+        "source": "src/design-system/styles/theme.css"
+      }
+    ],
+    "radius": [
+      {
+        "name": "--radius-sm",
+        "raw": "calc(var(--radius) - 4px)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--radius-md",
+        "raw": "calc(var(--radius) - 2px)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--radius-xl",
+        "raw": "calc(var(--radius) + 4px)",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--radius-full",
+        "raw": "999px",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--radius",
+        "raw": "0.875rem",
+        "source": "src/design-system/styles/theme.css"
+      }
+    ],
+    "shadow": [
+      {
+        "name": "--shadow-sm",
+        "raw": "0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent)",
+        "source": "src/design-system/styles/theme.css"
+      }
+    ],
+    "other": [
+      {
+        "name": "--weight-normal",
+        "raw": "400",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--weight-medium",
+        "raw": "500",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--weight-semibold",
+        "raw": "600",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--weight-bold",
+        "raw": "700",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--control-sm",
+        "raw": "2rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--control-md",
+        "raw": "2.5rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--control-lg",
+        "raw": "3rem",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--focus-width",
+        "raw": "2px",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--motion-fast",
+        "raw": "150ms",
+        "source": "src/design-system/styles/theme.css"
+      },
+      {
+        "name": "--ghost",
+        "raw": "hover, .ds-button--outline:hover",
+        "source": "src/design-system/styles/theme.css"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "file": "src/design-system/components/button",
+      "import_path": "",
+      "props": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "primary",
+            "secondary",
+            "outline",
+            "ghost",
+            "destructive"
+          ],
+          "default": "primary"
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": [
+            "sm",
+            "md",
+            "lg",
+            "icon"
+          ],
+          "default": "md"
+        }
+      ],
+      "usage": "Use for explicit actions with a fixed hierarchy.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003cButton variant=\"primary\" onClick={save}\u003eSalvar assistente\u003c/Button\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not use buttons for page navigation."
+      ]
+    },
+    {
+      "name": "Input",
+      "file": "src/design-system/components/input",
+      "import_path": "",
+      "props": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "default",
+            "error"
+          ],
+          "default": "default"
+        }
+      ],
+      "usage": "Use for a single line of user input with an associated label.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003clabel htmlFor=\"name\"\u003eNome\u003c/label\u003e\n\u003cInput id=\"name\" name=\"name\" /\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not use a placeholder in place of a label."
+      ]
+    },
+    {
+      "name": "Textarea",
+      "file": "src/design-system/components/textarea",
+      "import_path": "",
+      "usage": "Use for multiline messages and instructions.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003clabel htmlFor=\"message\"\u003eMensagem\u003c/label\u003e\n\u003cTextarea id=\"message\" rows={4} /\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not use for short single-line values."
+      ]
+    },
+    {
+      "name": "Select",
+      "file": "src/design-system/components/select",
+      "import_path": "",
+      "usage": "Use for choosing one option from a finite set.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003clabel htmlFor=\"voice\"\u003eVoz\u003c/label\u003e\n\u003cSelect id=\"voice\"\u003e\u003coption\u003eElliot\u003c/option\u003e\u003coption\u003eSofia\u003c/option\u003e\u003c/Select\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not omit accessible labels."
+      ]
+    },
+    {
+      "name": "Badge",
+      "file": "src/design-system/components/badge",
+      "import_path": "",
+      "props": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "primary",
+            "success",
+            "warning",
+            "destructive",
+            "neutral"
+          ],
+          "default": "neutral"
+        }
+      ],
+      "usage": "Use to communicate concise status or category.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003cBadge variant=\"success\"\u003eAtivo\u003c/Badge\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not make badges the primary action."
+      ]
+    },
+    {
+      "name": "Card",
+      "file": "src/design-system/components/card",
+      "import_path": "",
+      "props": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "default",
+            "accent"
+          ],
+          "default": "default"
+        }
+      ],
+      "usage": "Use to frame one repeated entity or a genuinely framed tool.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003cCard variant=\"default\"\u003e\u003ch3\u003eRecepcionista\u003c/h3\u003e\u003cBadge variant=\"success\"\u003eAtivo\u003c/Badge\u003e\u003c/Card\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not nest cards or frame whole page sections."
+      ]
+    },
+    {
+      "name": "Switch",
+      "file": "src/design-system/components/switch",
+      "import_path": "",
+      "props": [
+        {
+          "name": "size",
+          "type": "enum",
+          "values": [
+            "sm",
+            "md"
+          ],
+          "default": "md"
+        }
+      ],
+      "usage": "Use for a binary preference with an associated label.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003clabel\u003eNotificações \u003cSwitch checked={enabled} onChange={onChange} /\u003e\u003c/label\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not use for a command or navigation."
+      ]
+    },
+    {
+      "name": "Alert",
+      "file": "src/design-system/components/alert",
+      "import_path": "",
+      "props": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "primary",
+            "success",
+            "warning",
+            "destructive"
+          ],
+          "default": "primary"
+        }
+      ],
+      "usage": "Use for meaningful status and actionable feedback.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003cAlert variant=\"success\"\u003eAlterações salvas.\u003c/Alert\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not rely on color without textual meaning."
+      ]
+    },
+    {
+      "name": "Avatar",
+      "file": "src/design-system/components/avatar",
+      "import_path": "",
+      "props": [
+        {
+          "name": "size",
+          "type": "enum",
+          "values": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "default": "md"
+        }
+      ],
+      "usage": "Use for a compact identity mark or initials.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003cAvatar size=\"sm\" aria-label=\"Isaques Estúdios\"\u003eIE\u003c/Avatar\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not hardcode a user identity in the component."
+      ]
+    },
+    {
+      "name": "Progress",
+      "file": "src/design-system/components/progress",
+      "import_path": "",
+      "usage": "Use for a determinate numerical completion or usage value.",
+      "examples": [
+        {
+          "label": "Uso típico",
+          "code": "\u003cProgress value={64} max={100} aria-label=\"Uso mensal\" /\u003e"
+        }
+      ],
+      "antipatterns": [
+        "Do not omit an accessible name."
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "file": "src/assets/logos/omniasyn-logo-light.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/omniasyn-logo-light.png.asset.json",
+      "kind": "logo",
+      "format": "png",
+      "pointer": true
+    }
+  ]
+}
