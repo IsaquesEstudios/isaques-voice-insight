@@ -1,16 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CalendarDays,
-  Layers,
-  MessagesSquare,
-  Send,
-  Sparkles,
-  UsersRound,
-} from "lucide-react";
+import { CalendarDays, MessagesSquare, Send, Sparkles, UsersRound } from "lucide-react";
 import { useState } from "react";
 
 import { ChannelActivityChart } from "@/components/dashboard/channel-activity-chart";
@@ -102,7 +93,7 @@ function DashboardPage() {
           </Alert>
         ) : null}
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <MetricCard
             label="Mensagens no WhatsApp"
             value={number(data?.summary.whatsappMessages)}
@@ -131,46 +122,17 @@ function DashboardPage() {
             icon={CalendarDays}
             loading={overview.isPending}
           />
-        </section>
-
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <MetricCard
-            label="Tokens no período"
+            label="Tokens de IA (Gemini)"
             value={number(tokens.data?.total)}
-            hint={semContagem ? "Contagem ainda não ativada no banco" : "Somando entrada, resposta e cache"}
+            hint={
+              semContagem
+                ? "Contagem ainda não ativada no banco"
+                : `Entrada ${number(tokens.data?.prompt)} · Resposta ${number(tokens.data?.output)} · Cache ${number(tokens.data?.cached)} · ${number(tokens.data?.respostas)} respostas`
+            }
             icon={Sparkles}
             loading={tokens.isPending}
           />
-          <MetricCard
-            label="Entrada"
-            value={number(tokens.data?.prompt)}
-            hint="Instruções e histórico"
-            icon={ArrowDownToLine}
-            loading={tokens.isPending}
-          />
-          <MetricCard
-            label="Resposta"
-            value={number(tokens.data?.output)}
-            hint="Inclui o raciocínio interno"
-            icon={ArrowUpFromLine}
-            loading={tokens.isPending}
-          />
-          <MetricCard
-            label="Cache"
-            value={number(tokens.data?.cached)}
-            hint="Trechos reaproveitados"
-            icon={Layers}
-            loading={tokens.isPending}
-          />
-          <div className="sm:col-span-2 xl:col-span-1">
-            <MetricCard
-              label="Respostas da IA"
-              value={number(tokens.data?.respostas)}
-              hint="Mensagens respondidas no período"
-              icon={MessagesSquare}
-              loading={tokens.isPending}
-            />
-          </div>
         </section>
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
