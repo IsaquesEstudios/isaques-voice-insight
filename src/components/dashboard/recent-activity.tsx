@@ -24,16 +24,16 @@ function relativeTime(value: string) {
 
 export function RecentActivity({ items, loading }: { items: DashboardOverview["activity"]; loading?: boolean }) {
   return (
-    <Card className="h-full rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
+    <Card className="flex h-full min-h-[520px] flex-col rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Atividade recente</CardTitle>
         <p className="text-xs text-muted-foreground">Últimas movimentações da operação</p>
       </CardHeader>
-      <CardContent className="space-y-1">
+      <CardContent className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {loading ? (
           Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-14 w-full" />)
         ) : items.length === 0 ? (
-          <div className="grid min-h-[260px] place-items-center text-sm text-muted-foreground">Nenhuma atividade recente.</div>
+          <div className="grid h-full min-h-[420px] place-items-center text-sm text-muted-foreground">Nenhuma atividade recente.</div>
         ) : (
           items.map((item) => {
             const Icon = icons[item.kind];
