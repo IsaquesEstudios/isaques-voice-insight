@@ -1,4 +1,5 @@
 import { LeadDialog } from "@/components/leads/lead-dialog";
+import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
 import { MoreVertical, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
