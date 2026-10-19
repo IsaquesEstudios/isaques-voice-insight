@@ -191,11 +191,11 @@ function AgendaPage() {
                       <button
                         key={e.id}
                         type="button"
-                        onClick={(ev) => { ev.stopPropagation(); editar(e); }}
+                        onClick={(ev) => { ev.stopPropagation(); if (e.origem === "google") toast.info("Evento do Google Agenda: edite pelo Google."); else editar(e); }}
                         className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] ${ehHoje ? "bg-warning/20 text-warning" : "bg-primary/15 text-primary"}`}
-                        title={e.titulo}
+                        title={e.origem === "google" ? `${e.titulo} (Google)` : e.titulo}
                       >
-                        {hora(e.inicio)} {e.titulo}
+                        {hora(e.inicio)} {e.titulo}{e.origem === "google" ? " · G" : ""}
                       </button>
                     ))}
                   </div>

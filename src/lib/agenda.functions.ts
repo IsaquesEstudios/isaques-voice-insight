@@ -67,16 +67,20 @@ export const salvarEvento = createServerFn({ method: "POST" })
   })
   .handler(async ({ data: e, context }) => {
     const chatDb = await db();
+    if (!e.id) {
+      // Com Google conectado, o evento novo vai direto para o Google Agenda (evita duplicar).
+      const { criarGoogle, tokenGoogle } = await import("./google-agenda.server");
+      if (await tokenGoogle(context.userId).catch(() => null)) {
+        await criarGoogle(context.userId, e);
+        return { ok: true };
+      }
+    }
     const linha = { titulo: e.titulo, descricao: e.descricao, inicio: e.inicio, fim: e.fim, contato: e.contato };
     const q = e.id
       ? chatDb.from("agenda_eventos").update(linha).eq("id", e.id).eq("user_id", context.userId)
       : chatDb.from("agenda_eventos").insert({ ...linha, user_id: context.userId, visto: true });
     const { error } = await q;
     if (error) throw new Error(tabelaAusente(error) ? AVISO_SQL : error.message);
-    if (!e.id) {
-      const { criarGoogle } = await import("./google-agenda.server");
-      await criarGoogle(context.userId, e).catch(() => {});
-    }
     return { ok: true };
   });
 
