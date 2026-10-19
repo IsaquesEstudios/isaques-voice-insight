@@ -94,7 +94,7 @@ const groups: NavGroup[] = [
       // Oculto temporariamente: { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Leads", url: "/leads", icon: Contact },
       { title: "Equipe", url: "/equipe", icon: Users },
-      { title: "API", url: "/chaves-api", icon: KeyRound },
+      { title: "Integrações", url: "/chaves-api", icon: KeyRound },
       { title: "Configurações", url: "/configuracoes", icon: Settings },
       { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
