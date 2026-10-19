@@ -1388,9 +1388,9 @@ function WhatsappPage() {
                                 <CheckCheck className="ml-1 size-3.5 text-primary" />
                               ) : null}
                             </span>
-                            {m.status === "falhou" || m.status === "failed" ? (
+                            {m.status === "falhou" || m.status?.startsWith("failed") ? (
                               <span className="mt-1 block break-words text-right text-[11px] font-medium text-destructive">
-                                {m.status === "falhou" ? "não enviada" : "não entregue (janela de 24h expirada — use um modelo aprovado)"}
+                                {motivoFalhaWhatsapp(m.status)}
                               </span>
                             ) : null}
                           </div>

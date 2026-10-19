@@ -537,7 +537,12 @@ async function processarEvento(body: string) {
         if (!status.id) continue;
         await chatDb
           .from("whatsapp_mensagens")
-          .update({ status: status.status ?? null })
+          .update({
+            status:
+              status.status === "failed" && status.errors?.[0]?.code
+                ? `failed:${status.errors[0].code}`
+                : status.status ?? null,
+          })
           .eq("wa_message_id", status.id);
         if (status.status === "failed") {
           const e = status.errors?.[0];
