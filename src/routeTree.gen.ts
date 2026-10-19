@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
 import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenticated/atendente-ia'
 import { Route as AuthenticatedCampanhasRouteImport } from './routes/_authenticated/campanhas'
@@ -51,6 +52,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAssistentesRoute =
   AuthenticatedAssistentesRouteImport.update({
@@ -193,6 +199,7 @@ const ApiPublicWebhooksWhatsappRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/campanhas': typeof AuthenticatedCampanhasRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/campanhas': typeof AuthenticatedCampanhasRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assistentes': typeof AuthenticatedAssistentesRoute
   '/_authenticated/atendente-ia': typeof AuthenticatedAtendenteIaRoute
   '/_authenticated/campanhas': typeof AuthenticatedCampanhasRoute
@@ -284,6 +293,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/reset-password'
+    | '/agenda'
     | '/assistentes'
     | '/atendente-ia'
     | '/campanhas'
@@ -313,6 +323,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/reset-password'
+    | '/agenda'
     | '/assistentes'
     | '/atendente-ia'
     | '/campanhas'
@@ -343,6 +354,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/reset-password'
+    | '/_authenticated/agenda'
     | '/_authenticated/assistentes'
     | '/_authenticated/atendente-ia'
     | '/_authenticated/campanhas'
@@ -404,6 +416,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/agenda': {
+      id: '/_authenticated/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assistentes': {
       id: '/_authenticated/assistentes'
@@ -584,6 +603,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedAssistentesRoute: typeof AuthenticatedAssistentesRoute
   AuthenticatedAtendenteIaRoute: typeof AuthenticatedAtendenteIaRoute
   AuthenticatedCampanhasRoute: typeof AuthenticatedCampanhasRoute
@@ -606,6 +626,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedAssistentesRoute: AuthenticatedAssistentesRoute,
   AuthenticatedAtendenteIaRoute: AuthenticatedAtendenteIaRoute,
   AuthenticatedCampanhasRoute: AuthenticatedCampanhasRoute,

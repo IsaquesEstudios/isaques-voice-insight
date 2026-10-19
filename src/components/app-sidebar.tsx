@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
+import { avisosAgenda } from "@/lib/agenda.functions";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import type { LucideIcon } from "lucide-react";
@@ -22,6 +23,7 @@ import {
   FileText,
   Send,
   Gift,
+  CalendarDays,
 } from "lucide-react";
 
 import {
@@ -59,6 +61,7 @@ const groups: NavGroup[] = [
     label: "Plataforma",
     items: [
       { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+      { title: "Agenda", url: "/agenda", icon: CalendarDays },
       {
         title: "Assistentes Virtuais",
         url: "/assistentes",
@@ -138,6 +141,23 @@ function useNaoLidasWhatsapp(ativo: boolean) {
   return pendentes;
 }
 
+function useAvisosAgenda(ativo: boolean) {
+  const buscar = useServerFn(avisosAgenda);
+  const consulta = useQuery({
+    queryKey: ["agenda-avisos"],
+    queryFn: () => {
+      const ini = new Date();
+      ini.setHours(0, 0, 0, 0);
+      const fim = new Date(ini);
+      fim.setDate(fim.getDate() + 1);
+      return buscar({ data: { inicioHoje: ini.toISOString(), fimHoje: fim.toISOString() } });
+    },
+    refetchInterval: 30_000,
+    enabled: ativo,
+  });
+  return consulta.data ?? { novos: 0, hoje: 0 };
+}
+
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { open, toggleSidebar } = useSidebar();
@@ -145,6 +165,7 @@ export function AppSidebar() {
   const conversasPendentes = useNaoLidasWhatsapp(
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
   );
+  const agenda = useAvisosAgenda(!!acesso.data && podeAcessar("/agenda", acesso.data));
   const visiveis = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => podeAcessar(i.url, acesso.data)) }))
     .filter((g) => g.items.length > 0);
@@ -231,6 +252,20 @@ export function AppSidebar() {
                           {item.url === "/whatsapp" && conversasPendentes > 0 ? (
                             <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-semibold text-success-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
                               {conversasPendentes > 99 ? "99+" : conversasPendentes}
+                            </span>
+                          ) : null}
+                          {item.url === "/agenda" && (agenda.novos > 0 || agenda.hoje > 0) ? (
+                            <span className="ml-auto flex gap-1 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1">
+                              {agenda.novos > 0 ? (
+                                <span title="Novos agendamentos" className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
+                                  {agenda.novos > 99 ? "99+" : agenda.novos}
+                                </span>
+                              ) : null}
+                              {agenda.hoje > 0 ? (
+                                <span title="Reuniões hoje" className="flex h-5 min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-[11px] font-semibold text-warning-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
+                                  {agenda.hoje}
+                                </span>
+                              ) : null}
                             </span>
                           ) : null}
                         </Link>
