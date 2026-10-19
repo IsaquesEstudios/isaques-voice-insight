@@ -43,11 +43,16 @@ export const listarEventos = createServerFn({ method: "POST" })
       .lt("inicio", f.ate)
       .order("inicio", { ascending: true })
       .limit(1000);
+    const { listarGoogle } = await import("./google-agenda.server");
+    const google: EventoAgenda[] = (await listarGoogle(context.userId, f.de, f.ate).catch(() => [])).map((g) => ({
+      ...g, id: `google:${g.id}`, contato: null, origem: "google", visto: true,
+    }));
     if (error) {
-      if (tabelaAusente(error)) return { eventos: [] as EventoAgenda[], aviso: AVISO_SQL };
+      if (tabelaAusente(error)) return { eventos: google, aviso: AVISO_SQL };
       throw new Error(error.message);
     }
-    return { eventos: (rows ?? []) as EventoAgenda[], aviso: null as string | null };
+    const todos = [...((rows ?? []) as EventoAgenda[]), ...google].sort((a, b) => a.inicio.localeCompare(b.inicio));
+    return { eventos: todos, aviso: null as string | null };
   });
 
 export const salvarEvento = createServerFn({ method: "POST" })
@@ -68,6 +73,10 @@ export const salvarEvento = createServerFn({ method: "POST" })
       : chatDb.from("agenda_eventos").insert({ ...linha, user_id: context.userId, visto: true });
     const { error } = await q;
     if (error) throw new Error(tabelaAusente(error) ? AVISO_SQL : error.message);
+    if (!e.id) {
+      const { criarGoogle } = await import("./google-agenda.server");
+      await criarGoogle(context.userId, e).catch(() => {});
+    }
     return { ok: true };
   });
 
