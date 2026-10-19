@@ -142,10 +142,15 @@ function AgendaPage() {
               onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() - 1, 1))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button variant="outline" onClick={() => setMes(new Date(hoje.getFullYear(), hoje.getMonth(), 1))}>Hoje</Button>
+            <span className="min-w-32 text-center text-sm font-semibold capitalize">
+              {mes.toLocaleDateString("pt-BR", { month: "long" })}
+            </span>
             <Button variant="outline" size="icon" aria-label="Próximo mês" title="Próximo mês"
               onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() + 1, 1))}>
               <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" onClick={() => setMes(new Date(hoje.getFullYear(), hoje.getMonth(), 1))}>
+              Hoje, {hoje.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
             </Button>
             <Button onClick={() => novo(hoje)}><Plus className="h-4 w-4" /> Novo evento</Button>
           </div>
