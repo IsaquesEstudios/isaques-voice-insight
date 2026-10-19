@@ -1,0 +1,248 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import { DashboardShell } from "@/components/dashboard/shell";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  excluirEvento,
+  listarEventos,
+  marcarAgendaVista,
+  salvarEvento,
+  type EventoAgenda,
+} from "@/lib/agenda.functions";
+
+export const Route = createFileRoute("/_authenticated/agenda")({
+  component: AgendaPage,
+  head: () => ({
+    meta: [
+      { title: "Agenda | Omniasyn" },
+      { name: "description", content: "Veja e organize as reuniões marcadas no mês." },
+      { property: "og:title", content: "Agenda | Omniasyn" },
+      { property: "og:description", content: "Calendário mensal com as reuniões da sua operação." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+});
+
+const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const mesmoDia = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const pad = (n: number) => String(n).padStart(2, "0");
+const localInput = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+type Form = { id: string | null; titulo: string; descricao: string; contato: string; inicio: string; fim: string };
+
+function AgendaPage() {
+  const hoje = new Date();
+  const [mes, setMes] = useState(() => new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+  const [form, setForm] = useState<Form | null>(null);
+  const qc = useQueryClient();
+
+  const inicioGrade = new Date(mes);
+  inicioGrade.setDate(1 - mes.getDay());
+  const fimGrade = new Date(inicioGrade);
+  fimGrade.setDate(inicioGrade.getDate() + 42);
+
+  const listar = useServerFn(listarEventos);
+  const eventos = useQuery({
+    queryKey: ["agenda", mes.toISOString()],
+    queryFn: () => listar({ data: { de: inicioGrade.toISOString(), ate: fimGrade.toISOString() } }),
+    refetchInterval: 30_000,
+  });
+
+  const marcar = useServerFn(marcarAgendaVista);
+  useEffect(() => {
+    marcar().then(() => qc.invalidateQueries({ queryKey: ["agenda-avisos"] })).catch(() => {});
+  }, []);
+
+  const salvar = useServerFn(salvarEvento);
+  const excluir = useServerFn(excluirEvento);
+  const atualizar = () => {
+    qc.invalidateQueries({ queryKey: ["agenda"] });
+    qc.invalidateQueries({ queryKey: ["agenda-avisos"] });
+  };
+  const mSalvar = useMutation({
+    mutationFn: (f: Form) =>
+      salvar({
+        data: {
+          id: f.id,
+          titulo: f.titulo,
+          descricao: f.descricao,
+          contato: f.contato,
+          inicio: new Date(f.inicio).toISOString(),
+          fim: new Date(f.fim).toISOString(),
+        },
+      }),
+    onSuccess: () => { toast.success("Evento salvo"); setForm(null); atualizar(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const mExcluir = useMutation({
+    mutationFn: (id: string) => excluir({ data: { id } }),
+    onSuccess: () => { toast.success("Evento excluído"); setForm(null); atualizar(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const porDia = useMemo(() => {
+    const m = new Map<string, EventoAgenda[]>();
+    for (const e of eventos.data?.eventos ?? []) {
+      const d = new Date(e.inicio);
+      const k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      m.set(k, [...(m.get(k) ?? []), e]);
+    }
+    return m;
+  }, [eventos.data]);
+
+  const dias = Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(inicioGrade);
+    d.setDate(inicioGrade.getDate() + i);
+    return d;
+  });
+
+  const novo = (dia: Date) => {
+    const ini = new Date(dia);
+    ini.setHours(9, 0, 0, 0);
+    const fim = new Date(ini);
+    fim.setHours(10);
+    setForm({ id: null, titulo: "", descricao: "", contato: "", inicio: localInput(ini), fim: localInput(fim) });
+  };
+  const editar = (e: EventoAgenda) =>
+    setForm({
+      id: e.id,
+      titulo: e.titulo,
+      descricao: e.descricao ?? "",
+      contato: e.contato ?? "",
+      inicio: localInput(new Date(e.inicio)),
+      fim: localInput(new Date(e.fim)),
+    });
+
+  const titulo = mes.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+  return (
+    <DashboardShell>
+      <div className="flex h-full min-h-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold capitalize tracking-tight">{titulo}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Reuniões e compromissos marcados no mês.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" aria-label="Mês anterior" title="Mês anterior"
+              onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() - 1, 1))}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" onClick={() => setMes(new Date(hoje.getFullYear(), hoje.getMonth(), 1))}>Hoje</Button>
+            <Button variant="outline" size="icon" aria-label="Próximo mês" title="Próximo mês"
+              onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() + 1, 1))}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button onClick={() => novo(hoje)}><Plus className="h-4 w-4" /> Novo evento</Button>
+          </div>
+        </div>
+
+        {eventos.data?.aviso ? (
+          <Alert><AlertDescription>{eventos.data.aviso}</AlertDescription></Alert>
+        ) : null}
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
+          <div className="grid grid-cols-7 border-b border-border">
+            {DIAS.map((d) => (
+              <div key={d} className="px-2 py-2 text-center text-xs font-medium text-muted-foreground">{d}</div>
+            ))}
+          </div>
+          <div className="grid flex-1 grid-cols-7 grid-rows-6">
+            {dias.map((d) => {
+              const lista = porDia.get(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`) ?? [];
+              const fora = d.getMonth() !== mes.getMonth();
+              const ehHoje = mesmoDia(d, hoje);
+              return (
+                <div
+                  key={d.toISOString()}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => novo(d)}
+                  onKeyDown={(e) => e.key === "Enter" && novo(d)}
+                  className={`min-h-24 cursor-pointer border-b border-r border-border p-1.5 transition-colors hover:bg-muted/40 ${fora ? "bg-muted/20 text-muted-foreground" : ""} ${ehHoje && lista.length ? "bg-warning/10" : ""}`}
+                >
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className={`grid h-6 w-6 place-items-center rounded-full text-xs ${ehHoje ? "bg-primary font-semibold text-primary-foreground" : ""}`}>
+                      {d.getDate()}
+                    </span>
+                    {lista.length > 2 ? <span className="text-[10px] text-muted-foreground">+{lista.length - 2}</span> : null}
+                  </div>
+                  <div className="space-y-1">
+                    {lista.slice(0, 2).map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={(ev) => { ev.stopPropagation(); editar(e); }}
+                        className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] ${ehHoje ? "bg-warning/20 text-warning" : "bg-primary/15 text-primary"}`}
+                        title={e.titulo}
+                      >
+                        {hora(e.inicio)} {e.titulo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {eventos.isPending ? <Loader2 className="mx-auto animate-spin text-muted-foreground" /> : null}
+      </div>
+
+      <Dialog open={!!form} onOpenChange={(v) => !v && setForm(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{form?.id ? "Editar evento" : "Novo evento"}</DialogTitle></DialogHeader>
+          {form ? (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="ev-titulo">Título</Label>
+                <Input id="ev-titulo" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ev-ini">Início</Label>
+                  <Input id="ev-ini" type="datetime-local" value={form.inicio} onChange={(e) => setForm({ ...form, inicio: e.target.value })} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ev-fim">Fim</Label>
+                  <Input id="ev-fim" type="datetime-local" value={form.fim} onChange={(e) => setForm({ ...form, fim: e.target.value })} />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ev-contato">Contato (opcional)</Label>
+                <Input id="ev-contato" value={form.contato} onChange={(e) => setForm({ ...form, contato: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ev-desc">Descrição (opcional)</Label>
+                <Textarea id="ev-desc" rows={3} value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter className="gap-2">
+            {form?.id ? (
+              <Button variant="outline" onClick={() => mExcluir.mutate(form.id!)} disabled={mExcluir.isPending}>
+                <Trash2 className="h-4 w-4" /> Excluir
+              </Button>
+            ) : null}
+            <Button onClick={() => form && mSalvar.mutate(form)} disabled={mSalvar.isPending}>
+              {mSalvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </DashboardShell>
+  );
+}
