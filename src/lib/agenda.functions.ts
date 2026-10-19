@@ -43,11 +43,16 @@ export const listarEventos = createServerFn({ method: "POST" })
       .lt("inicio", f.ate)
       .order("inicio", { ascending: true })
       .limit(1000);
+    const { listarGoogle } = await import("./google-agenda.server");
+    const google: EventoAgenda[] = (await listarGoogle(context.userId, f.de, f.ate).catch(() => [])).map((g) => ({
+      ...g, id: `google:${g.id}`, contato: null, origem: "google", visto: true,
+    }));
     if (error) {
-      if (tabelaAusente(error)) return { eventos: [] as EventoAgenda[], aviso: AVISO_SQL };
+      if (tabelaAusente(error)) return { eventos: google, aviso: AVISO_SQL };
       throw new Error(error.message);
     }
-    return { eventos: (rows ?? []) as EventoAgenda[], aviso: null as string | null };
+    const todos = [...((rows ?? []) as EventoAgenda[]), ...google].sort((a, b) => a.inicio.localeCompare(b.inicio));
+    return { eventos: todos, aviso: null as string | null };
   });
 
 export const salvarEvento = createServerFn({ method: "POST" })
@@ -62,6 +67,14 @@ export const salvarEvento = createServerFn({ method: "POST" })
   })
   .handler(async ({ data: e, context }) => {
     const chatDb = await db();
+    if (!e.id) {
+      // Com Google conectado, o evento novo vai direto para o Google Agenda (evita duplicar).
+      const { criarGoogle, tokenGoogle } = await import("./google-agenda.server");
+      if (await tokenGoogle(context.userId).catch(() => null)) {
+        await criarGoogle(context.userId, e);
+        return { ok: true };
+      }
+    }
     const linha = { titulo: e.titulo, descricao: e.descricao, inicio: e.inicio, fim: e.fim, contato: e.contato };
     const q = e.id
       ? chatDb.from("agenda_eventos").update(linha).eq("id", e.id).eq("user_id", context.userId)

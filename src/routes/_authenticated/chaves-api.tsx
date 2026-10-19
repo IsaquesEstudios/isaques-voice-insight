@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { GoogleAgendaCard } from "@/components/google-agenda-card";
 
 import { ApiKeysSection } from "@/components/api-keys-section";
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -24,18 +23,7 @@ export const Route = createFileRoute("/_authenticated/chaves-api")({
           <p className="mt-1 text-sm text-muted-foreground">Chaves de API e serviços conectados à sua conta.</p>
         </div>
         <div className="w-full min-w-0"><ApiKeysSection /></div>
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-3">
-            <CalendarDays className="h-5 w-5 text-primary" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">Google Agenda</p>
-              <p className="text-xs text-muted-foreground">Sincronize a Agenda do painel e deixe a IA consultar horários livres.</p>
-            </div>
-          </div>
-          <Button variant="outline" disabled title="Disponível assim que as credenciais do Google forem configuradas">
-            Vincular Google (em breve)
-          </Button>
-        </div>
+        <GoogleAgendaCard />
       </div>
     </DashboardShell>
   ),
