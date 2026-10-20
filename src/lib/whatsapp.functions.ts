@@ -742,6 +742,18 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     );
     if (error) throw new Error(error.message);
 
+    // Coexistência: pede à Meta contatos e histórico do app do celular (só vale nas primeiras 24h).
+    await Promise.all(lista.map(async (n) => {
+      if (n.platform_type === "CLOUD_API" && n.code_verification_status !== "NOT_VERIFIED") return;
+      for (const sync_type of ["smb_app_state_sync", "history"]) {
+        await fetch(`${GRAPH}/${n.id}/smb_app_data`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ messaging_product: "whatsapp", sync_type }),
+        }).catch(() => null);
+      }
+    }));
+
     let aviso: string | null = null;
     if (data.nome) {
       const escolhido = lista.find((n) => n.id === data.phoneNumberId) ?? (lista.length === 1 ? lista[0] : undefined);
