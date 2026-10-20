@@ -149,7 +149,7 @@ async function escolherComIa(ctx: Ctx, pedido: string): Promise<string | null> {
     `Pedido do cliente: """${pedido.slice(0, 2000)}"""`,
     "Responda somente com o id do atendente mais adequado.",
   ].join("\n");
-  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 100 } }),
