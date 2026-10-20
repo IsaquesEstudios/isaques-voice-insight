@@ -33,6 +33,7 @@ import {
   conectarWhatsapp,
   confirmarCodigoWhatsapp,
   desativarPinWhatsapp,
+  diagnosticarEnvioWhatsapp,
   listarNumerosWhatsapp,
   obterConfigWhatsapp,
   removerNumeroWhatsapp,
@@ -131,6 +132,11 @@ function WhatsappNumerosPage() {
   const [novoPin, setNovoPin] = useState("");
   const [criarPin, setCriarPin] = useState<string | null>(null);
   const [bloqueadoAte, setBloqueadoAte] = useState<Record<string, number>>({});
+  const diagnosticar = useServerFn(diagnosticarEnvioWhatsapp);
+  const [diagnostico, setDiagnostico] = useState<string | null>(null);
+  const diagnosticoMutation = useMutation({
+    mutationFn: (phoneNumberId: string) => diagnosticar({ data: { phoneNumberId } }),
+  });
 
   const config = useQuery({
     queryKey: ["whatsapp-config"],
@@ -539,6 +545,9 @@ function WhatsappNumerosPage() {
                       <Button variant="outline" size="sm" onClick={() => { setTrocaPin(n.phone_number_id); setNovoPin(""); }}>
                         <ShieldCheck className="mr-2 h-4 w-4" />Criar ou trocar PIN
                       </Button>
+                      <Button variant="outline" size="sm" onClick={() => { setDiagnostico(n.phone_number_id); diagnosticoMutation.mutate(n.phone_number_id); }}>
+                        <ShieldCheck className="mr-2 h-4 w-4" />Verificar envio
+                      </Button>
                     </div>
                   ) : null}
                   <div className="space-y-1.5">
@@ -573,6 +582,27 @@ function WhatsappNumerosPage() {
       </div>
 
       <PerfilWhatsappDialog numero={perfilNumero} onClose={() => setPerfilNumero(null)} />
+      <Dialog open={Boolean(diagnostico)} onOpenChange={(aberto) => { if (!aberto) setDiagnostico(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Verificação de envio</DialogTitle>
+            <DialogDescription>Consulta feita agora na Meta para este número.</DialogDescription>
+          </DialogHeader>
+          <div role="status" className="space-y-3">
+            {diagnosticoMutation.isPending ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Consultando a Meta...</p>
+            ) : (
+              (diagnosticoMutation.data?.itens ?? []).map((i) => (
+                <div key={i.titulo} className="space-y-1">
+                  <p className={`text-sm font-medium ${i.ok ? "text-success" : "text-warning"}`}>{i.ok ? "OK" : "Atenção"} · {i.titulo}</p>
+                  <p className="text-sm text-muted-foreground">{i.detalhe}</p>
+                </div>
+              ))
+            )}
+            {diagnosticoMutation.error ? <p className="text-sm text-destructive">{diagnosticoMutation.error.message}</p> : null}
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={Boolean(excluindo)} onOpenChange={(aberto) => { if (!aberto && !removerMutation.isPending) setExcluindo(null); }}>
         <DialogContent onEscapeKeyDown={(event) => { if (removerMutation.isPending) event.preventDefault(); }} onPointerDownOutside={(event) => { if (removerMutation.isPending) event.preventDefault(); }}>
           <DialogHeader>
