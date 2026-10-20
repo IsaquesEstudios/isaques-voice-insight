@@ -16,6 +16,114 @@ function statusReal(n: { code_verification_status?: string; status?: string; pla
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 
+/** Lê quais contas comerciais o token pode administrar e para quais pode enviar mensagens. */
+async function escoposDoToken(token: string, appId: string, appSecret: string) {
+  try {
+    const r = await fetch(
+      `${GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`
+    );
+    const j = (await r.json()) as {
+      data?: { is_valid?: boolean; expires_at?: number; scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] };
+    };
+    const g = j.data?.granular_scopes ?? [];
+    const alvo = (s: string) => g.find((x) => x.scope === s);
+    const msg = alvo("whatsapp_business_messaging");
+    return {
+      lido: Boolean(r.ok && j.data),
+      valido: j.data?.is_valid ?? false,
+      expiraEm: j.data?.expires_at ?? 0,
+      temEnvio: Boolean(msg) || (j.data?.scopes ?? []).includes("whatsapp_business_messaging"),
+      // Sem target_ids a permissão vale para todas as contas autorizadas.
+      messagingTodos: Boolean(msg && !msg.target_ids),
+      messaging: msg?.target_ids ?? [],
+      management: alvo("whatsapp_business_management")?.target_ids ?? [],
+    };
+  } catch {
+    return { lido: false, valido: false, expiraEm: 0, temEnvio: false, messagingTodos: false, messaging: [] as string[], management: [] as string[] };
+  }
+}
+
+/** Diagnóstico de envio de um número: permissão, conta comercial e status do número. */
+export const diagnosticarEnvioWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { phoneNumberId: string }) => {
+    if (!input?.phoneNumberId || !/^\d+$/.test(input.phoneNumberId)) throw new Error("Número inválido.");
+    return input;
+  })
+  .handler(async ({ data, context }) => {
+    const appId = process.env["META_APP_ID"];
+    const appSecret = process.env["META_APP_SECRET"];
+    if (!appId || !appSecret) throw new Error("A integração com a Meta ainda não está configurada.");
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero } = await chatDb.from("whatsapp_numeros").select("waba_id")
+      .eq("phone_number_id", data.phoneNumberId).eq("user_id", context.userId).maybeSingle();
+    if (!numero) throw new Error("Número não encontrado.");
+    const { data: conta } = await chatDb.from("whatsapp_accounts").select("access_token")
+      .eq("user_id", context.userId).eq("waba_id", numero.waba_id).maybeSingle();
+    const itens: { ok: boolean; titulo: string; detalhe: string }[] = [];
+    if (!conta?.access_token) {
+      itens.push({ ok: false, titulo: "Autorização da Meta", detalhe: "Não há autorização salva para a conta comercial deste número. Conecte o WhatsApp novamente." });
+      return { itens };
+    }
+    const token = conta.access_token as string;
+    const e = await escoposDoToken(token, appId, appSecret);
+    itens.push(e.valido
+      ? { ok: true, titulo: "Autorização da Meta", detalhe: "Válida." }
+      : { ok: false, titulo: "Autorização da Meta", detalhe: "Expirada ou revogada. Conecte o WhatsApp novamente." });
+    const podeEnviar = e.temEnvio && (e.messagingTodos || e.messaging.includes(numero.waba_id));
+    itens.push(podeEnviar
+      ? { ok: true, titulo: "Permissão de envio", detalhe: "A autorização permite enviar mensagens por esta conta comercial." }
+      : { ok: false, titulo: "Permissão de envio", detalhe: e.temEnvio
+          ? "A permissão de envio foi dada para outra conta comercial, não para a deste número. Conecte novamente escolhendo a conta correta."
+          : "A autorização não tem permissão de envio de mensagens. Conecte novamente mantendo todas as permissões marcadas. Se persistir, o app da Meta precisa de acesso avançado à permissão de mensagens." });
+
+    const wr = await fetch(`${GRAPH}/${numero.waba_id}?fields=name,account_review_status,business_verification_status`, { headers: { Authorization: `Bearer ${token}` } });
+    const wj = (await wr.json().catch(() => ({}))) as { name?: string; account_review_status?: string; business_verification_status?: string; error?: { message?: string; code?: number } };
+    if (!wr.ok) {
+      itens.push({ ok: false, titulo: "Conta comercial", detalhe: `A Meta recusou a leitura da conta (código ${wj.error?.code ?? wr.status}). ${wj.error?.message ?? ""}`.trim() });
+    } else {
+      const revisao = wj.account_review_status;
+      itens.push({ ok: revisao === "APPROVED", titulo: `Conta comercial${wj.name ? ` "${wj.name}"` : ""}`,
+        detalhe: revisao === "APPROVED" ? "Aprovada pela Meta." : revisao === "REJECTED" ? "Reprovada ou restrita pela Meta. Veja o aviso no Gerenciador do WhatsApp e cadastre uma forma de pagamento." : "Em análise pela Meta." });
+      if (wj.business_verification_status && wj.business_verification_status !== "verified") {
+        itens.push({ ok: false, titulo: "Verificação da empresa", detalhe: "A empresa ainda não está verificada na Meta. Isso limita a quantidade de conversas iniciadas por você." });
+      }
+    }
+
+    const pr = await fetch(`${GRAPH}/${data.phoneNumberId}?fields=status,quality_rating,platform_type,is_on_biz_app,messaging_limit_tier`, { headers: { Authorization: `Bearer ${token}` } });
+    const pj = (await pr.json().catch(() => ({}))) as { status?: string; quality_rating?: string; platform_type?: string; is_on_biz_app?: boolean; error?: { message?: string; code?: number } };
+    if (!pr.ok) {
+      itens.push({ ok: false, titulo: "Número", detalhe: `A Meta recusou a leitura do número (código ${pj.error?.code ?? pr.status}). ${pj.error?.message ?? ""}`.trim() });
+    } else {
+      itens.push({ ok: pj.status === "CONNECTED", titulo: "Status do número",
+        detalhe: `${pj.status === "CONNECTED" ? "Conectado" : `Não conectado (${pj.status ?? "desconhecido"})`} · ${pj.is_on_biz_app ? "coexistência com o app do celular" : "somente API"} · qualidade ${pj.quality_rating ?? "-"}.` });
+      if (pj.quality_rating === "RED") itens.push({ ok: false, titulo: "Qualidade", detalhe: "Qualidade baixa: a Meta pode limitar os envios." });
+    }
+
+    // Teste real de permissão de envio sem mandar mensagem (destinatário inválido).
+    const tr = await fetch(`${GRAPH}/${data.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: "0", type: "text", text: { body: "teste" } }),
+    });
+    const tj = (await tr.json().catch(() => ({}))) as { error?: { code?: number; message?: string } };
+    const c = tj.error?.code;
+    if (c === 10 || c === 200 || c === 190 || c === 131031 || c === 131042 || c === 368) {
+      const motivos: Record<number, string> = {
+        10: "O app não tem permissão de envio para este número.",
+        200: "Permissão de envio negada pela Meta.",
+        190: "A autorização expirou.",
+        131031: "Conta comercial bloqueada pela Meta.",
+        131042: "Problema de pagamento na conta comercial.",
+        368: "Conta temporariamente bloqueada por violação de política.",
+      };
+      itens.push({ ok: false, titulo: "Teste de envio", detalhe: `${motivos[c]} (código ${c})` });
+    } else {
+      itens.push({ ok: true, titulo: "Teste de envio", detalhe: "A Meta aceitou a permissão de envio (teste feito sem enviar mensagem)." });
+    }
+    return { itens };
+  });
+
 /** Dados públicos necessários para abrir o Cadastro Incorporado da Meta. */
 export const obterConfigWhatsapp = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -512,24 +620,30 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     }
     const accessToken = tokenJson.access_token;
 
+    const escopos = await escoposDoToken(accessToken, appId, appSecret);
     let wabaId = data.wabaId ?? null;
     if (!wabaId) {
-      const dbg = await fetch(
-        `${GRAPH}/debug_token?input_token=${encodeURIComponent(
-          accessToken
-        )}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`
-      );
-      const dbgJson = (await dbg.json()) as {
-        data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] };
-      };
-      wabaId =
-        dbgJson.data?.granular_scopes?.find(
-          (s) => s.scope === "whatsapp_business_management"
-        )?.target_ids?.[0] ?? null;
+      const candidatos = escopos.management;
+      // Escolhe a conta comercial que realmente contém o número escolhido.
+      if (data.phoneNumberId && candidatos.length > 1) {
+        for (const w of candidatos) {
+          const r = await fetch(`${GRAPH}/${w}/phone_numbers?fields=id`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          const j = (await r.json().catch(() => ({}))) as { data?: { id: string }[] };
+          if (j.data?.some((n) => n.id === data.phoneNumberId)) { wabaId = w; break; }
+        }
+      }
+      wabaId = wabaId ?? candidatos[0] ?? null;
     }
     if (!wabaId) {
       throw new Error(
         "Não encontramos uma conta comercial do WhatsApp vinculada a esse login."
+      );
+    }
+    if (escopos.lido && !escopos.messaging.includes(wabaId)) {
+      throw new Error(
+        "A Meta não liberou a permissão de envio de mensagens para esta conta comercial. Conecte novamente e, na janela da Meta, mantenha marcadas todas as permissões e a conta comercial correta."
       );
     }
 
@@ -627,6 +741,18 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
       { onConflict: "phone_number_id" }
     );
     if (error) throw new Error(error.message);
+
+    // Coexistência: pede à Meta contatos e histórico do app do celular (só vale nas primeiras 24h).
+    await Promise.all(lista.map(async (n) => {
+      if (n.platform_type === "CLOUD_API" && n.code_verification_status !== "NOT_VERIFIED") return;
+      for (const sync_type of ["smb_app_state_sync", "history"]) {
+        await fetch(`${GRAPH}/${n.id}/smb_app_data`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ messaging_product: "whatsapp", sync_type }),
+        }).catch(() => null);
+      }
+    }));
 
     let aviso: string | null = null;
     if (data.nome) {
