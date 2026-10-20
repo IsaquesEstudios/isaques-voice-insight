@@ -512,24 +512,30 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
     }
     const accessToken = tokenJson.access_token;
 
+    const escopos = await escoposDoToken(accessToken, appId, appSecret);
     let wabaId = data.wabaId ?? null;
     if (!wabaId) {
-      const dbg = await fetch(
-        `${GRAPH}/debug_token?input_token=${encodeURIComponent(
-          accessToken
-        )}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`
-      );
-      const dbgJson = (await dbg.json()) as {
-        data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] };
-      };
-      wabaId =
-        dbgJson.data?.granular_scopes?.find(
-          (s) => s.scope === "whatsapp_business_management"
-        )?.target_ids?.[0] ?? null;
+      const candidatos = escopos.management;
+      // Escolhe a conta comercial que realmente contém o número escolhido.
+      if (data.phoneNumberId && candidatos.length > 1) {
+        for (const w of candidatos) {
+          const r = await fetch(`${GRAPH}/${w}/phone_numbers?fields=id`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          const j = (await r.json().catch(() => ({}))) as { data?: { id: string }[] };
+          if (j.data?.some((n) => n.id === data.phoneNumberId)) { wabaId = w; break; }
+        }
+      }
+      wabaId = wabaId ?? candidatos[0] ?? null;
     }
     if (!wabaId) {
       throw new Error(
         "Não encontramos uma conta comercial do WhatsApp vinculada a esse login."
+      );
+    }
+    if (escopos.lido && !escopos.messaging.includes(wabaId)) {
+      throw new Error(
+        "A Meta não liberou a permissão de envio de mensagens para esta conta comercial. Conecte novamente e, na janela da Meta, mantenha marcadas todas as permissões e a conta comercial correta."
       );
     }
 
