@@ -200,3 +200,11 @@
 [data-lk-theme].lk-room-container {
   background-color: transparent;
 }
+
+.legal-doc { color: var(--foreground); line-height: var(--line-height); font-size: var(--text-sm); }
+.legal-doc p, .legal-doc ul, .legal-doc table { margin-bottom: var(--space-4); }
+.legal-doc ul { padding-left: var(--space-6); list-style: disc; }
+.legal-doc strong { font-weight: var(--weight-semibold); }
+.legal-doc table { width: 100%; border-collapse: collapse; }
+.legal-doc td, .legal-doc th { border-width: var(--border-width); border-style: solid; border-color: var(--border); padding: var(--space-4); vertical-align: top; text-align: left; }
+.legal-doc a { color: var(--primary); text-decoration: underline; }
