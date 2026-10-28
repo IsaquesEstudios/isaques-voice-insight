@@ -474,11 +474,26 @@ export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
         });
         if (!r.ok) {
           console.error("whatsapp deregister", r.status, await r.text());
-          aviso = "A Meta não desconectou o número (ele provavelmente nunca chegou a ficar ativo). Os dados do painel foram apagados mesmo assim.";
         }
       } catch (e) {
         console.error("whatsapp deregister", e instanceof Error ? e.message : e);
-        aviso = "Não foi possível falar com a Meta para desconectar o número. Os dados do painel foram apagados mesmo assim.";
+      }
+      // Remove o número da WABA para liberá-lo em outra conta.
+      try {
+        const d = await fetch(`${GRAPH}/${numero.phone_number_id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${conta.access_token}` },
+        });
+        if (!d.ok) {
+          const txt = await d.text();
+          console.error("whatsapp delete number", d.status, txt);
+          let msg = "";
+          try { msg = JSON.parse(txt)?.error?.message ?? ""; } catch { /* ignore */ }
+          aviso = `A Meta não removeu o número da conta do WhatsApp${msg ? ` (${msg})` : ""}. Os dados do painel foram apagados mesmo assim.`;
+        }
+      } catch (e) {
+        console.error("whatsapp delete number", e instanceof Error ? e.message : e);
+        aviso = "Não foi possível falar com a Meta para remover o número. Os dados do painel foram apagados mesmo assim.";
       }
     }
     pausaRegistro.delete(numero.phone_number_id);
