@@ -1,4 +1,6 @@
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
+// Contingência quando o modelo principal está sobrecarregado (só para erros temporários).
+const GEMINI_FALLBACKS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
 
 type AiAgent = {
   name: string;
@@ -198,23 +200,37 @@ export async function generateGeminiReply(input: {
 
   const instrucao = systemInstruction(input.agent);
   const cacheName = await obterCacheGemini(input.apiKey, instrucao);
-  const chamar = (usarCache: boolean) =>
-    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+  const chamar = (usarCache: boolean, modelo = GEMINI_MODEL) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
       body: JSON.stringify({
-        ...(usarCache && cacheName
+        ...(usarCache && cacheName && modelo === GEMINI_MODEL
           ? { cachedContent: cacheName }
           : { system_instruction: { parts: [{ text: instrucao }] } }),
         contents,
         generationConfig: { maxOutputTokens: 8_192 },
       }),
     });
+  const transitorio = (s: number) => s === 429 || s === 500 || s === 502 || s === 503 || s === 504;
+  const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms + Math.random() * 400));
   let response = await chamar(true);
-  if (!response.ok && cacheName) {
+  if (!response.ok && cacheName && !transitorio(response.status)) {
     // Cache expirado ou removido: tenta uma vez sem ele.
     for (const [k, v] of cachesGemini) if ("name" in v && v.name === cacheName) cachesGemini.delete(k);
     response = await chamar(false);
+  }
+  // Sobrecarga momentânea da Google: novas tentativas com espera crescente.
+  for (const ms of [1_500, 4_000]) {
+    if (response.ok || !transitorio(response.status)) break;
+    await esperar(ms);
+    response = await chamar(true);
+  }
+  // Ainda indisponível: usa modelos de contingência do Gemini.
+  for (const modelo of GEMINI_FALLBACKS) {
+    if (response.ok || !transitorio(response.status)) break;
+    console.warn(`gemini ${GEMINI_MODEL} indisponível (${response.status}); tentando ${modelo}`);
+    response = await chamar(false, modelo);
   }
 
   const payload = (await response.json().catch(() => ({}))) as {
