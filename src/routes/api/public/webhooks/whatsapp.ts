@@ -239,15 +239,17 @@ async function responderComIa(input: {
     const redirecionar = marcador ? marcador[1].trim() || "Precisa de atendimento humano" : null;
     const reply = redirecionar ? "Vou te transferir para um atendente, só um momento." : respostaIa;
 
+    // O nome do topo é lido no momento do envio: se o assistente for renomeado, a próxima mensagem já sai com o nome novo.
     const assinaturaRes = await chatDb
       .from("whatsapp_ai_agents")
-      .select("assinar_nome")
+      .select("name, assinar_nome")
       .eq("id", input.agentId)
       .eq("user_id", input.userId)
-      .maybeSingle<{ assinar_nome: boolean | null }>();
+      .maybeSingle<{ name: string | null; assinar_nome: boolean | null }>();
+    const nomeAssinatura = (assinaturaRes.data?.name ?? agent.name).replace(/\*/g, "").trim();
     const corpoResposta =
-      !assinaturaRes.error && assinaturaRes.data?.assinar_nome && agent.name?.trim()
-        ? `*${agent.name.replace(/\*/g, "").trim()}*\n\n${reply}`
+      !assinaturaRes.error && assinaturaRes.data?.assinar_nome && nomeAssinatura
+        ? `*${nomeAssinatura}*\n\n${reply}`
         : reply;
 
     const sendResponse = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
