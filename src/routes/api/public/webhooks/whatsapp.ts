@@ -41,7 +41,7 @@ async function responderComIa(input: {
 
   // Agrupa rajadas: espera 8s e só responde se esta ainda for a última mensagem do cliente.
   // A resposta usa todo o histórico recente, incluindo todas as mensagens desde a última da IA.
-  await new Promise((resolve) => setTimeout(resolve, 8_000));
+  await new Promise((resolve) => setTimeout(resolve, 4_000));
   const { data: ultima } = await chatDb
     .from("whatsapp_mensagens")
     .select("wa_message_id")
