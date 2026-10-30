@@ -14,7 +14,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
-import { FaturamentoSection } from "@/components/faturamento-section";
 
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -31,14 +30,13 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
 });
 
-type SectionId = "perfil" | "empresa" | "webhooks" | "notificacoes" | "faturamento";
+type SectionId = "perfil" | "empresa" | "webhooks" | "notificacoes";
 
 const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "perfil", label: "Perfil", icon: User },
   { id: "empresa", label: "Empresa", icon: Building2 },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
   { id: "notificacoes", label: "Notificações", icon: Bell },
-  { id: "faturamento", label: "Assinatura", icon: CreditCard },
 ];
 
 function ConfiguracoesPage() {
@@ -80,7 +78,6 @@ function ConfiguracoesPage() {
           <div className="space-y-6">
             {active === "perfil" && <PerfilSection />}
             {active === "notificacoes" && <NotificacoesSection />}
-            {active === "faturamento" && <FaturamentoSection />}
             {active === "empresa" && <PlaceholderSection title="Empresa" desc="Em breve." />}
             {active === "webhooks" && <PlaceholderSection title="Webhooks" desc="Em breve." />}
           </div>
