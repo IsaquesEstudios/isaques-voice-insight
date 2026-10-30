@@ -387,7 +387,7 @@ function SmtpSection() {
         </div>
         <div className="flex justify-end">
           <Button disabled variant="outline" className="gap-2 border-border bg-background/40">
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Plug className="h-4 w-4" />
             Testar conexão
           </Button>
         </div>
