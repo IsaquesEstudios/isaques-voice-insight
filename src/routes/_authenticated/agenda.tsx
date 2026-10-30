@@ -1,14 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,6 +47,9 @@ function AgendaPage() {
   const hoje = new Date();
   const [mes, setMes] = useState(() => new Date(hoje.getFullYear(), hoje.getMonth(), 1));
   const [form, setForm] = useState<Form | null>(null);
+  const [diaSel, setDiaSel] = useState<Date | null>(null);
+  const [aba, setAba] = useState<"eventos" | "form">("eventos");
+  const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   const qc = useQueryClient();
 
   const inicioGrade = new Date(mes);
@@ -85,12 +87,12 @@ function AgendaPage() {
           fim: new Date(f.fim).toISOString(),
         },
       }),
-    onSuccess: () => { toast.success("Evento salvo"); setForm(null); atualizar(); },
+    onSuccess: () => { toast.success("Evento salvo"); setForm(null); setAba("eventos"); atualizar(); },
     onError: (e: Error) => toast.error(e.message),
   });
   const mExcluir = useMutation({
     mutationFn: (id: string) => excluir({ data: { id } }),
-    onSuccess: () => { toast.success("Evento excluído"); setForm(null); atualizar(); },
+    onSuccess: () => { toast.success("Evento excluído"); setForm(null); setAba("eventos"); atualizar(); },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -116,6 +118,13 @@ function AgendaPage() {
     const fim = new Date(ini);
     fim.setHours(10);
     setForm({ id: null, titulo: "", descricao: "", contato: "", inicio: localInput(ini), fim: localInput(fim) });
+    setDiaSel(new Date(dia));
+    setAba("form");
+  };
+  const abrirDia = (dia: Date) => { setDiaSel(new Date(dia)); setForm(null); setAba("eventos"); };
+  const clicarEvento = (e: EventoAgenda) => {
+    if (e.origem === "google") toast.info("Evento do Google Agenda: edite pelo Google.");
+    else { editar(e); setDiaSel(new Date(e.inicio)); setAba("form"); }
   };
   const editar = (e: EventoAgenda) =>
     setForm({
@@ -160,6 +169,7 @@ function AgendaPage() {
           <Alert><AlertDescription>{eventos.data.aviso}</AlertDescription></Alert>
         ) : null}
 
+        <div className="flex min-h-0 flex-1 gap-4">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
           <div className="grid grid-cols-7 border-b border-border">
             {DIAS.map((d) => (
@@ -171,18 +181,21 @@ function AgendaPage() {
               const lista = porDia.get(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`) ?? [];
               const fora = d.getMonth() !== mes.getMonth();
               const ehHoje = mesmoDia(d, hoje);
+              const passou = d < inicioHoje;
+              const selecionado = diaSel ? mesmoDia(d, diaSel) : false;
               return (
                 <div
                   key={d.toISOString()}
                   role="button"
                   tabIndex={0}
-                  onClick={() => novo(d)}
-                  onKeyDown={(e) => e.key === "Enter" && novo(d)}
-                  className={`min-h-24 cursor-pointer border-b border-r border-border p-1.5 transition-colors hover:bg-muted/40 ${fora ? "bg-muted/20 text-muted-foreground" : ""} ${ehHoje && lista.length ? "bg-warning/10" : ""}`}
+                  onClick={() => abrirDia(d)}
+                  onKeyDown={(e) => e.key === "Enter" && abrirDia(d)}
+                  className={`min-h-24 cursor-pointer border-b border-r border-border p-1.5 transition-colors hover:bg-muted/40 ${fora ? "bg-muted/70 text-muted-foreground/60" : ""} ${selecionado ? "ring-2 ring-inset ring-primary" : ""} ${ehHoje && lista.length ? "bg-warning/10" : ""}`}
                 >
                   <div className="mb-1 flex items-center justify-between">
-                    <span className={`grid h-6 w-6 place-items-center rounded-full text-xs ${ehHoje ? "bg-primary font-semibold text-primary-foreground" : ""}`}>
+                    <span className={`relative grid h-6 w-6 place-items-center rounded-full text-xs ${ehHoje ? "bg-primary font-semibold text-primary-foreground" : ""}`}>
                       {d.getDate()}
+                      {passou ? <X aria-hidden className="pointer-events-none absolute inset-0 h-6 w-6 text-destructive" strokeWidth={2.5} /> : null}
                     </span>
                     {lista.length > 2 ? <span className="text-[10px] text-muted-foreground">+{lista.length - 2}</span> : null}
                   </div>
@@ -191,7 +204,7 @@ function AgendaPage() {
                       <button
                         key={e.id}
                         type="button"
-                        onClick={(ev) => { ev.stopPropagation(); if (e.origem === "google") toast.info("Evento do Google Agenda: edite pelo Google."); else editar(e); }}
+                        onClick={(ev) => { ev.stopPropagation(); clicarEvento(e); }}
                         className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] ${ehHoje ? "bg-warning/20 text-warning" : "bg-primary/15 text-primary"}`}
                         title={e.origem === "google" ? `${e.titulo} (Google)` : e.titulo}
                       >
@@ -204,39 +217,71 @@ function AgendaPage() {
             })}
           </div>
         </div>
-        {eventos.isPending ? <Loader2 className="mx-auto animate-spin text-muted-foreground" /> : null}
-      </div>
 
-      <Dialog open={!!form} onOpenChange={(v) => !v && setForm(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{form?.id ? "Editar evento" : "Novo evento"}</DialogTitle></DialogHeader>
-          {form ? (
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="ev-titulo">Título</Label>
-                <Input id="ev-titulo" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ev-ini">Início</Label>
-                  <Input id="ev-ini" type="datetime-local" value={form.inicio} onChange={(e) => setForm({ ...form, inicio: e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ev-fim">Fim</Label>
-                  <Input id="ev-fim" type="datetime-local" value={form.fim} onChange={(e) => setForm({ ...form, fim: e.target.value })} />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ev-contato">Contato (opcional)</Label>
-                <Input id="ev-contato" value={form.contato} onChange={(e) => setForm({ ...form, contato: e.target.value })} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ev-desc">Descrição (opcional)</Label>
-                <Textarea id="ev-desc" rows={3} value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
-              </div>
+        {diaSel ? (
+          <aside className="flex w-96 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border p-3">
+              <p className="text-sm font-semibold capitalize">
+                {diaSel.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}
+              </p>
+              <Button variant="ghost" size="icon" aria-label="Fechar" title="Fechar" onClick={() => { setDiaSel(null); setForm(null); }}>
+                <X className="h-4 w-4" />
+              </Button>
             </div>
-          ) : null}
-          <DialogFooter className="gap-2">
+            <div className="grid grid-cols-2 gap-1 border-b border-border p-2" role="tablist">
+              <Button role="tab" aria-selected={aba === "eventos"} variant={aba === "eventos" ? "default" : "ghost"} size="sm"
+                onClick={() => { setAba("eventos"); setForm(null); }}>Eventos do dia</Button>
+              <Button role="tab" aria-selected={aba === "form"} variant={aba === "form" ? "default" : "ghost"} size="sm"
+                onClick={() => { if (!form || form.id) novo(diaSel); else setAba("form"); }}>
+                {form?.id ? "Editar evento" : "Criar evento"}
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              {aba === "eventos" ? (() => {
+                const lista = porDia.get(`${diaSel.getFullYear()}-${diaSel.getMonth()}-${diaSel.getDate()}`) ?? [];
+                if (!lista.length) return <p className="py-8 text-center text-sm text-muted-foreground">Nenhum evento neste dia.</p>;
+                return (
+                  <div className="space-y-2">
+                    {lista.map((e) => (
+                      <button key={e.id} type="button" onClick={() => clicarEvento(e)}
+                        className="block w-full rounded-md border border-border p-3 text-left transition-colors hover:bg-muted/40">
+                        <p className="text-xs font-medium text-primary">{hora(e.inicio)} – {hora(e.fim)}{e.origem === "google" ? " · Google" : ""}</p>
+                        <p className="mt-0.5 text-sm font-semibold">{e.titulo}</p>
+                        {e.contato ? <p className="text-xs text-muted-foreground">{e.contato}</p> : null}
+                        {e.descricao ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{e.descricao}</p> : null}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })() : (
+                <>
+          {form ? (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ev-titulo">Título</Label>
+                      <Input id="ev-titulo" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ev-ini">Início</Label>
+                        <Input id="ev-ini" type="datetime-local" value={form.inicio} onChange={(e) => setForm({ ...form, inicio: e.target.value })} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ev-fim">Fim</Label>
+                        <Input id="ev-fim" type="datetime-local" value={form.fim} onChange={(e) => setForm({ ...form, fim: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ev-contato">Contato (opcional)</Label>
+                      <Input id="ev-contato" value={form.contato} onChange={(e) => setForm({ ...form, contato: e.target.value })} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ev-desc">Descrição (opcional)</Label>
+                      <Textarea id="ev-desc" rows={3} value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
+                    </div>
+                  </div>
+                ) : null}
+                        <div className="mt-4 flex justify-end gap-2">
             {form?.id ? (
               <Button variant="outline" onClick={() => mExcluir.mutate(form.id!)} disabled={mExcluir.isPending}>
                 <Trash2 className="h-4 w-4" /> Excluir
@@ -245,9 +290,16 @@ function AgendaPage() {
             <Button onClick={() => form && mSalvar.mutate(form)} disabled={mSalvar.isPending}>
               {mSalvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Salvar
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                  </div>
+                </>
+              )}
+            </div>
+          </aside>
+        ) : null}
+        </div>
+        {eventos.isPending ? <Loader2 className="mx-auto animate-spin text-muted-foreground" /> : null}
+      </div>
+
     </DashboardShell>
   );
 }
