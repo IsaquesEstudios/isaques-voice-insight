@@ -45,11 +45,41 @@ export function AgentCapturasDialog({ agente, onClose, onEditar }: { agente: Age
             <TabsTrigger value="detalhes">Detalhes</TabsTrigger>
             <TabsTrigger value="capturas">Capturas <Badge variant="secondary" className="ml-1.5">Beta</Badge></TabsTrigger>
           </TabsList>
-          <TabsContent value="detalhes" className="space-y-3 pt-3 text-sm">
-            <p><span className="font-medium">IA começa ativa:</span> {agente?.autoAtender ? "Sim" : "Não"}</p>
-            <p><span className="font-medium">Nome no topo da mensagem:</span> {agente?.assinarNome ? "Sim" : "Não"}</p>
-            <p><span className="font-medium">Dados de captura:</span> {agente?.campos.length ? agente.campos.join(" · ") : "Nenhum"}</p>
-            <p><span className="font-medium">Números vinculados:</span> {agente?.numeros.length ? agente.numeros.join(", ") : "Nenhum"}</p>
+          <TabsContent value="detalhes" className="space-y-4 pt-3">
+            <div className="overflow-hidden rounded-lg border border-border">
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+                  <Bot className="size-4 shrink-0" />
+                  <span className="truncate">IA começa ativa</span>
+                </div>
+                <span className="shrink-0">{agente?.autoAtender ? <Badge>Sim</Badge> : <Badge variant="outline">Não</Badge>}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+                  <MessageSquare className="size-4 shrink-0" />
+                  <span className="truncate">Nome no topo da mensagem</span>
+                </div>
+                <span className="shrink-0">{agente?.assinarNome ? <Badge>Sim</Badge> : <Badge variant="outline">Não</Badge>}</span>
+              </div>
+              <div className="flex items-start justify-between gap-3 border-t border-border px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5 pt-0.5 text-sm text-muted-foreground">
+                  <ClipboardList className="size-4 shrink-0" />
+                  <span className="truncate">Dados de captura</span>
+                </div>
+                <span className="flex flex-wrap justify-end gap-1.5">
+                  {agente?.campos.length ? agente.campos.map((c) => <Badge key={c} variant="secondary">{c}</Badge>) : <Badge variant="outline">Nenhum</Badge>}
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-3 border-t border-border px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5 pt-0.5 text-sm text-muted-foreground">
+                  <Phone className="size-4 shrink-0" />
+                  <span className="truncate">Números vinculados</span>
+                </div>
+                <span className="flex flex-wrap justify-end gap-1.5 text-sm">
+                  {agente?.numeros.length ? agente.numeros.map((n) => <Badge key={n} variant="outline">{n}</Badge>) : <Badge variant="outline">Nenhum</Badge>}
+                </span>
+              </div>
+            </div>
             <Button variant="outline" size="sm" onClick={onEditar}>Editar assistente</Button>
           </TabsContent>
           <TabsContent value="capturas" className="space-y-3 pt-3">
