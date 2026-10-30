@@ -403,3 +403,52 @@ export async function generateMeetingSummary(input: {
     participantes: strs(parsed.participantes),
   };
 }
+
+/** Melhora ou gera o prompt (inteligência) do assistente. Retorna texto + resumo curto. */
+export async function assistPrompt(input: {
+  apiKey: string;
+  modo: "melhorar" | "gerar";
+  texto: string;
+}): Promise<{ texto: string; resumo: string[] }> {
+  const instrucao =
+    input.modo === "melhorar"
+      ? "Você é especialista em prompts para atendentes virtuais de WhatsApp. Reescreva o prompt abaixo deixando-o mais claro, organizado em seções curtas, sem contradições e sem inventar fatos (preços, horários, dados) que não estejam no original. Mantenha o idioma do original."
+      : "Você é especialista em prompts para atendentes virtuais de WhatsApp. Com as informações do negócio abaixo, escreva um prompt completo em português do Brasil para o atendente: identidade, objetivo, como atender, informações do negócio, regras e o que não pode fazer. Não invente dados que não foram informados.";
+  const prompt = [
+    instrucao,
+    'Responda em JSON: {"texto": "prompt final", "resumo": ["3 a 5 tópicos curtíssimos (máx. 8 palavras) do que foi feito"]}.',
+    "",
+    input.texto.slice(0, 60_000),
+  ].join("\n");
+  let ultimoErro = "A IA não respondeu. Tente novamente.";
+  for (const modelo of [GEMINI_MODEL, ...GEMINI_FALLBACKS]) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json" },
+      }),
+    });
+    const payload = (await res.json().catch(() => ({}))) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      error?: { message?: string };
+    };
+    if (!res.ok) {
+      ultimoErro = payload.error?.message ?? ultimoErro;
+      if (res.status === 429 || res.status >= 500 || res.status === 404) continue;
+      throw new Error(ultimoErro);
+    }
+    const raw = payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    try {
+      const parsed = JSON.parse(raw) as { texto?: unknown; resumo?: unknown };
+      const texto = typeof parsed.texto === "string" ? parsed.texto.trim().slice(0, 60_000) : "";
+      if (!texto) throw new Error("vazio");
+      const resumo = Array.isArray(parsed.resumo) ? parsed.resumo.filter((r): r is string => typeof r === "string").slice(0, 5) : [];
+      return { texto, resumo };
+    } catch {
+      ultimoErro = "A IA devolveu uma resposta inválida. Tente novamente.";
+    }
+  }
+  throw new Error(ultimoErro);
+}

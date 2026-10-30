@@ -15,4 +15,4 @@
 - [ ] Aplicar a coluna `whatsapp_numeros.nome` no banco externo — depende de execução do SQL pelo proprietário.
 - [ ] Conferir os menus com conta autenticada e reunião real — sessão externa não disponível neste teste.
 - [x] Dar mais respiro acima da faixa de números e fazer o selo vermelho de contagem aparecer inteiro.
-- [x] Assinar as mensagens da IA com o nome atual do assistente no topo da mensagem, lido na hora do envio.
+- [x] Assinar as mensagens da IA com o nome atual do assistente no topo da mensagem, lido na hora do envio.- [x] Criar assistente em 4 etapas + guia Capturas + melhorar/gerar/exportar prompt

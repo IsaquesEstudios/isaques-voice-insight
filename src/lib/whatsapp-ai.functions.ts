@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middl
 const agentSchema = z.object({
   id: z.string().uuid().nullable(),
   name: z.string().trim().min(2, "Informe o nome.").max(80),
-  area: z.enum(["suporte", "vendas", "educacao"]),
+  area: z.string().trim().min(1, "Informe a área.").max(60),
   mission: z.string().trim().max(500).optional().default(""),
   tone: z.enum(["acolhedor", "formal", "descontraido", "tecnico"]),
   emojiUsage: z.enum(["nunca", "raramente", "frequente"]),
@@ -435,4 +435,53 @@ export const listarRedirecionamentos = createServerFn({ method: "GET" })
           em: l.redirecionado_em,
         };
       });
+  });
+
+/** Melhorar ou gerar a inteligência do assistente com o Gemini do usuário. */
+export const assistirPromptAgente = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ modo: z.enum(["melhorar", "gerar"]), texto: z.string().trim().min(10, "Escreva um pouco mais antes.").max(60000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: cred } = await chatDb
+      .from("whatsapp_ai_credentials")
+      .select("gemini_api_key_ciphertext")
+      .eq("user_id", context.userId)
+      .maybeSingle<{ gemini_api_key_ciphertext: string | null }>();
+    if (!cred?.gemini_api_key_ciphertext) throw new Error("Configure a chave do Gemini em Outros → API.");
+    const { decryptApiKey, assistPrompt } = await import("./whatsapp-ai.server");
+    return assistPrompt({ apiKey: await decryptApiKey(cred.gemini_api_key_ciphertext), modo: data.modo, texto: data.texto });
+  });
+
+export type CapturaContato = { id: string; nome: string | null; telefone: string; dados: Record<string, string>; atualizadoEm: string };
+
+/** Contatos com dados capturados nas conversas dos números ligados ao assistente. */
+export const listarCapturasAgente = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ agentId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }): Promise<{ itens: CapturaContato[]; aviso: string | null }> => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: nums } = await chatDb
+      .from("whatsapp_numeros")
+      .select("phone_number_id")
+      .eq("user_id", context.userId)
+      .eq("whatsapp_ai_agent_id", data.agentId);
+    const ids = (nums ?? []).map((n: { phone_number_id: string }) => n.phone_number_id);
+    if (!ids.length) return { itens: [], aviso: null };
+    const { data: rows, error } = await chatDb
+      .from("whatsapp_conversas")
+      .select("id, contato_nome, contato_wa_id, dados_capturados, updated_at, ultima_em")
+      .eq("user_id", context.userId)
+      .in("phone_number_id", ids)
+      .order("ultima_em", { ascending: false })
+      .limit(1000);
+    if (colunaAusente(error)) return { itens: [], aviso: AVISO_COLUNAS };
+    if (error) throw new Error(`Não foi possível carregar as capturas: ${error.message}`);
+    type Row = { id: string; contato_nome: string | null; contato_wa_id: string; dados_capturados: Record<string, string> | null; updated_at: string; ultima_em: string };
+    const itens = ((rows ?? []) as Row[])
+      .filter((r) => r.dados_capturados && Object.values(r.dados_capturados).some((v) => String(v ?? "").trim()))
+      .map((r) => ({ id: r.id, nome: r.contato_nome, telefone: r.contato_wa_id, dados: r.dados_capturados ?? {}, atualizadoEm: r.updated_at ?? r.ultima_em }));
+    return { itens, aviso: null };
   });

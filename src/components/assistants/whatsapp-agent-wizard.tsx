@@ -1,0 +1,328 @@
+import { useServerFn } from "@tanstack/react-start";
+import { Download, Loader2, Plus, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { assistirPromptAgente } from "@/lib/whatsapp-ai.functions";
+
+export type FormState = {
+  id: string | null;
+  name: string;
+  area: string;
+  mission: string;
+  tone: "acolhedor" | "formal" | "descontraido" | "tecnico";
+  emojiUsage: "nunca" | "raramente" | "frequente";
+  responseLength: "curtas" | "medias" | "detalhadas";
+  language: "pt-BR" | "en" | "es" | "fr" | "it" | "de";
+  restrictions: string;
+  knowledge: string;
+  captureFields: string[];
+  autoAtender: boolean;
+  assinarNome: boolean;
+  quandoRedirecionar: string;
+};
+
+const ETAPAS = ["Identidade", "Opções", "Captura", "Inteligência"];
+const AREAS_PADRAO = ["Suporte", "Vendas", "Educação"];
+
+export function downloadTexto(conteudo: string, nome: string, tipo = "text/plain;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+type Preview = { titulo: string; texto: string; resumo: string[] };
+
+export function AgentWizardDialog({
+  form,
+  setForm,
+  areasExistentes,
+  geminiConfigurado,
+  salvando,
+  onSalvar,
+}: {
+  form: FormState | null;
+  setForm: React.Dispatch<React.SetStateAction<FormState | null>>;
+  areasExistentes: string[];
+  geminiConfigurado: boolean;
+  salvando: boolean;
+  onSalvar: (f: FormState) => void;
+}) {
+  const [etapa, setEtapa] = useState(0);
+  const [areaAberta, setAreaAberta] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [gerarAberto, setGerarAberto] = useState(false);
+  const [negocio, setNegocio] = useState({ empresa: "", oferta: "", publico: "", horario: "", precos: "", regras: "", objetivo: "" });
+  const assistir = useServerFn(assistirPromptAgente);
+  const [carregandoIa, setCarregandoIa] = useState<"melhorar" | "gerar" | null>(null);
+
+  const fechar = () => {
+    setForm(null);
+    setEtapa(0);
+  };
+
+  const areas = Array.from(new Set([...AREAS_PADRAO, ...areasExistentes].map((a) => a.trim()).filter(Boolean)));
+  const areasFiltradas = form ? areas.filter((a) => a.toLowerCase().includes(form.area.toLowerCase()) && a !== form.area) : [];
+
+  const validarEtapa = (i: number) => {
+    if (i === 0 && form && form.name.trim().length < 2) return "Informe o nome do assistente.";
+    if (i === 0 && form && !form.area.trim()) return "Informe a área.";
+    return null;
+  };
+
+  const chamarIa = async (modo: "melhorar" | "gerar", texto: string) => {
+    setCarregandoIa(modo);
+    try {
+      const r = await assistir({ data: { modo, texto } });
+      setPreview({ titulo: modo === "melhorar" ? "Prompt melhorado" : "Prompt gerado", texto: r.texto, resumo: r.resumo });
+      setGerarAberto(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível usar a IA.");
+    } finally {
+      setCarregandoIa(null);
+    }
+  };
+
+  const gerar = () => {
+    const linhas = [
+      ["Empresa", negocio.empresa],
+      ["O que vende / serviço", negocio.oferta],
+      ["Público", negocio.publico],
+      ["Horário de atendimento", negocio.horario],
+      ["Preços e condições", negocio.precos],
+      ["Regras e o que a IA não pode fazer", negocio.regras],
+      ["Objetivo do atendimento", negocio.objetivo],
+    ].filter(([, v]) => v.trim());
+    if (!negocio.empresa.trim() || !negocio.oferta.trim()) return toast.error("Informe ao menos a empresa e o que ela vende.");
+    void chamarIa("gerar", `Nome do assistente: ${form?.name || "Assistente"}\nÁrea: ${form?.area || ""}\n${linhas.map(([k, v]) => `${k}: ${v}`).join("\n")}`);
+  };
+
+  return (
+    <>
+      <Dialog open={Boolean(form)} onOpenChange={(open) => !open && fechar()}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{form?.id ? "Editar assistente" : "Criar assistente"}</DialogTitle>
+            <DialogDescription>Etapa {etapa + 1} de {ETAPAS.length} · {ETAPAS[etapa]}</DialogDescription>
+          </DialogHeader>
+          <ol className="flex flex-wrap gap-2" aria-label="Etapas">
+            {ETAPAS.map((nome, i) => (
+              <li key={nome}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={i === etapa ? "default" : "outline"}
+                  aria-current={i === etapa ? "step" : undefined}
+                  disabled={!form?.id && i > etapa}
+                  onClick={() => setEtapa(i)}
+                >
+                  {i + 1}. {nome}
+                </Button>
+              </li>
+            ))}
+          </ol>
+          {form ? (
+            <div className="grid gap-4 py-2">
+              {etapa === 0 ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Nome" htmlFor="ag-nome"><Input id="ag-nome" value={form.name} placeholder="Luna" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                  <Field label="IA utilizada" htmlFor="ag-ia">
+                    <Input id="ag-ia" value="Gemini" disabled />
+                    {!geminiConfigurado ? <p className="text-sm font-medium text-destructive">A chave da API do Gemini não está configurada. Preencha em menu Outros → API antes de salvar o assistente.</p> : null}
+                  </Field>
+                  <Field label="Área" htmlFor="ag-area">
+                    <div className="relative">
+                      <Input
+                        id="ag-area"
+                        value={form.area}
+                        maxLength={60}
+                        autoComplete="off"
+                        placeholder="Ex.: Vendas"
+                        onFocus={() => setAreaAberta(true)}
+                        onBlur={() => setTimeout(() => setAreaAberta(false), 150)}
+                        onChange={(e) => setForm({ ...form, area: e.target.value })}
+                      />
+                      {areaAberta && areasFiltradas.length ? (
+                        <ul role="listbox" className="absolute z-50 mt-1 w-full overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md">
+                          {areasFiltradas.map((a) => (
+                            <li key={a}>
+                              <button type="button" role="option" aria-selected={false} className="w-full px-3 py-2 text-left text-sm hover:bg-accent" onMouseDown={(e) => { e.preventDefault(); setForm({ ...form, area: a }); setAreaAberta(false); }}>{a}</button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  </Field>
+                  <Field label="Idioma">
+                    <Select value={form.language} onValueChange={(language) => setForm({ ...form, language: language as FormState["language"] })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{[["pt-BR", "Português (Brasil)"], ["en", "Inglês"], ["es", "Espanhol"], ["fr", "Francês"], ["it", "Italiano"], ["de", "Alemão"]].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+              ) : null}
+
+              {etapa === 1 ? (
+                <>
+                  <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+                    <div>
+                      <Label htmlFor="auto-atender">IA sempre começar a conversa como ativa</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">Ligado: toda conversa começa com a IA ativa. Desligado: a IA só responde quando você ativar o botão "IA" na conversa.</p>
+                    </div>
+                    <Switch id="auto-atender" checked={form.autoAtender} onCheckedChange={(autoAtender) => setForm({ ...form, autoAtender })} />
+                  </div>
+                  <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+                    <div>
+                      <Label htmlFor="assinar-nome">Nome no topo da mensagem</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">Ligado: as respostas da IA começam com o nome do assistente em negrito.</p>
+                    </div>
+                    <Switch id="assinar-nome" checked={form.assinarNome} onCheckedChange={(assinarNome) => setForm({ ...form, assinarNome })} />
+                  </div>
+                </>
+              ) : null}
+
+              {etapa === 2 ? (
+                <Field label="Dados de captura">
+                  <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                    Essa é uma função que ainda está em <strong className="text-foreground">beta</strong>, a ideia é que sua inteligência artificial consiga capturar os dados escolhidos enquanto conversa com o cliente, toda a lista de contato ficará na guia <strong className="text-foreground">capturas</strong> que poderá ser encontrada ao clicar em cima da IA.
+                  </p>
+                  <div className="grid gap-2">
+                    {form.captureFields.map((campo, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <Input value={campo} maxLength={60} placeholder="Ex.: E-mail" aria-label={`Campo ${i + 1}`} onChange={(e) => { const lista = [...form.captureFields]; lista[i] = e.target.value; setForm({ ...form, captureFields: lista }); }} />
+                        <Button type="button" variant="ghost" size="icon" aria-label="Remover campo" onClick={() => setForm({ ...form, captureFields: form.captureFields.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                      </div>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" className="w-fit" disabled={form.captureFields.length >= 20} onClick={() => setForm({ ...form, captureFields: [...form.captureFields, ""] })}><Plus />Adicionar campo</Button>
+                  </div>
+                </Field>
+              ) : null}
+
+              {etapa === 3 ? (
+                <>
+                  <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
+                    <p className="text-xs text-muted-foreground">Descreva quando a IA deve parar e acionar o aviso de redirecionamento.</p>
+                    <Textarea id="ag-redir" value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
+                  </Field>
+                  <Field label="Inteligência" htmlFor="ag-intel">
+                    <Textarea id="ag-intel" rows={10} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null || form.knowledge.trim().length < 10} onClick={() => chamarIa("melhorar", form.knowledge)}>
+                        {carregandoIa === "melhorar" ? <Loader2 className="animate-spin" /> : <Sparkles />}Melhorar prompt
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null} onClick={() => setGerarAberto(true)}><Wand2 />Gerar prompt</Button>
+                      <Button type="button" variant="outline" size="sm" asChild>
+                        <label className="cursor-pointer">
+                          <Upload />Importar
+                          <input type="file" accept=".txt,.md,.docx,.doc,text/plain" className="hidden" onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file) return;
+                            try {
+                              const texto = await lerArquivoInstrucoes(file);
+                              if (!texto.trim()) throw new Error("O arquivo não tem texto.");
+                              setForm((atual) => atual ? { ...atual, knowledge: [atual.knowledge.trim(), texto.trim()].filter(Boolean).join("\n\n").slice(0, 60000) } : atual);
+                              toast.success(`Instruções de "${file.name}" adicionadas à inteligência.`);
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : "Não foi possível ler o arquivo.");
+                            }
+                          }} />
+                        </label>
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" disabled={!form.knowledge.trim()} onClick={() => downloadTexto(form.knowledge, `inteligencia-${(form.name || "assistente").trim().replace(/\s+/g, "-").toLowerCase()}.txt`)}><Download />Exportar</Button>
+                      <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
+                    </div>
+                  </Field>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          <DialogFooter>
+            {etapa > 0 ? <Button variant="outline" onClick={() => setEtapa(etapa - 1)}>Voltar</Button> : <Button variant="outline" onClick={fechar}>Cancelar</Button>}
+            {etapa < ETAPAS.length - 1 ? (
+              <Button onClick={() => { const erro = validarEtapa(etapa); if (erro) return toast.error(erro); setEtapa(etapa + 1); }}>Próximo</Button>
+            ) : (
+              <Button disabled={!form || salvando || !geminiConfigurado} onClick={() => { const erro = validarEtapa(0); if (erro) { setEtapa(0); return toast.error(erro); } if (form) onSalvar(form); }}>
+                {salvando ? <Loader2 className="animate-spin" /> : null}Salvar assistente
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={gerarAberto} onOpenChange={setGerarAberto}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader><DialogTitle>Gerar prompt</DialogTitle><DialogDescription>Conte sobre o seu negócio. A IA monta a inteligência e mostra antes de aplicar.</DialogDescription></DialogHeader>
+          <div className="grid gap-3">
+            {([
+              ["empresa", "Nome da empresa", false],
+              ["oferta", "O que vende / qual serviço", true],
+              ["publico", "Público atendido", false],
+              ["horario", "Horário de atendimento", false],
+              ["precos", "Preços e condições", true],
+              ["regras", "Regras e o que a IA não pode fazer", true],
+              ["objetivo", "Objetivo do atendimento", true],
+            ] as const).map(([k, label, longo]) => (
+              <Field key={k} label={label} htmlFor={`neg-${k}`}>
+                {longo ? <Textarea id={`neg-${k}`} rows={2} value={negocio[k]} onChange={(e) => setNegocio({ ...negocio, [k]: e.target.value })} /> : <Input id={`neg-${k}`} value={negocio[k]} onChange={(e) => setNegocio({ ...negocio, [k]: e.target.value })} />}
+              </Field>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGerarAberto(false)}>Cancelar</Button>
+            <Button disabled={carregandoIa !== null} onClick={gerar}>{carregandoIa === "gerar" ? <Loader2 className="animate-spin" /> : <Wand2 />}Gerar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader><DialogTitle>{preview?.titulo}</DialogTitle><DialogDescription>Veja como ficaria antes de aplicar.</DialogDescription></DialogHeader>
+          {preview?.resumo.length ? (
+            <div className="flex flex-wrap gap-1.5">{preview.resumo.map((r) => <Badge key={r} variant="secondary">{r}</Badge>)}</div>
+          ) : null}
+          <div className={`grid gap-3 ${form?.knowledge.trim() ? "md:grid-cols-2" : ""}`}>
+            {form?.knowledge.trim() ? (
+              <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Atual</p><pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-3 text-xs">{form.knowledge}</pre></div>
+            ) : null}
+            <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Novo</p><pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border border-primary/40 p-3 text-xs">{preview?.texto}</pre></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreview(null)}>Manter atual</Button>
+            <Button onClick={() => { if (preview) setForm((f) => (f ? { ...f, knowledge: preview.texto } : f)); setPreview(null); toast.success("Inteligência atualizada. Lembre de salvar."); }}>Usar esta versão</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+  return <div className="space-y-1.5"><Label htmlFor={htmlFor}>{label}</Label>{children}</div>;
+}
+
+async function lerArquivoInstrucoes(file: File): Promise<string> {
+  const nome = file.name.toLowerCase();
+  if (file.size > 10 * 1024 * 1024) throw new Error("Arquivo muito grande (máximo 10 MB).");
+  if (nome.endsWith(".txt") || nome.endsWith(".md") || file.type === "text/plain") return file.text();
+  if (nome.endsWith(".docx")) {
+    const mammoth = await import("mammoth");
+    const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return value;
+  }
+  if (nome.endsWith(".doc")) throw new Error("Arquivos .doc antigos não podem ser lidos. No Word, use Salvar como → .docx e envie de novo.");
+  throw new Error("Formato não suportado. Envie .txt ou .docx.");
+}
