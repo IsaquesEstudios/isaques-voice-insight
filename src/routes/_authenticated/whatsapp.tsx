@@ -35,6 +35,7 @@ import {
   listarMensagensWhatsapp,
   marcarConversaLida,
   listarNumerosWhatsapp,
+  renomearContatoWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { endWhatsappConversation, setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
 import { AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -564,6 +565,18 @@ function WhatsappPage() {
 
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [leadAberto, setLeadAberto] = useState(false);
+  const renomearContato = useServerFn(renomearContatoWhatsapp);
+  const [renomear, setRenomear] = useState<{ id: string; nome: string } | null>(null);
+  const [renomearNome, setRenomearNome] = useState("");
+  const renomearMutation = useMutation({
+    mutationFn: (dados: { conversaId: string; nome: string }) => renomearContato({ data: dados }),
+    onSuccess: () => {
+      toast.success("Nome do contato atualizado.");
+      setRenomear(null);
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const selecionadaRef = useRef<string | null>(null);
   selecionadaRef.current = selecionada;
   useEffect(() => {
@@ -1027,6 +1040,15 @@ function WhatsappPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => setLeadAberto(true)}>
                             <UserPlus className="mr-2 h-4 w-4" />Adicionar lead
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              const nome = conversaSelecionada?.contato_nome ?? "";
+                              setRenomear({ id: conversaSelecionada!.id, nome });
+                              setRenomearNome(nome);
+                            }}
+                          >
+                            <Pencil className="mr-2 h-4 w-4" />Alterar nome
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
