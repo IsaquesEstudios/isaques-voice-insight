@@ -34,6 +34,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "outros.afiliados", nome: "Ganhe conosco", paths: ["/ganhe-conosco"] },
       { id: "outros.api", nome: "API", paths: ["/chaves-api"] },
       { id: "outros.cobranca", nome: "Cobrança", paths: ["/cobranca"] },
+      { id: "outros.emails", nome: "E-mails", paths: ["/emails"] },
       { id: "outros.configuracoes", nome: "Configurações", paths: ["/configuracoes"] },
     ],
   },
@@ -49,7 +50,7 @@ const LEGADO: Record<string, string[]> = {
   telefonia: ["ligacao.ligacao"],
   reunioes: ["outros.reunioes"],
   afiliados: ["outros.afiliados"],
-  configuracoes: ["outros.configuracoes", "outros.api"],
+  configuracoes: ["outros.configuracoes", "outros.api", "outros.emails"],
 };
 
 /** Permissão especial: colaborador com poderes gerais na conta. */
