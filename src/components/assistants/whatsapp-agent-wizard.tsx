@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, Plus, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
 import { useState } from "react";
@@ -141,7 +142,7 @@ export function AgentWizardDialog({
                   <Field label="Nome" htmlFor="ag-nome"><Input id="ag-nome" value={form.name} placeholder="Luna" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
                   <Field label="IA utilizada" htmlFor="ag-ia">
                     <Input id="ag-ia" value="Gemini" disabled />
-                    {!geminiConfigurado ? <p className="text-sm font-medium text-destructive">A chave da API do Gemini não está configurada. Preencha em menu Outros → API antes de salvar o assistente.</p> : null}
+                    {!geminiConfigurado ? <p className="text-sm font-medium text-destructive">A chave da API do Gemini não está configurada. Preencha em <Link to="/chaves-api" className="underline underline-offset-4 hover:no-underline">menu Outros → Integrações</Link> antes de salvar o assistente.</p> : null}
                   </Field>
                   <Field label="Área" htmlFor="ag-area">
                     <div className="relative">
