@@ -1,18 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Bot, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { deleteWhatsappAiAgent, getGeminiCredentialStatus, listWhatsappAiAgents, saveWhatsappAiAgent } from "@/lib/whatsapp-ai.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
 import { AgentCapturasDialog, type AgenteResumo } from "@/components/assistants/whatsapp-agent-capturas";
@@ -142,8 +136,6 @@ export function WhatsappAgentsSection() {
                       ) : <p className="text-sm text-muted-foreground">Nenhum dado a capturar.</p>;
                     })()}
                     <div className="flex flex-wrap gap-1.5">
-                      <Badge variant="secondary">{agent.tone}</Badge>
-                      <Badge variant="secondary">respostas {agent.response_length}</Badge>
                     </div>
                     <div className="border-t border-border/60 pt-3">
                       <p className="text-xs font-medium text-foreground">{linked.length} número(s) vinculado(s)</p>
