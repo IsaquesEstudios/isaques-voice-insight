@@ -33,6 +33,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "outros.assistentes", nome: "Assistentes Virtuais", paths: ["/assistentes", "/whatsapp-assistentes"] },
       { id: "outros.afiliados", nome: "Ganhe conosco", paths: ["/ganhe-conosco"] },
       { id: "outros.api", nome: "API", paths: ["/chaves-api"] },
+      { id: "outros.cobranca", nome: "Cobrança", paths: ["/cobranca"] },
       { id: "outros.configuracoes", nome: "Configurações", paths: ["/configuracoes"] },
     ],
   },

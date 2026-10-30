@@ -24,6 +24,7 @@ import {
   Send,
   Gift,
   CalendarDays,
+  CreditCard,
 } from "lucide-react";
 
 import {
@@ -95,6 +96,7 @@ const groups: NavGroup[] = [
       { title: "Leads", url: "/leads", icon: Contact },
       { title: "Equipe", url: "/equipe", icon: Users },
       { title: "Integrações", url: "/chaves-api", icon: KeyRound },
+      { title: "Cobrança", url: "/cobranca", icon: CreditCard },
       { title: "Configurações", url: "/configuracoes", icon: Settings },
       { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
