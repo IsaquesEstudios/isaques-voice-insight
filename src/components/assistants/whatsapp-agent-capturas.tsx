@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2 } from "lucide-react";
+import { Bot, ClipboardList, Download, Loader2, MessageSquare, Phone } from "lucide-react";
 import { useState } from "react";
 
 import { downloadTexto } from "@/components/assistants/whatsapp-agent-wizard";
