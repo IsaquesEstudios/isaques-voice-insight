@@ -1613,6 +1613,46 @@ function WhatsappPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <Dialog open={Boolean(renomear)} onOpenChange={(v) => !v && setRenomear(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Alterar nome do contato</DialogTitle>
+            <DialogDescription>
+              O novo nome fica salvo nesta conversa, mesmo quando o cliente mandar novas mensagens.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (renomear && renomearNome.trim())
+                renomearMutation.mutate({ conversaId: renomear.id, nome: renomearNome.trim() });
+            }}
+          >
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground" htmlFor="renomear-contato">Nome</label>
+              <Input
+                id="renomear-contato"
+                value={renomearNome}
+                onChange={(e) => setRenomearNome(e.target.value)}
+                placeholder="Ex.: Maria Silva"
+                maxLength={60}
+                autoFocus
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={renomearMutation.isPending} onClick={() => setRenomear(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={renomearMutation.isPending || !renomearNome.trim()}>
+                {renomearMutation.isPending ? <Loader2 className="animate-spin" /> : null}
+                Salvar
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(novaTagDialog)} onOpenChange={(v) => !v && setNovaTagDialog(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
