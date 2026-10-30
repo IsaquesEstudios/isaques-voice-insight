@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Plug,
   Info,
-  Loader2,
   Check,
   Sparkles,
 } from "lucide-react";
