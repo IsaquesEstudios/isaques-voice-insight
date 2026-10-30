@@ -221,36 +221,6 @@ function PerfilSection() {
 }
 
 
-function NotificacoesSection() {
-  return (
-    <Card className="border-border bg-card/20 backdrop-blur-2xl">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">Notificações</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {[
-          { label: "Lead qualificado", desc: "Notifica quando um lead atinge score ≥ 8", on: true },
-          { label: "Número em risco de spam", desc: "Alerta quando health baixa", on: true },
-          { label: "Resumo diário por e-mail", desc: "Envio às 08:00", on: false },
-          { label: "Falha em webhook", desc: "3 falhas consecutivas", on: true },
-        ].map((n) => (
-          <div
-            key={n.label}
-            className="flex items-center justify-between rounded-xl border border-border bg-foreground/[0.04] p-3 backdrop-blur-xl"
-          >
-            <div>
-              <p className="text-sm font-medium text-foreground">{n.label}</p>
-              <p className="text-[11px] text-muted-foreground">{n.desc}</p>
-            </div>
-            <Switch defaultChecked={n.on} />
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-
 function PlaceholderSection({ title, desc }: { title: string; desc: string }) {
   return (
     <Card className="border-border bg-card/20 backdrop-blur-2xl">
