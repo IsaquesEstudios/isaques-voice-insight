@@ -22,16 +22,17 @@ export function AgentCapturasDialog({ agente, onClose, onEditar }: { agente: Age
     enabled: Boolean(agente),
   });
   const itens = capturas.data?.itens ?? [];
-  const colunas = Array.from(new Set([...(agente?.campos ?? []), ...itens.flatMap((i) => Object.keys(i.dados))]));
+  const campos = (agente?.campos ?? []).filter((c) => c.trim());
+  const colunas = campos.length ? campos : Array.from(new Set(itens.flatMap((i) => Object.keys(i.dados))));
   const termo = busca.trim().toLowerCase();
   const filtrados = termo
-    ? itens.filter((i) => [i.nome ?? "", i.telefone, ...Object.values(i.dados)].some((v) => String(v).toLowerCase().includes(termo)))
+    ? itens.filter((i) => colunas.map((c) => i.dados[c] ?? "").some((v) => String(v).toLowerCase().includes(termo)))
     : itens;
 
   const exportarCsv = () => {
     const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const linhas = [["Contato", "Telefone", ...colunas, "Atualizado em"].map(esc).join(";")];
-    for (const i of filtrados) linhas.push([i.nome ?? "", i.telefone, ...colunas.map((c) => i.dados[c] ?? ""), new Date(i.atualizadoEm).toLocaleString("pt-BR")].map(esc).join(";"));
+    const linhas = [[...colunas, "Atualizado em"].map(esc).join(";")];
+    for (const i of filtrados) linhas.push([...colunas.map((c) => i.dados[c] ?? ""), new Date(i.atualizadoEm).toLocaleString("pt-BR")].map(esc).join(";"));
     downloadTexto("\uFEFF" + linhas.join("\n"), `capturas-${(agente?.name ?? "assistente").replace(/\s+/g, "-").toLowerCase()}.csv`, "text/csv;charset=utf-8");
   };
 
@@ -68,8 +69,6 @@ export function AgentCapturasDialog({ agente, onClose, onEditar }: { agente: Age
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2">Contato</th>
-                      <th className="px-3 py-2">Telefone</th>
                       {colunas.map((c) => <th key={c} className="px-3 py-2">{c}</th>)}
                       <th className="px-3 py-2">Atualizado</th>
                     </tr>
@@ -77,8 +76,6 @@ export function AgentCapturasDialog({ agente, onClose, onEditar }: { agente: Age
                   <tbody>
                     {filtrados.map((i) => (
                       <tr key={i.id} className="border-t border-border">
-                        <td className="px-3 py-2">{i.nome ?? "—"}</td>
-                        <td className="px-3 py-2">{i.telefone}</td>
                         {colunas.map((c) => <td key={c} className="px-3 py-2">{i.dados[c] || "—"}</td>)}
                         <td className="px-3 py-2 text-xs text-muted-foreground">{new Date(i.atualizadoEm).toLocaleString("pt-BR")}</td>
                       </tr>
