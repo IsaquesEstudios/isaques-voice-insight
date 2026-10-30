@@ -15,30 +15,17 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteWhatsappAiAgent, getGeminiCredentialStatus, listWhatsappAiAgents, saveWhatsappAiAgent } from "@/lib/whatsapp-ai.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
+import { AgentCapturasDialog, type AgenteResumo } from "@/components/assistants/whatsapp-agent-capturas";
+import { AgentWizardDialog, type FormState } from "@/components/assistants/whatsapp-agent-wizard";
 
 
 type Agent = Awaited<ReturnType<typeof listWhatsappAiAgents>>[number];
-type FormState = {
-  id: string | null;
-  name: string;
-  area: "suporte" | "vendas" | "educacao";
-  mission: string;
-  tone: "acolhedor" | "formal" | "descontraido" | "tecnico";
-  emojiUsage: "nunca" | "raramente" | "frequente";
-  responseLength: "curtas" | "medias" | "detalhadas";
-  language: "pt-BR" | "en" | "es" | "fr" | "it" | "de";
-  restrictions: string;
-  knowledge: string;
-  captureFields: string[];
-  autoAtender: boolean;
-  assinarNome: boolean;
-  quandoRedirecionar: string;
-};
+const AREA_LEGADA: Record<string, string> = { suporte: "Suporte", vendas: "Vendas", educacao: "Educação" };
 
 const emptyForm: FormState = {
   id: null,
   name: "",
-  area: "suporte",
+  area: "",
   mission: "",
   tone: "acolhedor",
   emojiUsage: "raramente",
@@ -56,7 +43,7 @@ function agentToForm(agent: Agent): FormState {
   return {
     id: agent.id,
     name: agent.name,
-    area: agent.area as FormState["area"],
+    area: AREA_LEGADA[agent.area] ?? agent.area,
     mission: agent.mission,
     tone: agent.tone as FormState["tone"],
     emojiUsage: agent.emoji_usage as FormState["emojiUsage"],
@@ -81,6 +68,7 @@ export function WhatsappAgentsSection() {
   const removeAgent = useServerFn(deleteWhatsappAiAgent);
   const getCredentialStatus = useServerFn(getGeminiCredentialStatus);
   const [form, setForm] = useState<FormState | null>(null);
+  const [aberto, setAberto] = useState<AgenteResumo | null>(null);
 
   const agents = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listAgents() });
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
@@ -130,10 +118,18 @@ export function WhatsappAgentsSection() {
             {(agents.data ?? []).map((agent) => {
               const linked = (numbers.data ?? []).filter((number) => number.whatsapp_ai_agent_id === agent.id);
               return (
-                <Card key={agent.id} className="border-border/60 bg-card/70">
+                <Card
+                  key={agent.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Abrir ${agent.name}`}
+                  className="cursor-pointer border-border/60 bg-card/70 transition-colors hover:border-primary/50"
+                  onClick={() => setAberto({ id: agent.id, name: agent.name, area: AREA_LEGADA[agent.area] ?? agent.area, campos: Array.isArray((agent as { capture_fields?: unknown }).capture_fields) ? (agent as { capture_fields: string[] }).capture_fields.filter(Boolean) : [], numeros: linked.map((n) => n.display_phone_number ?? n.verified_name ?? ""), autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false, assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true })}
+                  onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) e.currentTarget.click(); }}
+                >
                   <CardHeader className="flex flex-row items-start justify-between gap-3">
-                    <div className="min-w-0"><CardTitle className="truncate text-base">{agent.name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">Gemini · {agent.area}</p></div>
-                    <div className="flex gap-1">
+                    <div className="min-w-0"><CardTitle className="truncate text-base">{agent.name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">Gemini · {AREA_LEGADA[agent.area] ?? agent.area}</p></div>
+                    <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                       <Button size="icon" variant="ghost" aria-label="Editar assistente" onClick={() => setForm(agentToForm(agent))}><Pencil /></Button>
                       <Button size="icon" variant="ghost" aria-label="Excluir assistente" disabled={remove.isPending} onClick={() => remove.mutate(agent.id)}><Trash2 /></Button>
                     </div>
@@ -161,124 +157,19 @@ export function WhatsappAgentsSection() {
         )}
       </div>
 
-      <Dialog open={Boolean(form)} onOpenChange={(open) => !open && setForm(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader><DialogTitle>{form?.id ? "Editar assistente" : "Criar assistente"}</DialogTitle><DialogDescription>Defina como o assistente deve se apresentar, responder e agir.</DialogDescription></DialogHeader>
-          {form ? <div className="grid gap-4 py-2">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nome"><Input value={form.name} placeholder="Luna" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-              <Field label="IA utilizada">
-                <Input value="Gemini" disabled />
-                {geminiStatus.data && !geminiStatus.data.configured ? (
-                  <p className="text-sm font-medium text-destructive">
-                    A chave da API do Gemini não está configurada. Preencha em menu Outros → API antes de salvar o assistente.
-                  </p>
-                ) : null}
-              </Field>
-              <Field label="Área"><AgentSelect value={form.area} onValueChange={(area) => setForm({ ...form, area: area as FormState["area"] })} options={[['suporte','Suporte'],['vendas','Vendas'],['educacao','Educação']]} /></Field>
-              <Field label="Tom"><AgentSelect value={form.tone} onValueChange={(tone) => setForm({ ...form, tone: tone as FormState["tone"] })} options={[['acolhedor','Acolhedor'],['formal','Formal'],['descontraido','Descontraído'],['tecnico','Técnico']]} /></Field>
-              <Field label="Emojis"><AgentSelect value={form.emojiUsage} onValueChange={(emojiUsage) => setForm({ ...form, emojiUsage: emojiUsage as FormState["emojiUsage"] })} options={[['nunca','Nunca'],['raramente','Raramente'],['frequente','Com frequência']]} /></Field>
-              <Field label="Tamanho das respostas"><AgentSelect value={form.responseLength} onValueChange={(responseLength) => setForm({ ...form, responseLength: responseLength as FormState["responseLength"] })} options={[['curtas','Curtas'],['medias','Médias'],['detalhadas','Detalhadas']]} /></Field>
-              <Field label="Idioma"><AgentSelect value={form.language} onValueChange={(language) => setForm({ ...form, language: language as FormState["language"] })} options={[["pt-BR","Português (Brasil)"],["en","Inglês"],["es","Espanhol"],["fr","Francês"],["it","Italiano"],["de","Alemão"]]} /></Field>
-            </div>
-            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
-              <div>
-                <Label htmlFor="auto-atender">Atender automaticamente todos os contatos</Label>
-                <p className="mt-1 text-xs text-muted-foreground">Ligado: toda conversa começa com a IA ativa. Desligado: a IA só responde quando você ativar o botão "IA" na conversa.</p>
-              </div>
-              <Switch id="auto-atender" checked={form.autoAtender} onCheckedChange={(autoAtender) => setForm({ ...form, autoAtender })} />
-            </div>
-            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
-              <div>
-                <Label htmlFor="assinar-nome">Assinatura de atendente no começo da mensagem</Label>
-                <p className="mt-1 text-xs text-muted-foreground">Ligado: as respostas da IA começam com o nome do assistente em negrito. Desligado: a mensagem vai sem o nome.</p>
-              </div>
-              <Switch id="assinar-nome" checked={form.assinarNome} onCheckedChange={(assinarNome) => setForm({ ...form, assinarNome })} />
-            </div>
-            <Field label="Quando transferir para um atendente">
-              <p className="text-xs text-muted-foreground">Descreva quando a IA deve parar e acionar o aviso de redirecionamento (ex.: quando o cliente informar valor do imóvel, renda e entrada para o financiamento).</p>
-              <Textarea value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
-            </Field>
-            <Field label="Dados a capturar na conversa">
-              <p className="text-xs text-muted-foreground">Cada campo é uma informação que a IA identifica nas mensagens e salva no perfil do contato (ex.: Nome completo, E-mail, CPF).</p>
-              <div className="grid gap-2">
-                {form.captureFields.map((campo, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <Input
-                      value={campo}
-                      maxLength={60}
-                      placeholder="Ex.: E-mail"
-                      onChange={(e) => {
-                        const lista = [...form.captureFields];
-                        lista[i] = e.target.value;
-                        setForm({ ...form, captureFields: lista });
-                      }}
-                    />
-                    <Button type="button" variant="ghost" size="icon" aria-label="Remover campo" onClick={() => setForm({ ...form, captureFields: form.captureFields.filter((_, j) => j !== i) })}>
-                      <Trash2 />
-                    </Button>
-                  </div>
-                ))}
-                <Button type="button" variant="outline" size="sm" className="w-fit" disabled={form.captureFields.length >= 20} onClick={() => setForm({ ...form, captureFields: [...form.captureFields, ""] })}>
-                  <Plus />Adicionar campo
-                </Button>
-              </div>
-            </Field>
-            <Field label="Inteligência">
-              <Textarea rows={8} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="sm" asChild>
-                  <label className="cursor-pointer">
-                    <Upload />Importar instruções de arquivo
-                    <input
-                      type="file"
-                      accept=".txt,.md,.docx,.doc,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!file) return;
-                        try {
-                          const texto = await lerArquivoInstrucoes(file);
-                          if (!texto.trim()) throw new Error("O arquivo não tem texto.");
-                          setForm((atual) => atual ? { ...atual, knowledge: [atual.knowledge.trim(), texto.trim()].filter(Boolean).join("\n\n").slice(0, 60000) } : atual);
-                          toast.success(`Instruções de "${file.name}" adicionadas à inteligência.`);
-                        } catch (err) {
-                          toast.error(err instanceof Error ? err.message : "Não foi possível ler o arquivo.");
-                        }
-                      }}
-                    />
-                  </label>
-                </Button>
-                <span className="text-xs text-muted-foreground">.txt ou .docx (Word) · {form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
-              </div>
-            </Field>
-          </div> : null}
-          <DialogFooter><Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button disabled={!form || save.isPending || (geminiStatus.data ? !geminiStatus.data.configured : false)} onClick={() => form && save.mutate(form)}>{save.isPending ? <Loader2 className="animate-spin" /> : null}Salvar assistente</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AgentWizardDialog
+        form={form}
+        setForm={setForm}
+        areasExistentes={(agents.data ?? []).map((a) => AREA_LEGADA[a.area] ?? a.area)}
+        geminiConfigurado={geminiStatus.data ? geminiStatus.data.configured : true}
+        salvando={save.isPending}
+        onSalvar={(f) => save.mutate(f)}
+      />
+      <AgentCapturasDialog
+        agente={aberto}
+        onClose={() => setAberto(null)}
+        onEditar={() => { const ag = (agents.data ?? []).find((a) => a.id === aberto?.id); setAberto(null); if (ag) setForm(agentToForm(ag)); }}
+      />
     </>
   );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
-}
-
-function AgentSelect({ value, onValueChange, options }: { value: string; onValueChange: (value: string) => void; options: [string, string][] }) {
-  return <Select value={value} onValueChange={onValueChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{options.map(([itemValue, label]) => <SelectItem key={itemValue} value={itemValue}>{label}</SelectItem>)}</SelectContent></Select>;
-}
-async function lerArquivoInstrucoes(file: File): Promise<string> {
-  const nome = file.name.toLowerCase();
-  if (file.size > 10 * 1024 * 1024) throw new Error("Arquivo muito grande (máximo 10 MB).");
-  if (nome.endsWith(".txt") || nome.endsWith(".md") || file.type === "text/plain") return file.text();
-  if (nome.endsWith(".docx")) {
-    const mammoth = await import("mammoth");
-    const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-    return value;
-  }
-  if (nome.endsWith(".doc")) {
-    throw new Error("Arquivos .doc antigos não podem ser lidos. No Word, use Salvar como → .docx e envie de novo.");
-  }
-  throw new Error("Formato não suportado. Envie .txt ou .docx.");
 }
