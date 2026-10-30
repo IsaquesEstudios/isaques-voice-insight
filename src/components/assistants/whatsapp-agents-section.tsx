@@ -135,8 +135,6 @@ export function WhatsappAgentsSection() {
                         <div><p className="text-xs font-medium text-foreground">Dados a capturar</p><p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{campos.join(" · ")}</p></div>
                       ) : <p className="text-sm text-muted-foreground">Nenhum dado a capturar.</p>;
                     })()}
-                    <div className="flex flex-wrap gap-1.5">
-                    </div>
                     <div className="border-t border-border/60 pt-3">
                       <p className="text-xs font-medium text-foreground">{linked.length} número(s) vinculado(s)</p>
                       {linked.map((number) => <p key={number.id} className="mt-1 truncate text-xs text-muted-foreground">{number.display_phone_number ?? number.verified_name}</p>)}
