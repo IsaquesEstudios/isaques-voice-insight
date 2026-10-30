@@ -645,6 +645,15 @@ async function processarEvento(body: string) {
           ? new Date(Number(mensagem.timestamp) * 1000).toISOString()
           : new Date().toISOString();
 
+        // Nome salvo manualmente pelo usuário (menu de opções da conversa) não é sobrescrito pelo perfil do WhatsApp.
+        const { data: conversaExistente } = await chatDb
+          .from("whatsapp_conversas")
+          .select("contato_nome")
+          .eq("phone_number_id", phoneNumberId)
+          .eq("contato_wa_id", waId)
+          .maybeSingle<{ contato_nome: string | null }>();
+        const nomeSalvo = conversaExistente?.contato_nome?.trim() || null;
+
         const { data: conversa, error: conversaError } = await chatDb
           .from("whatsapp_conversas")
           .upsert(
@@ -652,7 +661,7 @@ async function processarEvento(body: string) {
               user_id: numero.user_id,
               phone_number_id: phoneNumberId,
               contato_wa_id: waId,
-              contato_nome: contato?.profile?.name ?? null,
+              contato_nome: nomeSalvo ?? contato?.profile?.name ?? null,
               ultima_mensagem: texto,
               ultima_em: quando,
             },

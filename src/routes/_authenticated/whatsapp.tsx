@@ -1,6 +1,6 @@
 import { LeadDialog } from "@/components/leads/lead-dialog";
 import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
-import { MoreVertical, UserPlus } from "lucide-react";
+import { MoreVertical, Pencil, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
@@ -35,6 +35,7 @@ import {
   listarMensagensWhatsapp,
   marcarConversaLida,
   listarNumerosWhatsapp,
+  renomearContatoWhatsapp,
 } from "@/lib/whatsapp.functions";
 import { endWhatsappConversation, setWhatsappConversationTakeover } from "@/lib/whatsapp-ai.functions";
 import { AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -564,6 +565,18 @@ function WhatsappPage() {
 
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [leadAberto, setLeadAberto] = useState(false);
+  const renomearContato = useServerFn(renomearContatoWhatsapp);
+  const [renomear, setRenomear] = useState<{ id: string; nome: string } | null>(null);
+  const [renomearNome, setRenomearNome] = useState("");
+  const renomearMutation = useMutation({
+    mutationFn: (dados: { conversaId: string; nome: string }) => renomearContato({ data: dados }),
+    onSuccess: () => {
+      toast.success("Nome do contato atualizado.");
+      setRenomear(null);
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const selecionadaRef = useRef<string | null>(null);
   selecionadaRef.current = selecionada;
   useEffect(() => {
@@ -1027,6 +1040,15 @@ function WhatsappPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => setLeadAberto(true)}>
                             <UserPlus className="mr-2 h-4 w-4" />Adicionar lead
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              const nome = conversaSelecionada?.contato_nome ?? "";
+                              setRenomear({ id: conversaSelecionada!.id, nome });
+                              setRenomearNome(nome);
+                            }}
+                          >
+                            <Pencil className="mr-2 h-4 w-4" />Alterar nome
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -1590,6 +1612,46 @@ function WhatsappPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={Boolean(renomear)} onOpenChange={(v) => !v && setRenomear(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Alterar nome do contato</DialogTitle>
+            <DialogDescription>
+              O novo nome fica salvo nesta conversa, mesmo quando o cliente mandar novas mensagens.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (renomear && renomearNome.trim())
+                renomearMutation.mutate({ conversaId: renomear.id, nome: renomearNome.trim() });
+            }}
+          >
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground" htmlFor="renomear-contato">Nome</label>
+              <Input
+                id="renomear-contato"
+                value={renomearNome}
+                onChange={(e) => setRenomearNome(e.target.value)}
+                placeholder="Ex.: Maria Silva"
+                maxLength={60}
+                autoFocus
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={renomearMutation.isPending} onClick={() => setRenomear(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={renomearMutation.isPending || !renomearNome.trim()}>
+                {renomearMutation.isPending ? <Loader2 className="animate-spin" /> : null}
+                Salvar
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(novaTagDialog)} onOpenChange={(v) => !v && setNovaTagDialog(null)}>
         <DialogContent className="sm:max-w-sm">

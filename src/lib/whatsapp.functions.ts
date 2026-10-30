@@ -1164,6 +1164,25 @@ export const marcarConversaLida = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+export const renomearContatoWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string; nome: string }) => {
+    if (!input?.conversaId) throw new Error("Conversa inválida.");
+    const nome = typeof input.nome === "string" ? input.nome.trim().slice(0, 60) : "";
+    if (!nome) throw new Error("Informe um nome para o contato.");
+    return { conversaId: input.conversaId, nome };
+  })
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { error } = await chatDb
+      .from("whatsapp_conversas")
+      .update({ contato_nome: data.nome })
+      .eq("id", data.conversaId)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
 export const listarMensagensWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { conversaId: string; antes?: string | null; marcarLida?: boolean }) => {
