@@ -4,14 +4,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Key, Bell, CreditCard, Building2, Webhook, User, Check, Loader2, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Key, CreditCard, Building2, Webhook, User, Check, Loader2, Eye, EyeOff, Trash2 } from "lucide-react";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
 
@@ -30,13 +29,12 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
 });
 
-type SectionId = "perfil" | "empresa" | "webhooks" | "notificacoes";
+type SectionId = "perfil" | "empresa" | "webhooks";
 
 const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "perfil", label: "Perfil", icon: User },
   { id: "empresa", label: "Empresa", icon: Building2 },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
-  { id: "notificacoes", label: "Notificações", icon: Bell },
 ];
 
 function ConfiguracoesPage() {
@@ -77,7 +75,6 @@ function ConfiguracoesPage() {
 
           <div className="space-y-6">
             {active === "perfil" && <PerfilSection />}
-            {active === "notificacoes" && <NotificacoesSection />}
             {active === "empresa" && <PlaceholderSection title="Empresa" desc="Em breve." />}
             {active === "webhooks" && <PlaceholderSection title="Webhooks" desc="Em breve." />}
           </div>
