@@ -58,6 +58,11 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(validaConn)
   .handler(async ({ data }) => {
+    // Nome de usuário da própria conta: na conversa a empresa pode aparecer com outro ID.
+    const perfil = await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token).catch(
+      () => ({}) as { username?: string },
+    );
+    const meuUser = perfil.username?.toLowerCase();
     const r = await graph<{
       data: {
         id: string;
@@ -69,18 +74,23 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
       data.token,
     );
     return r.data.map((c) => {
-      const cliente = c.participants?.data.find((p) => p.id !== data.igId);
-      const ultimaDoCliente = c.messages?.data.find((m) => m.from?.id && m.from.id !== data.igId);
+      const minhas = new Set<string>([data.igId]);
+      for (const p of c.participants?.data ?? []) {
+        if (meuUser && p.username?.toLowerCase() === meuUser) minhas.add(p.id);
+      }
+      const ehMinha = (id?: string, user?: string) =>
+        (!!id && minhas.has(id)) || (!!meuUser && user?.toLowerCase() === meuUser);
+      const cliente = c.participants?.data.find((p) => !ehMinha(p.id, p.username));
       return {
         id: c.id,
-        clienteId: ultimaDoCliente?.from?.id ?? cliente?.id ?? "",
+        clienteId: cliente?.id ?? "",
         nome: cliente?.username ?? "Contato",
         usuario: cliente?.username ? `@${cliente.username}` : "",
         msgs: (c.messages?.data ?? [])
           .slice()
           .reverse()
           .map((m) => ({
-            de: (m.from?.id === data.igId ? "humano" : "cliente") as "cliente" | "humano",
+            de: (ehMinha(m.from?.id, m.from?.username) ? "humano" : "cliente") as "cliente" | "humano",
             texto: m.message ?? "(mídia)",
             hora: new Date(m.created_time).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
           })),
