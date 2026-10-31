@@ -1,3 +1,8 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
+import { metricasInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Heart, Users, MessageCircle } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -33,7 +38,33 @@ const POSTS = [
   { titulo: "Bastidores do atendimento", tipo: "Foto", alcance: "2.140", interacoes: "198" },
 ];
 
+const fmt = (n: number) => n.toLocaleString("pt-BR");
+
 function MetricasPage() {
+  const ig = useInstagram();
+  const carregar = useServerFn(metricasInstagram);
+  const [resumo, setResumo] = useState(RESUMO);
+  const [posts, setPosts] = useState(POSTS);
+
+  useEffect(() => {
+    if (!ig.conexao) {
+      setResumo(RESUMO);
+      setPosts(POSTS);
+      return;
+    }
+    carregar({ data: ig.conexao })
+      .then((m) => {
+        setResumo([
+          { ...RESUMO[0], valor: m.alcance === null ? "—" : fmt(m.alcance) },
+          { ...RESUMO[1], nome: "Interações (últimos posts)", valor: fmt(m.interacoes) },
+          { ...RESUMO[2], valor: fmt(m.seguidores) },
+          { ...RESUMO[3], valor: fmt(m.comentarios) },
+        ]);
+        setPosts(m.posts.map((p) => ({ titulo: p.titulo, tipo: p.tipo, alcance: fmt(p.likes), interacoes: fmt(p.likes + p.comentarios) })));
+      })
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Falha ao carregar métricas."));
+  }, [ig.conexao]);
+
   return (
     <DashboardShell>
       <div className="space-y-6">
@@ -47,8 +78,10 @@ function MetricasPage() {
           <Badge variant="secondary">Em breve</Badge>
         </div>
 
+        <BarraConexaoInstagram ig={ig} />
+
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {RESUMO.map((r) => (
+          {resumo.map((r) => (
             <Card key={r.nome} className="flex items-center gap-4 p-5">
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/15 text-primary">
                 <r.icon className="h-5 w-5" />
@@ -68,13 +101,13 @@ function MetricasPage() {
               <TableRow>
                 <TableHead>Publicação</TableHead>
                 <TableHead>Tipo</TableHead>
-                <TableHead className="text-right">Alcance</TableHead>
+                <TableHead className="text-right">{ig.conexao ? "Curtidas" : "Alcance"}</TableHead>
                 <TableHead className="text-right">Interações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {POSTS.map((p) => (
-                <TableRow key={p.titulo}>
+              {posts.map((p, i) => (
+                <TableRow key={`${p.titulo}-${i}`}>
                   <TableCell>{p.titulo}</TableCell>
                   <TableCell>{p.tipo}</TableCell>
                   <TableCell className="text-right">{p.alcance}</TableCell>
