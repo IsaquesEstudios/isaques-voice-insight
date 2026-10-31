@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, Send, Instagram } from "lucide-react";
+import { Bot, Send, Instagram, Menu } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -136,11 +136,16 @@ function DirectPage() {
 
         {ig.conexao && erro && (
           <Card className="space-y-2 p-4 text-sm" role="alert">
-            <p className="font-medium text-destructive">A Meta recusou a leitura do Direct.</p>
-            <p className="text-muted-foreground">Mensagem da Meta: {erro}</p>
+            <p className="font-medium text-destructive">
+              A integração funcionou, mas precisa realizar uma configuração no Instagram.
+            </p>
             <p className="text-muted-foreground">
-              Se você acabou de liberar "Permitir acesso às mensagens" no celular, clique em Desconectar e depois em
-              Conectar Instagram de novo para renovar a autorização.
+              Para conseguirmos o acesso às mensagens, acesse o seu perfil no aplicativo do Instagram e toque nas três
+              barras no topo <Menu className="inline h-4 w-4 align-[-2px]" aria-hidden="true" />. Na seção{" "}
+              <span className="font-medium">“Como outras pessoas interagem com você”</span>, toque em{" "}
+              <span className="font-medium">Mensagens e respostas a stories</span> →{" "}
+              <span className="font-medium">Pedidos de contato</span> e ative{" "}
+              <span className="font-medium">Permitir acesso às mensagens</span>.
             </p>
           </Card>
         )}
