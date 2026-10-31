@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
+import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { Bot, Send, Instagram } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -24,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/instagram-direct")({
 });
 
 type Msg = { de: "cliente" | "ia" | "humano"; texto: string; hora: string };
-type Conversa = { id: string; nome: string; usuario: string; msgs: Msg[] };
+type Conversa = { id: string; nome: string; usuario: string; msgs: Msg[]; clienteId?: string };
 
 const INICIAIS: Conversa[] = [
   {
@@ -49,17 +53,42 @@ function hora() {
 }
 
 function DirectPage() {
-  const [conversas, setConversas] = useState(INICIAIS);
+  const ig = useInstagram();
+  const listar = useServerFn(listarDirectInstagram);
+  const enviarFn = useServerFn(enviarDirectInstagram);
+  const [conversas, setConversas] = useState<Conversa[]>(INICIAIS);
   const [ativaId, setAtivaId] = useState("1");
   const [texto, setTexto] = useState("");
   const [ia, setIa] = useState(true);
-  const ativa = conversas.find((c) => c.id === ativaId)!;
+  const ativa = conversas.find((c) => c.id === ativaId) ?? conversas[0];
 
-  function enviar() {
+  useEffect(() => {
+    if (!ig.conexao) {
+      setConversas(INICIAIS);
+      setAtivaId("1");
+      return;
+    }
+    listar({ data: ig.conexao })
+      .then((r) => {
+        setConversas(r);
+        if (r[0]) setAtivaId(r[0].id);
+      })
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Falha ao carregar o Direct."));
+  }, [ig.conexao]);
+
+  async function enviar() {
     const t = texto.trim();
-    if (!t) return;
+    if (!t || !ativa) return;
+    if (ig.conexao) {
+      try {
+        await enviarFn({ data: { ...ig.conexao, recipientId: ativa.clienteId, texto: t } });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Falha ao enviar.");
+        return;
+      }
+    }
     setConversas((cs) =>
-      cs.map((c) => (c.id === ativaId ? { ...c, msgs: [...c.msgs, { de: "humano", texto: t, hora: hora() }] } : c)),
+      cs.map((c) => (c.id === ativa.id ? { ...c, msgs: [...c.msgs, { de: "humano", texto: t, hora: hora() }] } : c)),
     );
     setTexto("");
   }
@@ -77,6 +106,11 @@ function DirectPage() {
           <Badge variant="secondary">Em breve</Badge>
         </div>
 
+        <BarraConexaoInstagram ig={ig} />
+
+        {!ativa ? (
+          <Card className="p-6 text-sm text-muted-foreground">Nenhuma conversa no Direct ainda.</Card>
+        ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           <Card className="p-2">
             {conversas.map((c) => (
@@ -140,6 +174,7 @@ function DirectPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
     </DashboardShell>
   );

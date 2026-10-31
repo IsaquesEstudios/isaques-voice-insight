@@ -1,0 +1,168 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+
+const GRAPH = "https://graph.facebook.com/v26.0";
+
+async function graph<T>(path: string, token: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await fetch(`${GRAPH}${path}${sep}access_token=${encodeURIComponent(token)}`, {
+    method: init?.method ?? "GET",
+    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+  });
+  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } };
+  if (!res.ok || json.error) throw new Error(json.error?.message ?? "Falha ao falar com o Instagram.");
+  return json;
+}
+
+type Conn = { token: string; pageId: string; igId: string };
+function validaConn(i: unknown): Conn {
+  const c = i as Conn;
+  if (!c?.token || !c.pageId || !c.igId) throw new Error("Conecte o Instagram novamente.");
+  return c;
+}
+
+export const conectarInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { accessToken: string }) => {
+    if (!i?.accessToken) throw new Error("Login da Meta não concluído.");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    const appId = process.env["META_APP_ID"];
+    const appSecret = process.env["META_APP_SECRET"];
+    if (!appId || !appSecret) throw new Error("A integração com a Meta não está configurada.");
+    const longo = await fetch(
+      `${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${appId}&client_secret=${appSecret}&fb_exchange_token=${encodeURIComponent(data.accessToken)}`,
+    ).then((r) => r.json() as Promise<{ access_token?: string }>);
+    const userToken = longo.access_token ?? data.accessToken;
+    const pages = await graph<{
+      data: { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } }[];
+    }>("/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}", userToken);
+    const pg = pages.data.find((p) => p.instagram_business_account);
+    if (!pg?.instagram_business_account) {
+      throw new Error("Nenhuma conta comercial do Instagram vinculada a uma Página foi encontrada.");
+    }
+    return {
+      token: pg.access_token,
+      pageId: pg.id,
+      igId: pg.instagram_business_account.id,
+      username: pg.instagram_business_account.username ?? pg.name,
+    };
+  });
+
+export const listarDirectInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(validaConn)
+  .handler(async ({ data }) => {
+    const r = await graph<{
+      data: {
+        id: string;
+        participants?: { data: { id: string; username?: string }[] };
+        messages?: { data: { message?: string; created_time: string; from?: { id: string; username?: string } }[] };
+      }[];
+    }>(
+      `/${data.pageId}/conversations?platform=instagram&fields=participants,messages.limit(20){message,created_time,from}&limit=20`,
+      data.token,
+    );
+    return r.data.map((c) => {
+      const cliente = c.participants?.data.find((p) => p.id !== data.igId);
+      return {
+        id: c.id,
+        clienteId: cliente?.id ?? "",
+        nome: cliente?.username ?? "Contato",
+        usuario: cliente?.username ? `@${cliente.username}` : "",
+        msgs: (c.messages?.data ?? [])
+          .slice()
+          .reverse()
+          .map((m) => ({
+            de: (m.from?.id === data.igId ? "humano" : "cliente") as "cliente" | "humano",
+            texto: m.message ?? "(mídia)",
+            hora: new Date(m.created_time).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+          })),
+      };
+    });
+  });
+
+export const enviarDirectInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Conn & { recipientId?: string; commentId?: string; texto: string }) => {
+    validaConn(i);
+    if (!i.texto?.trim() || i.texto.length > 1000) throw new Error("Escreva uma mensagem de até 1000 caracteres.");
+    if (!i.recipientId && !i.commentId) throw new Error("Destinatário ausente.");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    await graph(`/${data.pageId}/messages`, data.token, {
+      method: "POST",
+      body: {
+        recipient: data.commentId ? { comment_id: data.commentId } : { id: data.recipientId },
+        message: { text: data.texto.trim() },
+      },
+    });
+    return { ok: true };
+  });
+
+export const listarComentariosInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(validaConn)
+  .handler(async ({ data }) => {
+    const r = await graph<{
+      data: { id: string; caption?: string; comments?: { data: { id: string; text: string; username?: string }[] } }[];
+    }>(`/${data.igId}/media?fields=caption,comments.limit(20){id,text,username}&limit=10`, data.token);
+    return r.data.flatMap((m) =>
+      (m.comments?.data ?? []).map((c) => ({
+        id: c.id,
+        usuario: c.username ? `@${c.username}` : "Usuário",
+        post: (m.caption ?? "Publicação").slice(0, 60),
+        texto: c.text,
+      })),
+    );
+  });
+
+export const responderComentarioInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Conn & { commentId: string; texto: string }) => {
+    validaConn(i);
+    if (!i.commentId || !i.texto?.trim()) throw new Error("Escreva a resposta.");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    await graph(`/${data.commentId}/replies`, data.token, { method: "POST", body: { message: data.texto.trim() } });
+    return { ok: true };
+  });
+
+export const metricasInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(validaConn)
+  .handler(async ({ data }) => {
+    const perfil = await graph<{ followers_count?: number }>(`/${data.igId}?fields=followers_count`, data.token);
+    const media = await graph<{
+      data: { id: string; caption?: string; media_type?: string; like_count?: number; comments_count?: number }[];
+    }>(`/${data.igId}/media?fields=caption,media_type,like_count,comments_count&limit=10`, data.token);
+    let alcance: number | null = null;
+    try {
+      const until = Math.floor(Date.now() / 1000);
+      const ins = await graph<{ data: { values?: { value: number }[]; total_value?: { value: number } }[] }>(
+        `/${data.igId}/insights?metric=reach&period=day&metric_type=total_value&since=${until - 7 * 86400}&until=${until}`,
+        data.token,
+      );
+      const m = ins.data[0];
+      alcance = m?.total_value?.value ?? m?.values?.reduce((s, v) => s + v.value, 0) ?? null;
+    } catch {
+      alcance = null;
+    }
+    const posts = media.data.map((p) => ({
+      titulo: (p.caption ?? "Publicação").slice(0, 60),
+      tipo: p.media_type === "VIDEO" ? "Reels" : p.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : "Foto",
+      likes: p.like_count ?? 0,
+      comentarios: p.comments_count ?? 0,
+    }));
+    return {
+      seguidores: perfil.followers_count ?? 0,
+      alcance,
+      interacoes: posts.reduce((s, p) => s + p.likes + p.comentarios, 0),
+      comentarios: posts.reduce((s, p) => s + p.comentarios, 0),
+      posts,
+    };
+  });

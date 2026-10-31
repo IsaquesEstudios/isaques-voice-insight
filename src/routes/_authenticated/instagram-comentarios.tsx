@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
+import { listarComentariosInstagram, responderComentarioInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { MessageSquare, Lock, Send } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -38,13 +42,33 @@ const INICIAIS: Comentario[] = [
 ];
 
 function ComentariosPage() {
-  const [lista, setLista] = useState(INICIAIS);
+  const ig = useInstagram();
+  const listar = useServerFn(listarComentariosInstagram);
+  const publica = useServerFn(responderComentarioInstagram);
+  const privada = useServerFn(enviarDirectInstagram);
+  const [lista, setLista] = useState<Comentario[]>(INICIAIS);
   const [textos, setTextos] = useState<Record<string, string>>({});
   const [auto, setAuto] = useState(true);
 
-  function responder(id: string, tipo: "publica" | "privada") {
+  useEffect(() => {
+    if (!ig.conexao) return setLista(INICIAIS);
+    listar({ data: ig.conexao })
+      .then((r) => setLista(r.map((c) => ({ ...c, respostas: [] }))))
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Falha ao carregar comentários."));
+  }, [ig.conexao]);
+
+  async function responder(id: string, tipo: "publica" | "privada") {
     const t = (textos[id] ?? "").trim();
     if (!t) return;
+    if (ig.conexao) {
+      try {
+        if (tipo === "publica") await publica({ data: { ...ig.conexao, commentId: id, texto: t } });
+        else await privada({ data: { ...ig.conexao, commentId: id, texto: t } });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Falha ao responder.");
+        return;
+      }
+    }
     setLista((l) => l.map((c) => (c.id === id ? { ...c, respostas: [...c.respostas, { tipo, texto: t }] } : c)));
     setTextos((s) => ({ ...s, [id]: "" }));
   }
@@ -61,6 +85,8 @@ function ComentariosPage() {
           </div>
           <Badge variant="secondary">Em breve</Badge>
         </div>
+
+        <BarraConexaoInstagram ig={ig} />
 
         <Card className="flex items-center justify-between gap-4 p-4">
           <div>
