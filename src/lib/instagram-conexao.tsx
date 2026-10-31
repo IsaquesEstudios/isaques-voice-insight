@@ -11,7 +11,7 @@ import { conectarInstagram } from "@/lib/instagram.functions";
 export type ConexaoInstagram = { token: string; pageId: string; igId: string; username: string };
 const CHAVE = "omniasyn_instagram";
 const ESCOPOS =
-  "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_manage_insights,pages_show_list,pages_read_engagement,pages_manage_metadata,business_management";
+  "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_manage_insights,pages_show_list,pages_read_engagement,pages_manage_metadata,pages_messaging,business_management";
 
 type FBLite = {
   init: (o: Record<string, unknown>) => void;
@@ -66,6 +66,7 @@ export function useInstagram() {
         FB.login((r) => (r.authResponse?.accessToken ? res(r.authResponse.accessToken) : rej(new Error("Login cancelado."))), {
           scope: ESCOPOS,
           return_scopes: true,
+          auth_type: "rerequest",
         }),
       );
       const c = await conectarFn({ data: { accessToken } });

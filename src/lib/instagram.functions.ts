@@ -59,10 +59,9 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
   .inputValidator(validaConn)
   .handler(async ({ data }) => {
     // Nome de usuário da própria conta: na conversa a empresa pode aparecer com outro ID.
-    const perfil = await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token).catch(
-      () => ({}) as { username?: string },
-    );
+    const perfil = await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token);
     const meuUser = perfil.username?.toLowerCase();
+    if (!meuUser) throw new Error("Não foi possível identificar sua conta do Instagram. Conecte novamente.");
     const r = await graph<{
       data: {
         id: string;
@@ -70,22 +69,30 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
         messages?: { data: { message?: string; created_time: string; from?: { id: string; username?: string } }[] };
       }[];
     }>(
-      `/${data.pageId}/conversations?platform=instagram&fields=participants,messages.limit(20){message,created_time,from}&limit=20`,
+      `/${data.pageId}/conversations?platform=instagram&fields=participants{id,username},messages.limit(20){message,created_time,from{id,username}}&limit=20`,
       data.token,
     );
     return r.data.map((c) => {
-      const minhas = new Set<string>([data.igId]);
+      const minhas = new Set<string>([data.igId, data.pageId]);
       for (const p of c.participants?.data ?? []) {
         if (meuUser && p.username?.toLowerCase() === meuUser) minhas.add(p.id);
       }
+      for (const m of c.messages?.data ?? []) {
+        if (m.from?.id && m.from.username?.toLowerCase() === meuUser) minhas.add(m.from.id);
+      }
       const ehMinha = (id?: string, user?: string) =>
         (!!id && minhas.has(id)) || (!!meuUser && user?.toLowerCase() === meuUser);
-      const cliente = c.participants?.data.find((p) => !ehMinha(p.id, p.username));
+      const ultimaDoCliente = (c.messages?.data ?? [])
+        .filter((m) => m.from?.id && !ehMinha(m.from.id, m.from.username))
+        .sort((a, b) => Date.parse(b.created_time) - Date.parse(a.created_time))[0];
+      const clienteId = ultimaDoCliente?.from?.id ?? "";
+      const cliente = c.participants?.data.find((p) => p.id === clienteId);
+      const clienteUser = ultimaDoCliente?.from?.username ?? cliente?.username;
       return {
         id: c.id,
-        clienteId: cliente?.id ?? "",
-        nome: cliente?.username ?? "Contato",
-        usuario: cliente?.username ? `@${cliente.username}` : "",
+        clienteId,
+        nome: clienteUser ?? "Contato",
+        usuario: clienteUser ? `@${clienteUser}` : "",
         msgs: (c.messages?.data ?? [])
           .slice()
           .reverse()

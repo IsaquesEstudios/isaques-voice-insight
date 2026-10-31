@@ -1,4 +1,5 @@
 # Ajustes WhatsApp e atendimento
+- [x] Ajustar o destinatário do Direct e solicitar a permissão de envio ao reconectar o Instagram.
 - [x] Renomear Modelos para Templates e dividir a criação em configurações e corpo da mensagem, com botões e prévia.
 - [x] Reduzir o espaço acima e abaixo da faixa de números no WhatsApp.
 - [x] Aumentar os ícones do menu lateral quando recolhido.
