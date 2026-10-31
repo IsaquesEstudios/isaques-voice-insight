@@ -10,8 +10,11 @@ async function graph<T>(path: string, token: string, init?: { method?: string; b
     headers: init?.body ? { "Content-Type": "application/json" } : undefined,
     body: init?.body ? JSON.stringify(init.body) : undefined,
   });
-  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } };
-  if (!res.ok || json.error) throw new Error(json.error?.message ?? "Falha ao falar com o Instagram.");
+  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; error_subcode?: number } };
+  if (!res.ok || json.error) {
+    const sub = json.error?.error_subcode ? ` [${json.error.error_subcode}]` : "";
+    throw new Error((json.error?.message ?? "Falha ao falar com o Instagram.") + sub);
+  }
   return json;
 }
 
@@ -67,9 +70,10 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
     );
     return r.data.map((c) => {
       const cliente = c.participants?.data.find((p) => p.id !== data.igId);
+      const ultimaDoCliente = c.messages?.data.find((m) => m.from?.id && m.from.id !== data.igId);
       return {
         id: c.id,
-        clienteId: cliente?.id ?? "",
+        clienteId: ultimaDoCliente?.from?.id ?? cliente?.id ?? "",
         nome: cliente?.username ?? "Contato",
         usuario: cliente?.username ? `@${cliente.username}` : "",
         msgs: (c.messages?.data ?? [])
@@ -97,6 +101,7 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
       method: "POST",
       body: {
         recipient: data.commentId ? { comment_id: data.commentId } : { id: data.recipientId },
+        ...(data.commentId ? {} : { messaging_type: "RESPONSE" }),
         message: { text: data.texto.trim() },
       },
     });
