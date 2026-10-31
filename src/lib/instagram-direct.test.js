@@ -45,7 +45,7 @@ test("não usa participante como destinatário sem mensagem recebida", async () 
     : { username: "omniasyn" }));
   const [conversation] = await listarDirectInstagram({ data: conn });
   expect(conversation.clienteId).toBe("");
-  await expect(enviarDirectInstagram({ data: { ...conn, recipientId: conversation.clienteId, texto: "Oi" } })).rejects.toThrow("Destinatário ausente.");
+  expect(() => enviarDirectInstagram({ data: { ...conn, recipientId: conversation.clienteId, texto: "Oi" } })).toThrow("Destinatário ausente.");
 });
 
 test("envia resposta ao IGSID com messaging_type RESPONSE", async () => {
