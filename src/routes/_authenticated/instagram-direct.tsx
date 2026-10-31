@@ -62,18 +62,35 @@ function DirectPage() {
   const [ia, setIa] = useState(true);
   const ativa = conversas.find((c) => c.id === ativaId) ?? conversas[0];
 
+  const [erro, setErro] = useState<string | null>(null);
+  const [atualizando, setAtualizando] = useState(false);
+
+  async function carregar(silencioso = false) {
+    if (!ig.conexao) return;
+    if (!silencioso) setAtualizando(true);
+    try {
+      const r = await listar({ data: ig.conexao });
+      setConversas(r);
+      setErro(null);
+      setAtivaId((atual) => (r.some((c) => c.id === atual) ? atual : (r[0]?.id ?? "")));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Falha ao carregar o Direct.");
+    } finally {
+      if (!silencioso) setAtualizando(false);
+    }
+  }
+
   useEffect(() => {
     if (!ig.conexao) {
       setConversas(INICIAIS);
       setAtivaId("1");
+      setErro(null);
       return;
     }
-    listar({ data: ig.conexao })
-      .then((r) => {
-        setConversas(r);
-        if (r[0]) setAtivaId(r[0].id);
-      })
-      .catch((e) => toast.error(e instanceof Error ? e.message : "Falha ao carregar o Direct."));
+    setConversas([]);
+    carregar();
+    const t = setInterval(() => carregar(true), 15000);
+    return () => clearInterval(t);
   }, [ig.conexao]);
 
   async function enviar() {
@@ -108,8 +125,30 @@ function DirectPage() {
 
         <BarraConexaoInstagram ig={ig} />
 
+        {ig.conexao && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">As conversas são atualizadas automaticamente a cada 15 segundos.</p>
+            <Button variant="outline" onClick={() => carregar()} disabled={atualizando}>
+              {atualizando ? "Atualizando..." : "Atualizar agora"}
+            </Button>
+          </div>
+        )}
+
+        {ig.conexao && erro && (
+          <Card className="space-y-2 p-4 text-sm" role="alert">
+            <p className="font-medium text-destructive">A Meta recusou a leitura do Direct.</p>
+            <p className="text-muted-foreground">Mensagem da Meta: {erro}</p>
+            <p className="text-muted-foreground">
+              Se você acabou de liberar "Permitir acesso às mensagens" no celular, clique em Desconectar e depois em
+              Conectar Instagram de novo para renovar a autorização.
+            </p>
+          </Card>
+        )}
+
         {!ativa ? (
-          <Card className="p-6 text-sm text-muted-foreground">Nenhuma conversa no Direct ainda.</Card>
+          <Card className="p-6 text-sm text-muted-foreground">
+            {atualizando ? "Carregando conversas..." : "Nenhuma conversa encontrada no Direct."}
+          </Card>
         ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           <Card className="p-2">
