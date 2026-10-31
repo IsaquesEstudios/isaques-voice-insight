@@ -26,6 +26,9 @@ import {
   CalendarDays,
   CreditCard,
   Mail,
+  Instagram,
+  MessageSquare,
+  BarChart3,
 } from "lucide-react";
 
 import {
@@ -101,6 +104,14 @@ const groups: NavGroup[] = [
       { title: "E-mails", url: "/emails", icon: Mail },
       { title: "Configurações", url: "/configuracoes", icon: Settings },
       { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
+    ],
+  },
+  {
+    label: "Em breve",
+    items: [
+      { title: "Direct do Instagram", url: "/instagram-direct", icon: Instagram },
+      { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
+      { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
     ],
   },
 ];

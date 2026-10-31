@@ -1,0 +1,146 @@
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Bot, Send, Instagram } from "lucide-react";
+import { DashboardShell } from "@/components/dashboard/shell";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+
+export const Route = createFileRoute("/_authenticated/instagram-direct")({
+  head: () => ({
+    meta: [
+      { title: "Direct do Instagram — Omniasyn" },
+      { name: "description", content: "Atendimento no Direct do Instagram com IA e atendente humano." },
+      { property: "og:title", content: "Direct do Instagram — Omniasyn" },
+      { property: "og:description", content: "Mensagens do Instagram com IA na Omniasyn." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: DirectPage,
+});
+
+type Msg = { de: "cliente" | "ia" | "humano"; texto: string; hora: string };
+type Conversa = { id: string; nome: string; usuario: string; msgs: Msg[] };
+
+const INICIAIS: Conversa[] = [
+  {
+    id: "1",
+    nome: "Mariana Costa",
+    usuario: "@mari.costa",
+    msgs: [
+      { de: "cliente", texto: "Oi! Vocês atendem aos sábados?", hora: "10:12" },
+      { de: "ia", texto: "Olá, Mariana! Atendemos sim, das 9h às 13h. Quer agendar um horário?", hora: "10:12" },
+    ],
+  },
+  {
+    id: "2",
+    nome: "Rafael Lima",
+    usuario: "@rafa.lima",
+    msgs: [{ de: "cliente", texto: "Qual o valor do plano mensal?", hora: "09:40" }],
+  },
+];
+
+function hora() {
+  return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function DirectPage() {
+  const [conversas, setConversas] = useState(INICIAIS);
+  const [ativaId, setAtivaId] = useState("1");
+  const [texto, setTexto] = useState("");
+  const [ia, setIa] = useState(true);
+  const ativa = conversas.find((c) => c.id === ativaId)!;
+
+  function enviar() {
+    const t = texto.trim();
+    if (!t) return;
+    setConversas((cs) =>
+      cs.map((c) => (c.id === ativaId ? { ...c, msgs: [...c.msgs, { de: "humano", texto: t, hora: hora() }] } : c)),
+    );
+    setTexto("");
+  }
+
+  return (
+    <DashboardShell>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Direct do Instagram</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Responda as mensagens do Direct com a IA ou assuma a conversa manualmente.
+            </p>
+          </div>
+          <Badge variant="secondary">Em breve</Badge>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+          <Card className="p-2">
+            {conversas.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setAtivaId(c.id)}
+                className={`flex w-full items-center gap-3 rounded-md p-3 text-left ${c.id === ativaId ? "bg-accent" : "hover:bg-muted"}`}
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
+                  <Instagram className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{c.nome}</p>
+                  <p className="truncate text-xs text-muted-foreground">{c.msgs[c.msgs.length - 1]?.texto}</p>
+                </div>
+              </button>
+            ))}
+          </Card>
+
+          <Card className="flex min-h-[520px] flex-col">
+            <div className="flex items-center justify-between border-b p-4">
+              <div>
+                <p className="font-medium text-foreground">{ativa.nome}</p>
+                <p className="text-xs text-muted-foreground">{ativa.usuario}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch id="ia-direct" checked={ia} onCheckedChange={setIa} />
+                <Label htmlFor="ia-direct">Responder com IA</Label>
+              </div>
+            </div>
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {ativa.msgs.map((m, i) => (
+                <div key={i} className={`flex ${m.de === "cliente" ? "justify-start" : "justify-end"}`}>
+                  <div
+                    className={`max-w-[70%] rounded-lg px-3 py-2 text-sm ${m.de === "cliente" ? "bg-muted text-foreground" : "bg-primary text-primary-foreground"}`}
+                  >
+                    {m.de === "ia" && (
+                      <span className="mb-1 flex items-center gap-1 text-xs opacity-80">
+                        <Bot className="h-3 w-3" /> Assistente IA
+                      </span>
+                    )}
+                    <p>{m.texto}</p>
+                    <p className="mt-1 text-right text-xs opacity-70">{m.hora}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <form
+              className="flex gap-2 border-t p-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                enviar();
+              }}
+            >
+              <Label htmlFor="msg-direct" className="sr-only">Mensagem</Label>
+              <Input id="msg-direct" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" />
+              <Button type="submit">
+                <Send className="h-4 w-4" /> Enviar
+              </Button>
+            </form>
+          </Card>
+        </div>
+      </div>
+    </DashboardShell>
+  );
+}

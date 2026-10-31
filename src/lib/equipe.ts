@@ -38,6 +38,15 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "outros.configuracoes", nome: "Configurações", paths: ["/configuracoes"] },
     ],
   },
+  {
+    id: "embreve",
+    nome: "Em breve",
+    paginas: [
+      { id: "embreve.direct", nome: "Direct do Instagram", paths: ["/instagram-direct"] },
+      { id: "embreve.comentarios", nome: "Comentários do Instagram", paths: ["/instagram-comentarios"] },
+      { id: "embreve.metricas", nome: "Métricas do Instagram", paths: ["/instagram-metricas"] },
+    ],
+  },
 ];
 
 export const PAGINAS_EQUIPE: PaginaEquipe[] = SECOES_EQUIPE.flatMap((s) => [...s.paginas]);
