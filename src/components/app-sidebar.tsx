@@ -68,6 +68,8 @@ const groups: NavGroup[] = [
     items: [
       { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
       { title: "Agenda", url: "/agenda", icon: CalendarDays },
+      { title: "Leads", url: "/leads", icon: Contact },
+      { title: "E-mails", url: "/emails", icon: Mail },
       {
         title: "Assistentes Virtuais",
         url: "/assistentes",
@@ -95,16 +97,14 @@ const groups: NavGroup[] = [
     ],
   },
   {
-    label: "Outros",
+    label: "Gestão",
     items: [
       // Oculto temporariamente: { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
-      { title: "Leads", url: "/leads", icon: Contact },
       { title: "Equipe", url: "/equipe", icon: Users },
       { title: "Integrações", url: "/chaves-api", icon: KeyRound },
       { title: "Cobrança", url: "/cobranca", icon: CreditCard },
-      { title: "E-mails", url: "/emails", icon: Mail },
       { title: "Configurações", url: "/configuracoes", icon: Settings },
-      { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
+      // Oculto temporariamente: { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
   },
   {
