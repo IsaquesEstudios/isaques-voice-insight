@@ -22,3 +22,5 @@
 - [ ] Conectar o domínio omniasyn.com como remetente — sem isso nenhum e-mail automático sai
 
 - [x] Reorganizar o menu: Leads e E-mails em Plataforma, "Outros" virou Gestão, Ganhe conosco oculto só no menu.
+
+- [x] Página E-mails reduzida a 2 notificações (reunião com cliente, métricas para o dono) + aviso de marketing por e-mail; 4 testes aprovados.
