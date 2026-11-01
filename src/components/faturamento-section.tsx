@@ -12,6 +12,7 @@ import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
 import { temAcesso } from "@/components/assinatura-gate";
 import { createPortalSession, getMinhaAssinatura } from "@/lib/payments.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
+import { ListaRecursosPlano } from "@/components/plano-boas-vindas";
 import { PLANO_PADRAO, nomePlano, valorPlano } from "@/lib/planos";
 
 function ambiente() {
@@ -86,6 +87,7 @@ export function FaturamentoSection() {
             </Button>
           )}
         </div>
+        <ListaRecursosPlano />
         {checkout && !ativa ? createPortal(
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
