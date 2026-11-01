@@ -25,7 +25,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
   },
   {
     id: "outros",
-    nome: "Outros",
+    nome: "Gestão",
     paginas: [
       { id: "outros.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
       { id: "outros.leads", nome: "Leads", paths: ["/leads"] },
