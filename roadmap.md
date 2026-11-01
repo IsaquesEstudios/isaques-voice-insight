@@ -20,3 +20,5 @@
 - [x] Criar assistente em 4 etapas + guia Capturas + melhorar/gerar/exportar prompt
 - [x] Página E-mails com remetente, cotas, avisos e conexão de SMTP; avisos saíram de Configurações
 - [ ] Conectar o domínio omniasyn.com como remetente — sem isso nenhum e-mail automático sai
+
+- [x] Reorganizar o menu: Leads e E-mails em Plataforma, "Outros" virou Gestão, Ganhe conosco oculto só no menu.
