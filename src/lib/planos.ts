@@ -1,6 +1,6 @@
 // Planos vendidos e regra de comissão do programa de afiliados.
 export const PLANOS: Record<string, { nome: string; valor: number }> = {
-  whatsapp_oficial_mensal: { nome: "WhatsApp Oficial API", valor: 99.9 },
+  whatsapp_oficial_mensal: { nome: "Plano Omniasyn", valor: 250 },
 };
 
 export const PLANO_PADRAO = "whatsapp_oficial_mensal";
@@ -15,3 +15,16 @@ export function valorPlano(priceId: string | null | undefined) {
 }
 
 export const REF_STORAGE_KEY = "omniasyn_ref";
+
+export const VALOR_NUMERO_EXTRA = 50;
+
+export const RECURSOS_PLANO = [
+  "1 número de WhatsApp (+ R$ 50 por número extra)",
+  "1 Direct do Instagram",
+  "Coexistência: WhatsApp Business no celular funcionando no sistema",
+  "Backup semanal de mensagens",
+  "2 agentes de IA",
+  "Notificação de reunião com cliente por e-mail",
+  "Métricas entregues por e-mail",
+  "Métricas do Instagram",
+];

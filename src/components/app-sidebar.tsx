@@ -37,6 +37,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -198,21 +199,6 @@ export function AppSidebar() {
 
 
       <SidebarContent>
-        <SidebarGroup className="pb-0">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                onClick={toggleSidebar}
-                tooltip={open ? "Recolher menu" : "Abrir menu"}
-                className="text-foreground hover:text-foreground"
-              >
-                {open ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                <span className="group-data-[collapsible=icon]:hidden">Recolher menu</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
-        <div aria-hidden className="mx-3 my-1 h-px shrink-0 rounded-full bg-sidebar-border" />
         {visiveis.map((group, index) => (
           <Fragment key={group.label}>
             {index > 0 ? (
@@ -294,6 +280,20 @@ export function AppSidebar() {
           </Fragment>
         ))}
       </SidebarContent>
+      <SidebarFooter className="mt-auto border-t border-sidebar-border">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={toggleSidebar}
+              tooltip={open ? "Recolher menu" : "Abrir menu"}
+              className="text-foreground hover:text-foreground"
+            >
+              {open ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              <span className="group-data-[collapsible=icon]:hidden">Recolher menu</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
 
     </Sidebar>
   );

@@ -7,6 +7,7 @@ import { Loader2, Lock } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AssinaturaGate } from "@/components/assinatura-gate";
 import { Topbar } from "@/components/dashboard/topbar";
+import { PlanoBoasVindas } from "@/components/plano-boas-vindas";
 import { ReferralClaim } from "@/components/referral-capture";
 import { Button } from "@/components/ui/button";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
@@ -44,6 +45,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <SidebarInset className="flex min-w-0 flex-1 flex-col bg-transparent">
           
           <ReferralClaim />
+          {acesso.data ? <PlanoBoasVindas /> : null}
           <Topbar />
           <main className="min-w-0 w-full flex-1 p-4 md:p-6 lg:p-8">
             {!acesso.data && !acesso.isError ? (
