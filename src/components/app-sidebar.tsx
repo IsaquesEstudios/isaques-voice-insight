@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { avisosAgenda } from "@/lib/agenda.functions";
+import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import type { LucideIcon } from "lucide-react";
@@ -182,6 +183,14 @@ export function AppSidebar() {
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
   );
   const agenda = useAvisosAgenda(!!acesso.data && podeAcessar("/agenda", acesso.data));
+  const geminiStatusFn = useServerFn(getGeminiCredentialStatus);
+  const geminiStatus = useQuery({
+    queryKey: ["gemini-credential-status"],
+    queryFn: () => geminiStatusFn(),
+    enabled: !!acesso.data && podeAcessar("/chaves-api", acesso.data),
+    staleTime: 60_000,
+  });
+  const integracaoPendente = geminiStatus.data ? !geminiStatus.data.configured : false;
   const visiveis = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => podeAcessar(i.url, acesso.data)) }))
     .filter((g) => g.items.length > 0);
