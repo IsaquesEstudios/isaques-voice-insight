@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { avisosAgenda } from "@/lib/agenda.functions";
+import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import type { LucideIcon } from "lucide-react";
@@ -182,6 +183,14 @@ export function AppSidebar() {
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
   );
   const agenda = useAvisosAgenda(!!acesso.data && podeAcessar("/agenda", acesso.data));
+  const geminiStatusFn = useServerFn(getGeminiCredentialStatus);
+  const geminiStatus = useQuery({
+    queryKey: ["gemini-credential-status"],
+    queryFn: () => geminiStatusFn(),
+    enabled: !!acesso.data && podeAcessar("/chaves-api", acesso.data),
+    staleTime: 60_000,
+  });
+  const integracaoPendente = geminiStatus.data ? !geminiStatus.data.configured : false;
   const visiveis = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => podeAcessar(i.url, acesso.data)) }))
     .filter((g) => g.items.length > 0);
@@ -254,6 +263,12 @@ export function AppSidebar() {
                             <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-semibold text-success-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
                               {conversasPendentes > 99 ? "99+" : conversasPendentes}
                             </span>
+                          ) : null}
+                          {item.url === "/chaves-api" && integracaoPendente ? (
+                            <span
+                              title="Chave da API Gemini não configurada"
+                              className="ml-auto flex h-2.5 w-2.5 shrink-0 rounded-full bg-warning group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1"
+                            />
                           ) : null}
                           {item.url === "/agenda" && (agenda.novos > 0 || agenda.hoje > 0) ? (
                             <span className="ml-auto flex gap-1 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1">
