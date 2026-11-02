@@ -1,5 +1,3 @@
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { LeadDialog } from "@/components/leads/lead-dialog";
 import {
   Component,
   useCallback,
@@ -266,16 +264,6 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
   const speaking = useIsSpeaking(participant);
   const name = participant.name || participant.identity;
   const isHostTile = !isScreen && participantRole(participant) === "host";
-  const [leadAberto, setLeadAberto] = useState(false);
-  const podeSalvarLead = !!hostControls && !isSelf && !isScreen;
-  const emailParticipante = (() => {
-    try {
-      const e = JSON.parse(participant.metadata ?? "{}").email;
-      return typeof e === "string" ? e : "";
-    } catch {
-      return "";
-    }
-  })();
 
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -308,8 +296,6 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
 
   return (
     <>
-    <ContextMenu>
-    <ContextMenuTrigger asChild disabled={!podeSalvarLead}>
     <div
       ref={rootRef}
       className={`group relative h-full w-full overflow-hidden rounded-lg bg-muted ring-2 transition-shadow ${
@@ -391,32 +377,11 @@ function MeetingTile({ trackRef, isSelf, isPresenter, hostControls, onRatio }: M
                   ? "Remover permissão de apresentar"
                   : "Permitir apresentar"}
               </DropdownMenuItem>
-              {podeSalvarLead && (
-                <DropdownMenuItem onClick={() => setLeadAberto(true)}>
-                  <UserPlus className="mr-2 h-4 w-4" />
-                  Adicionar lead
-                </DropdownMenuItem>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       )}
     </div>
-    </ContextMenuTrigger>
-    <ContextMenuContent>
-      <ContextMenuItem onSelect={() => setLeadAberto(true)}>
-        <UserPlus className="mr-2 h-4 w-4" />
-        Salvar {name} como lead
-      </ContextMenuItem>
-    </ContextMenuContent>
-    </ContextMenu>
-    {podeSalvarLead && (
-      <LeadDialog
-        open={leadAberto}
-        onOpenChange={setLeadAberto}
-        inicial={{ nome: name, email: emailParticipante, origem: "reuniao" }}
-      />
-    )}
     </>
   );
 }

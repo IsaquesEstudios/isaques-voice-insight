@@ -307,16 +307,16 @@ async function responderComIa(input: {
     try {
       const { data: cfg } = await chatDb
         .from("whatsapp_ai_agents")
-        .select("capture_fields")
+        .select("name, capture_fields")
         .eq("id", input.agentId)
-        .maybeSingle<{ capture_fields: string[] | null }>();
+        .maybeSingle<{ name: string | null; capture_fields: string[] | null }>();
       const fields = (cfg?.capture_fields ?? []).filter((f) => typeof f === "string" && f.trim());
       if (fields.length) {
         const { data: conv } = await chatDb
           .from("whatsapp_conversas")
-          .select("dados_capturados")
+          .select("dados_capturados, contato_nome")
           .eq("id", input.conversationId)
-          .maybeSingle<{ dados_capturados: Record<string, string> | null }>();
+          .maybeSingle<{ dados_capturados: Record<string, string> | null; contato_nome: string | null }>();
         const atual = conv?.dados_capturados ?? {};
         const { extractCapturedData } = await import("@/lib/whatsapp-ai.server");
         const novos = await extractCapturedData({
@@ -326,10 +326,22 @@ async function responderComIa(input: {
           current: atual,
         });
         if (Object.keys(novos).length) {
+          const dados = { ...atual, ...novos };
           await chatDb
             .from("whatsapp_conversas")
-            .update({ dados_capturados: { ...atual, ...novos } })
+            .update({ dados_capturados: dados })
             .eq("id", input.conversationId);
+          const { salvarLeadDoAtendente } = await import("@/lib/leads-ia.server");
+          await salvarLeadDoAtendente(chatDb, {
+            userId: input.userId,
+            origem: "whatsapp",
+            whatsapp: input.contactWaId,
+            nome: conv?.contato_nome ?? null,
+            agenteId: input.agentId,
+            agenteNome: cfg?.name ?? null,
+            conversaId: input.conversationId,
+            dados,
+          });
         }
       }
     } catch (e) {

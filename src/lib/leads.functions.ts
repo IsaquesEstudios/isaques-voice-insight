@@ -19,6 +19,10 @@ export type Lead = {
   anotacao: string | null;
   origem: string | null;
   created_at: string;
+  /** Campos pedidos na configuração do atendente e respondidos pelo cliente. */
+  dados?: Record<string, string> | null;
+  agente_id?: string | null;
+  agente_nome?: string | null;
 };
 
 export type LeadInput = {
@@ -45,6 +49,9 @@ async function db() {
 }
 
 const campos = "id, nome, telefone, email, whatsapp, status, anotacao, origem, created_at";
+const camposIa = `${campos}, dados, agente_id, agente_nome`;
+const AVISO_IA =
+  "Para mostrar os dados capturados e o atendente de cada lead, rode no banco externo o SQL docs/migrations/20261102_leads_ia.sql.";
 const txt = (v: unknown, max = 200) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 const digitos = (v: unknown) => {
   const d = typeof v === "string" ? v.replace(/\D/g, "") : "";
@@ -55,17 +62,19 @@ export const listarLeads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const chatDb = await db();
-    const { data, error } = await chatDb
-      .from("leads")
-      .select(campos)
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false })
-      .limit(2000);
+    const consultar = (sel: string) =>
+      chatDb.from("leads").select(sel).eq("user_id", context.userId).order("created_at", { ascending: false }).limit(2000);
+    let aviso: string | null = null;
+    let { data, error } = await consultar(camposIa);
+    if (error && !tabelaAusente(error)) {
+      aviso = AVISO_IA;
+      ({ data, error } = await consultar(campos));
+    }
     if (error) {
       if (tabelaAusente(error)) return { leads: [] as Lead[], aviso: AVISO_SQL };
       throw new Error(error.message);
     }
-    return { leads: (data ?? []) as Lead[], aviso: null as string | null };
+    return { leads: (data ?? []) as unknown as Lead[], aviso };
   });
 
 /** Busca um lead existente pelo WhatsApp, telefone ou e-mail (para abrir em modo edição). */
