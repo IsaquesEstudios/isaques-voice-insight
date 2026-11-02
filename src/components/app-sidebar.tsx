@@ -264,6 +264,12 @@ export function AppSidebar() {
                               {conversasPendentes > 99 ? "99+" : conversasPendentes}
                             </span>
                           ) : null}
+                          {item.url === "/chaves-api" && integracaoPendente ? (
+                            <span
+                              title="Chave da API Gemini não configurada"
+                              className="ml-auto flex h-2.5 w-2.5 shrink-0 rounded-full bg-warning group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1"
+                            />
+                          ) : null}
                           {item.url === "/agenda" && (agenda.novos > 0 || agenda.hoje > 0) ? (
                             <span className="ml-auto flex gap-1 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1">
                               {agenda.novos > 0 ? (
