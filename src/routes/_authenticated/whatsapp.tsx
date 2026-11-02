@@ -1,4 +1,7 @@
-PLACEHOLDER
+import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
+import { MoreVertical, Pencil } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import { audioGlobal, useAudioGlobal } from "@/lib/audio-global";
 import { createFileRoute, Link } from "@tanstack/react-router";
