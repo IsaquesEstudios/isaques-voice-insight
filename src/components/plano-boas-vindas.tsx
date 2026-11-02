@@ -55,30 +55,46 @@ export function PlanoBoasVindas() {
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => (v ? setAberto(true) : fechar())}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Bem-vindo à Omniasyn</DialogTitle>
-          <DialogDescription>Veja tudo o que está incluído no seu plano.</DialogDescription>
-        </DialogHeader>
-        <div className="rounded-lg border border-border p-4">
-          <p className="font-semibold">{nomePlano(PLANO_PADRAO)}</p>
-          <p className="mb-4 mt-1 text-2xl font-bold">
-            {preco}
-            <span className="text-sm font-normal text-muted-foreground"> /mês</span>
-          </p>
-          <ListaRecursosPlano />
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={fechar}>Agora não</Button>
-          <Button
-            onClick={() => {
-              fechar();
-              navigate({ to: "/cobranca" });
-            }}
-          >
-            <CreditCard />Assinar
-          </Button>
-        </div>
+      <DialogContent className={checkout ? "max-w-3xl" : "max-w-md"}>
+        {checkout ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Finalizar assinatura</DialogTitle>
+              <DialogDescription>Complete o pagamento com segurança.</DialogDescription>
+            </DialogHeader>
+            <StripeEmbeddedCheckout
+              priceId={PLANO_PADRAO}
+              returnUrl={`${window.location.origin}/cobranca?checkout=ok`}
+            />
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Bem-vindo à Omniasyn</DialogTitle>
+              <DialogDescription>Veja tudo o que está incluído no seu plano.</DialogDescription>
+            </DialogHeader>
+            <div className="rounded-lg border border-border p-4">
+              <p className="font-semibold">{nomePlano(PLANO_PADRAO)}</p>
+              <p className="mb-4 mt-1 text-2xl font-bold">
+                {preco}
+                <span className="text-sm font-normal text-muted-foreground"> /mês</span>
+              </p>
+              <ListaRecursosPlano />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={fechar}>Agora não</Button>
+              <Button
+                disabled={!env}
+                onClick={() => {
+                  try { localStorage.setItem(CHAVE, "1"); } catch { /* ignora */ }
+                  setCheckout(true);
+                }}
+              >
+                <CreditCard />Assinar
+              </Button>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
