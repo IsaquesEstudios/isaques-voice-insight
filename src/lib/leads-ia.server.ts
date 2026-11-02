@@ -54,7 +54,8 @@ export async function salvarLeadDoAtendente(db: Db, l: LeadDoAtendente) {
       ? db.from("leads").update(valores).eq("id", existente.id).eq("user_id", l.userId)
       : db.from("leads").insert({ ...valores, user_id: l.userId, status: "novo" });
 
-  const r = await gravar({ ...base, ...extras });
+  const semVazios = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
+  const r = await gravar(semVazios({ ...base, ...extras }));
   // Banco ainda sem as colunas novas: salva só o básico.
-  if (r.error) await gravar(base);
+  if (r.error) await gravar(semVazios(base));
 }
