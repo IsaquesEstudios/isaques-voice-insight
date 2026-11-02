@@ -1339,7 +1339,7 @@ function WhatsappPage() {
                             : conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
                         </span>
                       </span>
-                    </button>
+                    </div>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
                   </div>
                   <div className="whatsapp-papel-parede min-h-0 flex-1">
