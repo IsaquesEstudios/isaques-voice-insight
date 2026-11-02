@@ -1,9 +1,4 @@
-import { LeadDialog } from "@/components/leads/lead-dialog";
-import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
-import { MoreVertical, Pencil, UserPlus } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
-import { DadosContatoDialog } from "@/components/whatsapp/dados-contato-dialog";
+PLACEHOLDER
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import { audioGlobal, useAudioGlobal } from "@/lib/audio-global";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -564,7 +559,6 @@ function WhatsappPage() {
   const carregarNumeros = useServerFn(listarNumerosWhatsapp);
 
   const [selecionada, setSelecionada] = useState<string | null>(null);
-  const [leadAberto, setLeadAberto] = useState(false);
   const renomearContato = useServerFn(renomearContatoWhatsapp);
   const [renomear, setRenomear] = useState<{ id: string; nome: string } | null>(null);
   const [renomearNome, setRenomearNome] = useState("");
@@ -1038,9 +1032,6 @@ function WhatsappPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setLeadAberto(true)}>
-                            <UserPlus className="mr-2 h-4 w-4" />Adicionar lead
-                          </DropdownMenuItem>
                           <DropdownMenuItem
                             onSelect={() => {
                               const nome = conversaSelecionada?.contato_nome ?? "";
@@ -1056,16 +1047,6 @@ function WhatsappPage() {
 
   return (
     <DashboardShell>
-<LeadDialog
-                       open={leadAberto}
-                       onOpenChange={setLeadAberto}
-                       inicial={{
-                         nome: conversaSelecionada?.contato_nome ?? "",
-                         whatsapp: conversaSelecionada?.contato_wa_id ?? "",
-                         telefone: conversaSelecionada?.contato_wa_id ?? "",
-                         origem: "whatsapp",
-                       }}
-                     />
       <div className="-mt-2 flex flex-col gap-2 md:-mt-4 lg:-mt-5">
         {listaNumeros.length > 0 ? (
           <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/60 pt-2.5 pb-1.5">
@@ -1343,12 +1324,7 @@ function WhatsappPage() {
                     >
                       <ArrowLeft />
                     </Button>
-                    <DadosContatoDialog
-                      conversationId={selecionada}
-                      nome={conversaSelecionada?.contato_nome ?? conversaSelecionada?.contato_wa_id ?? ""}
-                      telefone={conversaSelecionada ? formatarTelefone(conversaSelecionada.contato_wa_id) : ""}
-                    >
-                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" title="Ver dados do contato">
+                    <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                         <UserRound className="size-5" />
                       </span>
@@ -1361,7 +1337,6 @@ function WhatsappPage() {
                         </span>
                       </span>
                     </button>
-                    </DadosContatoDialog>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
                   </div>
                   <div className="whatsapp-papel-parede min-h-0 flex-1">
