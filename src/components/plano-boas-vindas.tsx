@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
 import { Check, CreditCard } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
 import { temAcesso } from "@/components/assinatura-gate";
 import { getMinhaAssinatura } from "@/lib/payments.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
@@ -38,7 +38,7 @@ export function PlanoBoasVindas() {
     staleTime: 60_000,
   });
   const [aberto, setAberto] = useState(false);
-  const navigate = useNavigate();
+  const [checkout, setCheckout] = useState(false);
 
   useEffect(() => {
     if (!q.isSuccess || temAcesso(q.data ?? null)) return;
