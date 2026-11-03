@@ -65,7 +65,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         customer: customerId,
         allow_promotion_codes: true,
         metadata: { userId, managed_payments: "false" },
-        ...(isRecurring && { subscription_data: { metadata: { userId } } }),
+        ...(isRecurring && { subscription_data: { metadata: { userId }, trial_period_days: 7 } }),
       });
 
       return { clientSecret: session.client_secret ?? "" };
