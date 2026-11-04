@@ -1,9 +1,8 @@
 // Retorno após ausência: a IA lê as últimas mensagens e retoma a conversa, só das 9h às 18h (Brasília).
-import { horarioRetorno } from "@/lib/retorno-ausencia";
+import { dentroDaJanelaDe24h, horarioRetorno, JANELA_MS, janelaDe24hAberta } from "@/lib/retorno-ausencia";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const JANELA_MS = 24 * 60 * 60 * 1000;
 const LIMITE_POR_RODADA = 20;
 
 type Msg = { direcao: string; texto: string | null; criado_em: string };
