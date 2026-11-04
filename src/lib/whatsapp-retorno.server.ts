@@ -1,9 +1,8 @@
 // Retorno após ausência: a IA lê as últimas mensagens e retoma a conversa, só das 9h às 18h (Brasília).
-import { horarioRetorno } from "@/lib/retorno-ausencia";
+import { dentroDaJanelaDe24h, horarioRetorno, JANELA_MS, janelaDe24hAberta } from "@/lib/retorno-ausencia";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const JANELA_MS = 24 * 60 * 60 * 1000;
 const LIMITE_POR_RODADA = 20;
 
 type Msg = { direcao: string; texto: string | null; criado_em: string };
@@ -102,9 +101,19 @@ export async function processarRetornos() {
         const proxima = horas.find((h) => !jaFeitos.some((f) => f.horas === h));
         if (proxima === undefined) continue;
         const quando = horarioRetorno(new Date(referencia), proxima).getTime();
+        // Fora da janela de 24h da Meta o envio é recusado: nem tentamos, e o horário fica encerrado.
+        if (!dentroDaJanelaDe24h(ultimaCliente.criado_em, quando, agora)) {
+          await chatDb.from("whatsapp_retornos").insert({
+            user_id: userId,
+            conversa_id: c.id,
+            horas: proxima,
+            referencia,
+            status: "janela_encerrada",
+            erro: "A janela de 24h do WhatsApp fechou antes do envio.",
+          });
+          continue;
+        }
         if (quando > agora) continue;
-        // Janela de 24h da Meta, contada da última mensagem do cliente.
-        if (agora - Date.parse(ultimaCliente.criado_em) >= JANELA_MS) continue;
 
         const { data: ctrl } = await chatDb
           .from("whatsapp_ai_conversation_controls")
@@ -132,6 +141,16 @@ export async function processarRetornos() {
           const texto = await gerarRetorno(await decryptApiKey(cred.gemini_api_key_ciphertext), ag as Record<string, string | null>, msgs);
           const nome = String(ag.name ?? "").replace(/\*/g, "").trim();
           const corpo = ag.assinar_nome && nome ? `*${nome}*\n\n${texto}` : texto;
+          // Última conferência: a IA leva alguns segundos e a janela pode ter fechado nesse meio tempo.
+          if (!janelaDe24hAberta(ultimaCliente.criado_em, Date.now())) {
+            await chatDb
+              .from("whatsapp_retornos")
+              .update({ status: "janela_encerrada", erro: "A janela de 24h do WhatsApp fechou antes do envio." })
+              .eq("conversa_id", c.id)
+              .eq("horas", proxima)
+              .eq("referencia", referencia);
+            continue;
+          }
           const res = await fetch(`${GRAPH}/${num.phone_number_id}/messages`, {
             method: "POST",
             headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
