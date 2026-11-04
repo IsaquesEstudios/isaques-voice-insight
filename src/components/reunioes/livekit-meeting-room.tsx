@@ -83,6 +83,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -771,7 +772,7 @@ function DeviceSelectField({
           });
         }}
       >
-        <SelectTrigger className="w-full">
+        <SelectTrigger className="w-full min-w-0 [&>span]:truncate">
           <SelectValue placeholder="Dispositivo padrão" />
         </SelectTrigger>
         <SelectContent>
@@ -811,11 +812,16 @@ function MeetingSettingsDialog({
             na hora.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-2">
+        <div className="min-w-0 space-y-4 py-2">
           <DeviceSelectField kind="audioinput" label="Microfone" />
           <DeviceSelectField kind="videoinput" label="Câmera" />
           <DeviceSelectField kind="audiooutput" label="Alto-falante" />
         </div>
+        <DialogFooter>
+          <Button type="button" onClick={() => onOpenChange(false)}>
+            Confirmar
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
