@@ -393,17 +393,57 @@ export const startLivekitMeeting = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Garante que a sala LiveKit exista com a metadata definida na criação da
+ * reunião (banco), antes de emitir qualquer token. Se a sala já existe, o
+ * LiveKit não altera nada. Assim, quem entrar primeiro (organizador ou
+ * convidado) encontra a sala com a transcrição já configurada.
+ * Retorna false quando a reunião não existe/está encerrada.
+ */
+async function ensureMeetingRoomFromDb(code: string): Promise<boolean> {
+  const { createLivekitRoom, getLivekitEnv, livekitRoomExists } = await import(
+    "./livekit.server"
+  );
+  const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const env = getLivekitEnv();
+  if (await livekitRoomExists(env, code)) return true;
+
+  const { data: meeting } = await supabaseAdmin
+    .from("meeting_rooms")
+    .select("code, name, user_id, ended_at, transcrever, assistente_ativa")
+    .eq("code", code)
+    .maybeSingle();
+  if (!meeting || meeting.ended_at) return false;
+
+  const metadata = JSON.stringify({
+    tipo: "reuniao",
+    nome: meeting.name,
+    criadoPor: meeting.user_id,
+    acao: meeting.assistente_ativa
+      ? "chamar_ia"
+      : meeting.transcrever
+        ? "transcrever"
+        : "nenhuma",
+    transcrever: meeting.transcrever,
+    assistente: meeting.assistente_ativa,
+  });
+  await createLivekitRoom(env, code, metadata, {
+    emptyTimeout: 3600,
+    departureTimeout: 600,
+    maxParticipants: 20,
+  });
+  return true;
+}
+
 /** Usuário logado entra em uma sala existente pelo código. */
 export const joinLivekitMeeting = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => parseMeetingJoin(data, false))
   .handler(async ({ data, context }): Promise<LivekitMeetingSession> => {
-    const { getLivekitEnv, livekitRoomExists, signLivekitJwt } = await import(
-      "./livekit.server"
-    );
+    const { getLivekitEnv, signLivekitJwt } = await import("./livekit.server");
     const env = getLivekitEnv();
 
-    if (!(await livekitRoomExists(env, data.code))) {
+    if (!(await ensureMeetingRoomFromDb(data.code))) {
       throw new Error(
         "Reunião não encontrada ou já encerrada. Confira o código ou peça um novo link ao organizador.",
       );
@@ -1187,6 +1227,9 @@ export const respondMeetingJoinRequest = createServerFn({ method: "POST" })
 
     const { getLivekitEnv, signLivekitJwt } = await import("./livekit.server");
     const env = getLivekitEnv();
+    if (!(await ensureMeetingRoomFromDb(req.room_code))) {
+      throw new Error("Esta reunião já foi encerrada.");
+    }
     const token = await signLivekitJwt(env, {
       identity: `convidado-${Math.random().toString(36).slice(2, 10)}`,
       displayName: req.guest_name,
