@@ -761,7 +761,7 @@ function DeviceSelectField({
   });
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <Label>{label}</Label>
       <Select
         value={activeDeviceId || undefined}
