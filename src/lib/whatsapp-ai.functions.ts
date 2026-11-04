@@ -76,7 +76,7 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
       .eq("user_id", context.userId);
     if (retorno.error || !data) return data ?? [];
     const mapa = new Map((retorno.data as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
-    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [] })) as typeof data;
+    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [] })) as unknown as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })

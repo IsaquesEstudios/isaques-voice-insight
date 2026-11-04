@@ -54,7 +54,7 @@ function agentToForm(agent: Agent): FormState {
     assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true,
     quandoRedirecionar: (agent as { quando_redirecionar?: string | null }).quando_redirecionar ?? "",
     retornoAusencia: (agent as { retorno_ausencia?: boolean | null }).retorno_ausencia === true,
-    retornoHoras: Array.isArray((agent as { retorno_horas?: unknown }).retorno_horas) ? ((agent as { retorno_horas: number[] }).retorno_horas).map(String) : [],
+    retornoHoras: Array.isArray((agent as { retorno_horas?: unknown }).retorno_horas) ? ((agent as unknown as { retorno_horas: number[] }).retorno_horas).map(String) : [],
   };
 }
 
