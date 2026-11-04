@@ -268,7 +268,10 @@ function ReunioesPage() {
                   <Video className="h-5 w-5" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight">Reunião em vídeo</h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-2xl font-bold tracking-tight">Reunião em vídeo</h1>
+                    <Badge variant="secondary">Em breve</Badge>
+                  </div>
                   <p className="text-sm text-muted-foreground">
                     Crie salas instantâneas, agende reuniões e acompanhe o histórico.
                   </p>

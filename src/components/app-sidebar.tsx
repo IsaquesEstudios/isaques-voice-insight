@@ -100,7 +100,6 @@ const groups: NavGroup[] = [
   {
     label: "Gestão",
     items: [
-      // Oculto temporariamente: { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Equipe", url: "/equipe", icon: Users },
       { title: "Integrações", url: "/chaves-api", icon: KeyRound },
       { title: "Cobrança", url: "/cobranca", icon: CreditCard },
@@ -111,6 +110,7 @@ const groups: NavGroup[] = [
   {
     label: "Em breve",
     items: [
+      { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Direct do Instagram", url: "/instagram-direct", icon: Instagram },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
       { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
