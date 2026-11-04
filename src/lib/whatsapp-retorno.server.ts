@@ -101,9 +101,19 @@ export async function processarRetornos() {
         const proxima = horas.find((h) => !jaFeitos.some((f) => f.horas === h));
         if (proxima === undefined) continue;
         const quando = horarioRetorno(new Date(referencia), proxima).getTime();
+        // Fora da janela de 24h da Meta o envio é recusado: nem tentamos, e o horário fica encerrado.
+        if (!dentroDaJanelaDe24h(ultimaCliente.criado_em, quando, agora)) {
+          await chatDb.from("whatsapp_retornos").insert({
+            user_id: userId,
+            conversa_id: c.id,
+            horas: proxima,
+            referencia,
+            status: "janela_encerrada",
+            erro: "A janela de 24h do WhatsApp fechou antes do envio.",
+          });
+          continue;
+        }
         if (quando > agora) continue;
-        // Janela de 24h da Meta, contada da última mensagem do cliente.
-        if (agora - Date.parse(ultimaCliente.criado_em) >= JANELA_MS) continue;
 
         const { data: ctrl } = await chatDb
           .from("whatsapp_ai_conversation_controls")
