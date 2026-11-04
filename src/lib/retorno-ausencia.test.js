@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { horarioRetorno } from "./retorno-ausencia";
+import { dentroDaJanelaDe24h, horarioRetorno, janelaDe24hAberta } from "./retorno-ausencia";
 
 // Horários em Brasília (-03:00)
 describe("horarioRetorno", () => {
