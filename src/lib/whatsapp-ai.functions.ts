@@ -18,6 +18,8 @@ const agentSchema = z.object({
   autoAtender: z.boolean().default(true),
   assinarNome: z.boolean().default(false),
   quandoRedirecionar: z.string().trim().max(3000).optional().default(""),
+  retornoAusencia: z.boolean().default(false),
+  retornoHoras: z.array(z.number().min(1).max(24)).max(50).default([]),
 });
 
 const tabelaAusente = (error: { code?: string | null; message?: string | null } | null) => {
@@ -68,7 +70,13 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
     }
     if (tabelaAusente(error)) return [];
     if (error) throw new Error(`Não foi possível carregar os assistentes: ${error.message}`);
-    return data ?? [];
+    const retorno = await chatDb
+      .from("whatsapp_ai_agents")
+      .select("id, retorno_ausencia, retorno_horas")
+      .eq("user_id", context.userId);
+    if (retorno.error || !data) return data ?? [];
+    const mapa = new Map((retorno.data as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
+    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [] })) as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
@@ -97,7 +105,11 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       data.id
         ? chatDb.from("whatsapp_ai_agents").update(r).eq("id", data.id).eq("user_id", context.userId)
         : chatDb.from("whatsapp_ai_agents").insert(r);
-    let { error } = await gravar(record);
+    let { error } = await gravar({ ...record, retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
+    if (error && /retorno_/i.test(error.message ?? "")) {
+      if (data.retornoAusencia) throw new Error("Para usar o retorno após ausência, rode no banco externo o SQL docs/migrations/20261104_retorno_ausencia.sql.");
+      ({ error } = await gravar(record));
+    }
     if (error && /quando_redirecionar/i.test(error.message ?? "")) {
       if (data.quandoRedirecionar) throw new Error("Para usar o campo de redirecionamento, rode no banco externo o SQL docs/migrations/20261015_quando_redirecionar.sql.");
       const { quando_redirecionar: _q, ...semRegra } = record;

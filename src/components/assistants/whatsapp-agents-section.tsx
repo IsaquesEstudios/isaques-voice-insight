@@ -31,6 +31,8 @@ const emptyForm: FormState = {
   autoAtender: true,
   assinarNome: false,
   quandoRedirecionar: "",
+  retornoAusencia: false,
+  retornoHoras: [],
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -51,6 +53,8 @@ function agentToForm(agent: Agent): FormState {
     autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false,
     assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true,
     quandoRedirecionar: (agent as { quando_redirecionar?: string | null }).quando_redirecionar ?? "",
+    retornoAusencia: (agent as { retorno_ausencia?: boolean | null }).retorno_ausencia === true,
+    retornoHoras: Array.isArray((agent as { retorno_horas?: unknown }).retorno_horas) ? ((agent as { retorno_horas: number[] }).retorno_horas).map(String) : [],
   };
 }
 
@@ -68,7 +72,7 @@ export function WhatsappAgentsSection() {
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean) } }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24) } }),
     onSuccess: () => {
       toast.success("Assistente salvo.");
       setForm(null);
