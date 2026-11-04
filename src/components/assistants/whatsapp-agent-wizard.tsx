@@ -29,6 +29,8 @@ export type FormState = {
   autoAtender: boolean;
   assinarNome: boolean;
   quandoRedirecionar: string;
+  retornoAusencia: boolean;
+  retornoHoras: string[];
 };
 
 const ETAPAS = ["Identidade", "Opções", "Captura", "Inteligência"];
@@ -191,6 +193,27 @@ export function AgentWizardDialog({
                       <p className="mt-1 text-xs text-muted-foreground">Ligado: as respostas da IA começam com o nome do assistente em negrito.</p>
                     </div>
                     <Switch id="assinar-nome" checked={form.assinarNome} onCheckedChange={(assinarNome) => setForm({ ...form, assinarNome })} />
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <Label htmlFor="retorno-ausencia">Retornar contato após ausência</Label>
+                        <p className="mt-1 text-xs text-muted-foreground">Retomar a conversa com alguma mensagem após o período de <span className="font-semibold text-destructive">no máximo 24h</span>. Os valores preenchidos abaixo serão quantas horas após a última mensagem.</p>
+                      </div>
+                      <Switch id="retorno-ausencia" checked={form.retornoAusencia} onCheckedChange={(retornoAusencia) => setForm({ ...form, retornoAusencia, retornoHoras: retornoAusencia && form.retornoHoras.length === 0 ? [""] : form.retornoHoras })} />
+                    </div>
+                    {form.retornoAusencia ? (
+                      <div className="mt-3 grid gap-2">
+                        {form.retornoHoras.map((h, i) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <Input type="number" min={1} max={24} className="w-28" value={h} placeholder="Ex.: 2" aria-label={`Horas do retorno ${i + 1}`} onChange={(e) => { const v = e.target.value === "" ? "" : String(Math.min(24, Math.max(1, Math.round(Number(e.target.value))))); const lista = [...form.retornoHoras]; lista[i] = v; setForm({ ...form, retornoHoras: lista }); }} />
+                            <span className="text-sm text-muted-foreground">horas após a última mensagem</span>
+                            <Button type="button" variant="ghost" size="icon" aria-label="Remover horário" title="Remover horário" onClick={() => setForm({ ...form, retornoHoras: form.retornoHoras.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                          </div>
+                        ))}
+                        <Button type="button" variant="outline" size="icon" aria-label="Adicionar horário" title="Adicionar horário" onClick={() => setForm({ ...form, retornoHoras: [...form.retornoHoras, ""] })}><Plus /></Button>
+                      </div>
+                    ) : null}
                   </div>
                 </>
               ) : null}
