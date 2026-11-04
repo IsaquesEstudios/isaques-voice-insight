@@ -11,7 +11,8 @@ async function executar(request: Request) {
   if (enviado !== segredo) return new Response("Não autorizado", { status: 401 });
 
   const { processarPendentes } = await import("@/lib/whatsapp-disparos.server");
-  const resultado = await processarPendentes();
+  const { processarRetornos } = await import("@/lib/whatsapp-retorno.server");
+  const resultado = { ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))) };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
