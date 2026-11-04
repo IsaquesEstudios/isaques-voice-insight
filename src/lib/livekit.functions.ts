@@ -2,6 +2,27 @@ import { createServerFn } from "@tanstack/react-start";
 
 // Limite temporário: no máximo 5 pessoas ao mesmo tempo em cada reunião.
 const MAX_PESSOAS_REUNIAO = 5;
+
+/** Vagas da sala no LiveKit: 5 pessoas + 1 para o agente (transcrição/IA). */
+function capacidadeSala(m: { transcrever?: boolean | null; assistente_ativa?: boolean | null }) {
+  return m.transcrever || m.assistente_ativa ? MAX_PESSOAS_REUNIAO + 1 : MAX_PESSOAS_REUNIAO;
+}
+
+/** Bloqueia a entrada com mensagem clara quando já há 5 pessoas na sala. */
+async function garantirVagaNaReuniao(code: string): Promise<void> {
+  const { getLivekitEnv, listLivekitParticipants } = await import("./livekit.server");
+  const participantes = await listLivekitParticipants(getLivekitEnv(), code).catch(() => []);
+  const humanos = participantes.filter(
+    (p) =>
+      !p.identity.startsWith("agente-") &&
+      !p.identity.startsWith("agent-") &&
+      p.kind !== "AGENT" &&
+      p.kind !== "4",
+  );
+  if (humanos.length >= MAX_PESSOAS_REUNIAO) {
+    throw new Error(`Reunião cheia (máximo ${MAX_PESSOAS_REUNIAO} pessoas).`);
+  }
+}
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 
 // ---------------------------------------------------------------------------
@@ -333,7 +354,7 @@ export const startLivekitMeeting = createServerFn({ method: "POST" })
       await createLivekitRoom(env, roomName, metadata, {
         emptyTimeout: 3600, // sala vazia sobrevive 1h (convidado pode chegar antes)
         departureTimeout: 600, // se todos caírem, sala aguenta 10min (recarga/rede)
-        maxParticipants: MAX_PESSOAS_REUNIAO,
+        maxParticipants: capacidadeSala({ transcrever: data.transcribe, assistente_ativa: data.withAgent }),
       });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e ?? "erro sem detalhes");
@@ -433,7 +454,7 @@ async function ensureMeetingRoomFromDb(code: string): Promise<boolean> {
   await createLivekitRoom(env, code, metadata, {
     emptyTimeout: 3600,
     departureTimeout: 600,
-    maxParticipants: MAX_PESSOAS_REUNIAO,
+    maxParticipants: capacidadeSala(meeting),
   });
   return true;
 }
@@ -451,6 +472,7 @@ export const joinLivekitMeeting = createServerFn({ method: "POST" })
         "Reunião não encontrada ou já encerrada. Confira o código ou peça um novo link ao organizador.",
       );
     }
+    await garantirVagaNaReuniao(data.code);
 
     const token = await signLivekitJwt(env, {
       identity: `painel-${context.userId.slice(0, 8)}-${Math.random()
@@ -959,7 +981,7 @@ export const enterMeetingAsHost = createServerFn({ method: "POST" })
         await createLivekitRoom(env, meeting.code, metadata, {
           emptyTimeout: 3600,
           departureTimeout: 600,
-          maxParticipants: MAX_PESSOAS_REUNIAO,
+          maxParticipants: capacidadeSala(meeting),
         });
       } catch (e) {
         const detail = e instanceof Error ? e.message : String(e ?? "erro sem detalhes");
@@ -1233,6 +1255,7 @@ export const respondMeetingJoinRequest = createServerFn({ method: "POST" })
     if (!(await ensureMeetingRoomFromDb(req.room_code))) {
       throw new Error("Esta reunião já foi encerrada.");
     }
+    await garantirVagaNaReuniao(req.room_code);
     const token = await signLivekitJwt(env, {
       identity: `convidado-${Math.random().toString(36).slice(2, 10)}`,
       displayName: req.guest_name,
