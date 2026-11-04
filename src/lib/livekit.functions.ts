@@ -1,4 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+
+// Limite temporário: no máximo 5 pessoas ao mesmo tempo em cada reunião.
+const MAX_PESSOAS_REUNIAO = 5;
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 
 // ---------------------------------------------------------------------------
@@ -330,7 +333,7 @@ export const startLivekitMeeting = createServerFn({ method: "POST" })
       await createLivekitRoom(env, roomName, metadata, {
         emptyTimeout: 3600, // sala vazia sobrevive 1h (convidado pode chegar antes)
         departureTimeout: 600, // se todos caírem, sala aguenta 10min (recarga/rede)
-        maxParticipants: 20,
+        maxParticipants: MAX_PESSOAS_REUNIAO,
       });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e ?? "erro sem detalhes");
@@ -430,7 +433,7 @@ async function ensureMeetingRoomFromDb(code: string): Promise<boolean> {
   await createLivekitRoom(env, code, metadata, {
     emptyTimeout: 3600,
     departureTimeout: 600,
-    maxParticipants: 20,
+    maxParticipants: MAX_PESSOAS_REUNIAO,
   });
   return true;
 }
@@ -956,7 +959,7 @@ export const enterMeetingAsHost = createServerFn({ method: "POST" })
         await createLivekitRoom(env, meeting.code, metadata, {
           emptyTimeout: 3600,
           departureTimeout: 600,
-          maxParticipants: 20,
+          maxParticipants: MAX_PESSOAS_REUNIAO,
         });
       } catch (e) {
         const detail = e instanceof Error ? e.message : String(e ?? "erro sem detalhes");
