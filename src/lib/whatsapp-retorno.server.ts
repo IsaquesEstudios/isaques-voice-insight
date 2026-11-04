@@ -141,6 +141,16 @@ export async function processarRetornos() {
           const texto = await gerarRetorno(await decryptApiKey(cred.gemini_api_key_ciphertext), ag as Record<string, string | null>, msgs);
           const nome = String(ag.name ?? "").replace(/\*/g, "").trim();
           const corpo = ag.assinar_nome && nome ? `*${nome}*\n\n${texto}` : texto;
+          // Última conferência: a IA leva alguns segundos e a janela pode ter fechado nesse meio tempo.
+          if (!janelaDe24hAberta(ultimaCliente.criado_em, Date.now())) {
+            await chatDb
+              .from("whatsapp_retornos")
+              .update({ status: "janela_encerrada", erro: "A janela de 24h do WhatsApp fechou antes do envio." })
+              .eq("conversa_id", c.id)
+              .eq("horas", proxima)
+              .eq("referencia", referencia);
+            continue;
+          }
           const res = await fetch(`${GRAPH}/${num.phone_number_id}/messages`, {
             method: "POST",
             headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
