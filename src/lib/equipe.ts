@@ -27,7 +27,6 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     id: "outros",
     nome: "Gestão",
     paginas: [
-      { id: "outros.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
       { id: "outros.leads", nome: "Leads", paths: ["/leads"] },
       { id: "outros.agenda", nome: "Agenda", paths: ["/agenda"] },
       { id: "outros.assistentes", nome: "Assistentes Virtuais", paths: ["/assistentes", "/whatsapp-assistentes"] },
@@ -42,6 +41,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     id: "embreve",
     nome: "Em breve",
     paginas: [
+      { id: "embreve.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
       { id: "embreve.direct", nome: "Direct do Instagram", paths: ["/instagram-direct"] },
       { id: "embreve.comentarios", nome: "Comentários do Instagram", paths: ["/instagram-comentarios"] },
       { id: "embreve.metricas", nome: "Métricas do Instagram", paths: ["/instagram-metricas"] },
@@ -57,7 +57,9 @@ const LEGADO: Record<string, string[]> = {
   disparos: ["ligacao.campanhas", "whatsapp.disparos", "whatsapp.modelos"],
   atendente_ia: ["outros.assistentes", "ligacao.recepcionista"],
   telefonia: ["ligacao.ligacao"],
-  reunioes: ["outros.reunioes"],
+  reunioes: ["embreve.reunioes"],
+  // A reunião em vídeo saiu da seção Gestão e foi para Em breve: libera para quem já tinha.
+  "outros.reunioes": ["embreve.reunioes"],
   afiliados: ["outros.afiliados"],
   configuracoes: ["outros.configuracoes", "outros.api", "outros.emails"],
 };
