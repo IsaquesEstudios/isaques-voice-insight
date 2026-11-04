@@ -198,7 +198,7 @@ export function AgentWizardDialog({
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <Label htmlFor="retorno-ausencia">Retornar contato após ausência</Label>
-                        <p className="mt-1 text-xs text-muted-foreground">Retomar a conversa com alguma mensagem após o período de <span className="font-semibold text-destructive">no máximo 24h</span>. Os valores preenchidos abaixo serão quantas horas após a última mensagem.</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Retomar a conversa com alguma mensagem após o período de <span className="font-semibold text-destructive">no máximo 24h</span>. Os valores preenchidos abaixo serão quantas horas após a última mensagem. <span className="font-semibold text-destructive">Os envios acontecem só em horário comercial, das 9h às 18h</span>; se o horário cair fora disso, a IA espera até as 9h para enviar. A IA lê as últimas mensagens e retoma a conversa com base nelas.</p>
                       </div>
                       <Switch id="retorno-ausencia" checked={form.retornoAusencia} onCheckedChange={(retornoAusencia) => setForm({ ...form, retornoAusencia, retornoHoras: retornoAusencia && form.retornoHoras.length === 0 ? [""] : form.retornoHoras })} />
                     </div>
