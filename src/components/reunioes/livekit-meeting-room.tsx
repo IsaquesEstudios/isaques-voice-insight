@@ -39,6 +39,7 @@ import type {
   TrackReferenceOrPlaceholder,
 } from "@livekit/components-core";
 import "@livekit/components-styles";
+import { MeetingPreJoin, type PreJoinResult } from "./meeting-pre-join";
 import {
   Bot,
   BotOff,
@@ -1303,6 +1304,7 @@ export function LivekitMeetingRoom({ session, onLeave: onLeaveProp, onEnded: onE
   const endMeeting = useServerFn(endLivekitMeeting);
   const navigate = useNavigate();
   const leftRef = useRef(false);
+  const [preJoin, setPreJoin] = useState<PreJoinResult | null>(null);
 
   // Quem sai (ou é desconectado pelo encerramento) vai para a página de
   // encerramento com a ata, o resumo e as pendências.
@@ -1396,6 +1398,16 @@ export function LivekitMeetingRoom({ session, onLeave: onLeaveProp, onEnded: onE
     }
   };
 
+  if (!preJoin) {
+    return (
+      <MeetingPreJoin
+        roomName={session.roomName}
+        audioCapture={MEETING_AUDIO_CAPTURE}
+        onJoin={setPreJoin}
+      />
+    );
+  }
+
   return (
     <>
       <MeetingErrorBoundary onLeave={onLeave}>
@@ -1403,9 +1415,9 @@ export function LivekitMeetingRoom({ session, onLeave: onLeaveProp, onEnded: onE
           token={session.token}
           serverUrl={session.serverUrl}
           connect
-          audio={MEETING_AUDIO_CAPTURE}
+          audio={false}
           options={MEETING_ROOM_OPTIONS}
-          video
+          video={false}
           data-lk-theme="default"
           className="lk-room-container block w-full"
           onDisconnected={(reason) => {
@@ -1417,6 +1429,7 @@ export function LivekitMeetingRoom({ session, onLeave: onLeaveProp, onEnded: onE
             toast.error(translateError(error, "Erro na conexão da reunião."))
           }
         >
+          <PublishPreJoinTracks preJoin={preJoin} />
           <MeetingShell
             session={session}
             isHost={isHost}
@@ -1481,6 +1494,40 @@ export function LivekitMeetingRoom({ session, onLeave: onLeaveProp, onEnded: onE
       </AlertDialog>
     </>
   );
+}
+
+// Publica as faixas abertas na pré-sala assim que conecta (câmera e microfone
+// juntos, sem reabrir os aparelhos — evita o corte de áudio ao ligar a câmera).
+function PublishPreJoinTracks({ preJoin }: { preJoin: PreJoinResult }) {
+  const room = useRoomContext();
+  const done = useRef(false);
+  useEffect(() => {
+    const publish = async () => {
+      if (done.current) return;
+      done.current = true;
+      if (preJoin.speakerId) {
+        void room.switchActiveDevice("audiooutput", preJoin.speakerId).catch(() => {});
+      }
+      for (const t of preJoin.tracks) {
+        const on = t.kind === "audio" ? preJoin.micOn : preJoin.camOn;
+        if (!on) {
+          t.stop();
+          continue;
+        }
+        try {
+          await room.localParticipant.publishTrack(t);
+        } catch {
+          /* falha isolada de uma faixa */
+        }
+      }
+    };
+    if (room.state === ConnectionState.Connected) void publish();
+    else room.once(RoomEvent.Connected, publish);
+    return () => {
+      room.off(RoomEvent.Connected, publish);
+    };
+  }, [room, preJoin]);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
