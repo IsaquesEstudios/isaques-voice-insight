@@ -18,6 +18,7 @@ import {
   useCreateLayoutContext,
   useIsMuted,
   useIsSpeaking,
+  useLocalParticipant,
   useMediaDeviceSelect,
   useParticipants,
   useRoomContext,
@@ -25,13 +26,14 @@ import {
   VideoTrack,
 } from "@livekit/components-react";
 import {
+  AudioPresets,
   ConnectionState,
   DisconnectReason,
   ParticipantKind,
   RoomEvent,
   Track,
 } from "livekit-client";
-import type { Participant } from "livekit-client";
+import type { Participant, RoomOptions } from "livekit-client";
 import type {
   TrackReference,
   TrackReferenceOrPlaceholder,
@@ -117,6 +119,49 @@ import {
   type MeetingJoinRequestDTO,
 } from "@/lib/livekit.functions";
 import { translateError } from "@/lib/error-messages";
+import { Badge as AudioStatusBadge } from "@/design-system/the-cozy-codex-533835";
+
+// Keep options stable: changing Room options after construction has no effect.
+const MEETING_AUDIO_CAPTURE = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
+const MEETING_ROOM_OPTIONS: RoomOptions = {
+  audioCaptureDefaults: MEETING_AUDIO_CAPTURE,
+  publishDefaults: {
+    dtx: false,
+    red: true,
+    audioPreset: AudioPresets.speech,
+  },
+};
+
+function MeetingAudioStatus() {
+  const connection = useConnectionState();
+  const { microphoneTrack, isMicrophoneEnabled, lastMicrophoneError } = useLocalParticipant();
+  const track = microphoneTrack?.track;
+  const ready = connection === ConnectionState.Connected && isMicrophoneEnabled &&
+    track?.mediaStreamTrack.readyState === "live" && !microphoneTrack?.isMuted;
+
+  const label = lastMicrophoneError
+    ? "Não foi possível acessar o microfone. Confira a permissão e as configurações de áudio."
+    : connection !== ConnectionState.Connected
+      ? "Conectando áudio…"
+      : ready
+        ? "Áudio pronto"
+        : microphoneTrack && !isMicrophoneEnabled
+          ? "Microfone desligado"
+          : "Conectando áudio…";
+
+  return (
+    <span role="status" aria-live="polite">
+      <AudioStatusBadge variant={lastMicrophoneError ? "destructive" : ready ? "success" : "neutral"}>
+        {label}
+      </AudioStatusBadge>
+    </span>
+  );
+}
 
 export interface MeetingSession {
   token: string;
@@ -1358,7 +1403,8 @@ export function LivekitMeetingRoom({ session, onLeave: onLeaveProp, onEnded: onE
           token={session.token}
           serverUrl={session.serverUrl}
           connect
-          audio
+          audio={MEETING_AUDIO_CAPTURE}
+          options={MEETING_ROOM_OPTIONS}
           video
           data-lk-theme="default"
           className="lk-room-container block w-full"
@@ -1547,6 +1593,7 @@ function MeetingShell(props: ShellProps) {
                   </Badge>
                 )}
               </div>
+              <MeetingAudioStatus />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" onClick={props.onCopyCode} className="gap-2">
