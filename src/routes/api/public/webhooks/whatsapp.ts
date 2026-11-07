@@ -215,7 +215,16 @@ async function responderComIa(input: {
       apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
       agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null },
       // Contexto: somente as 20 últimas mensagens da conversa atual.
-      history: ordered.slice(-20),
+      // Mensagem que a Meta não entregou (ex.: clique em anúncio): a IA inicia o atendimento.
+      history: ordered.slice(-20).map((m) =>
+        m.direcao === "entrada" && m.tipo === "unsupported"
+          ? {
+              ...m,
+              texto:
+                "[Aviso do sistema: o cliente enviou uma mensagem que não pôde ser lida (provavelmente veio de um anúncio). Inicie o atendimento conforme suas instruções. Se elas não orientarem esse início, apenas dê as boas-vindas e pergunte como pode ajudar. Não mencione este aviso.]",
+            }
+          : m,
+      ),
       jaCumprimentou,
       onUsage: (u) => {
         uso = u;
@@ -755,7 +764,7 @@ async function processarEvento(body: string) {
 
         if (
           !tratadoPeloFluxo &&
-          (mensagem.type === "text" || mensagem.type === "audio" || mensagem.type === "image" || mensagem.type === "sticker") &&
+          (mensagem.type === "text" || mensagem.type === "audio" || mensagem.type === "image" || mensagem.type === "sticker" || mensagem.type === "unsupported") &&
           mensagem.id &&
           numero.whatsapp_ai_agent_id
         ) {
