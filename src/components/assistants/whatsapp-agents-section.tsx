@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { deleteWhatsappAiAgent, getGeminiCredentialStatus, listWhatsappAiAgents, saveWhatsappAiAgent } from "@/lib/whatsapp-ai.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
-import { AgentCapturasDialog, type AgenteResumo } from "@/components/assistants/whatsapp-agent-capturas";
 import { AgentWizardDialog, type FormState } from "@/components/assistants/whatsapp-agent-wizard";
 
 
@@ -66,7 +65,6 @@ export function WhatsappAgentsSection() {
   const removeAgent = useServerFn(deleteWhatsappAiAgent);
   const getCredentialStatus = useServerFn(getGeminiCredentialStatus);
   const [form, setForm] = useState<FormState | null>(null);
-  const [aberto, setAberto] = useState<AgenteResumo | null>(null);
 
   const agents = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listAgents() });
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
@@ -84,6 +82,7 @@ export function WhatsappAgentsSection() {
     mutationFn: (id: string) => removeAgent({ data: { id } }),
     onSuccess: () => {
       toast.success("Assistente excluído.");
+      setForm(null);
       queryClient.invalidateQueries({ queryKey: ["whatsapp-ai-agents"] });
       queryClient.invalidateQueries({ queryKey: ["whatsapp-numeros"] });
     },
@@ -93,24 +92,8 @@ export function WhatsappAgentsSection() {
   return (
     <>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Atendentes do WhatsApp</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Crie a inteligência que atenderá seus clientes pelo WhatsApp.</p>
-          </div>
-          <Button onClick={() => setForm(emptyForm)}><Plus />Criar assistente</Button>
-        </div>
-
         {agents.isLoading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 animate-spin" />Carregando...</div>
-        ) : (agents.data ?? []).length === 0 ? (
-          <Card className="border-border/60 bg-card/70">
-            <CardContent className="flex flex-col items-center gap-3 p-12 text-center">
-              <div className="grid h-14 w-14 place-items-center rounded-lg bg-primary/10 text-primary"><Bot /></div>
-              <p className="font-semibold">Nenhum assistente criado</p>
-              <p className="max-w-md text-sm text-muted-foreground">Crie seu primeiro assistente e depois vincule-o a um número de WhatsApp.</p>
-            </CardContent>
-          </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {(agents.data ?? []).map((agent) => {
@@ -122,15 +105,11 @@ export function WhatsappAgentsSection() {
                   tabIndex={0}
                   aria-label={`Abrir ${agent.name}`}
                   className="cursor-pointer border-border/60 bg-card/70 transition-colors hover:border-primary/50"
-                  onClick={() => setAberto({ id: agent.id, name: agent.name, area: AREA_LEGADA[agent.area] ?? agent.area, campos: Array.isArray((agent as { capture_fields?: unknown }).capture_fields) ? (agent as { capture_fields: string[] }).capture_fields.filter(Boolean) : [], numeros: linked.map((n) => n.display_phone_number ?? n.verified_name ?? ""), autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false, assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true })}
+                  onClick={() => setForm(agentToForm(agent))}
                   onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) e.currentTarget.click(); }}
                 >
                   <CardHeader className="flex flex-row items-start justify-between gap-3">
                     <div className="min-w-0"><CardTitle className="truncate text-base">{agent.name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">Gemini · {AREA_LEGADA[agent.area] ?? agent.area}</p></div>
-                    <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                      <Button size="icon" variant="ghost" aria-label="Editar assistente" onClick={() => setForm(agentToForm(agent))}><Pencil /></Button>
-                      <Button size="icon" variant="ghost" aria-label="Excluir assistente" disabled={remove.isPending} onClick={() => remove.mutate(agent.id)}><Trash2 /></Button>
-                    </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {(() => {
@@ -147,6 +126,14 @@ export function WhatsappAgentsSection() {
                 </Card>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setForm(emptyForm)}
+              className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border/60 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"><Plus /></span>
+              <span className="text-sm font-medium">Criar assistente</span>
+            </button>
           </div>
         )}
       </div>
@@ -158,11 +145,8 @@ export function WhatsappAgentsSection() {
         geminiConfigurado={geminiStatus.data ? geminiStatus.data.configured : true}
         salvando={save.isPending}
         onSalvar={(f) => save.mutate(f)}
-      />
-      <AgentCapturasDialog
-        agente={aberto}
-        onClose={() => setAberto(null)}
-        onEditar={() => { const ag = (agents.data ?? []).find((a) => a.id === aberto?.id); setAberto(null); if (ag) setForm(agentToForm(ag)); }}
+        onExcluir={(id) => remove.mutate(id)}
+        excluindo={remove.isPending}
       />
     </>
   );
