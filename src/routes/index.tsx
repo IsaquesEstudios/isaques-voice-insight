@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { translateError } from "@/lib/error-messages";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Alert as SecurityAlert } from "@/design-system/the-cozy-codex-533835";
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, MailCheck, X } from "lucide-react";
 
 import { getSupabaseBrowser } from "@/integrations/supabase/browser";
@@ -29,10 +30,83 @@ export const Route = createFileRoute("/")({
         content:
           "Acesse sua conta para gerenciar assistentes virtuais, números e chamadas.",
       },
+      { property: "og:title", content: "Entrar — Omniasyn" },
+      { property: "og:description", content: "Entre ou crie sua conta no Omniasyn com verificação de segurança." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LoginHomePage,
 });
+
+// A chave do site é pública. A validação do token acontece na autenticação externa.
+const TURNSTILE_SITE_KEY = "0x4AAAAAAF6ekOY6acrczNdm";
+type TurnstileApi = {
+  render: (container: HTMLElement, options: {
+    sitekey: string;
+    size: "flexible";
+    theme: "auto";
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+    "error-callback": () => void;
+  }) => string;
+  remove: (id: string) => void;
+};
+
+function AuthSecurityCheck({ onToken, onError }: {
+  onToken: (token: string) => void;
+  onError: (message: string) => void;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let disposed = false;
+    let widgetId: string | undefined;
+    const api = () => (window as Window & { turnstile?: TurnstileApi }).turnstile;
+    onToken("");
+    onError("");
+    const failed = () => {
+      if (disposed) return;
+      onToken("");
+      onError("Não foi possível concluir a verificação de segurança. Recarregue a página e tente novamente.");
+    };
+    const mount = () => {
+      const turnstile = api();
+      if (disposed || !container.current || !turnstile || widgetId !== undefined) return;
+      try {
+        widgetId = turnstile.render(container.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          size: "flexible",
+          theme: "auto",
+          callback: (token) => { if (!disposed) { onError(""); onToken(token); } },
+          "expired-callback": () => { if (!disposed) onToken(""); },
+          "error-callback": failed,
+        });
+      } catch { failed(); }
+    };
+    let script = document.querySelector<HTMLScriptElement>("script[data-omniasyn-turnstile]");
+    const isNew = !script;
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.dataset.omniasynTurnstile = "true";
+    }
+    script.addEventListener("load", mount);
+    script.addEventListener("error", failed);
+    if (isNew) document.head.appendChild(script);
+    mount();
+    const timeout = window.setTimeout(() => { if (!api()) failed(); }, 20000);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timeout);
+      script?.removeEventListener("load", mount);
+      script?.removeEventListener("error", failed);
+      if (widgetId !== undefined) api()?.remove(widgetId);
+    };
+  }, [onToken, onError]);
+  return <div ref={container} aria-label="Verificação de segurança" />;
+}
 
 function LoginHomePage() {
   const navigate = useNavigate();
@@ -50,6 +124,9 @@ function LoginHomePage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaError, setCaptchaError] = useState("");
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [sent, setSent] = useState(false);
   const [alert, setAlert] = useState<
     { type: "error" | "success"; message: string } | null
@@ -85,12 +162,14 @@ function LoginHomePage() {
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!captchaToken) return;
     setAlert(null);
     setLoading(true);
     try {
       const supabase = getSupabaseBrowser();
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
+        captchaToken,
       });
       if (error) throw error;
       setSent(true);
@@ -106,11 +185,14 @@ function LoginHomePage() {
       });
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaAttempt((value) => value + 1);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!captchaToken) return;
     setAlert(null);
 
     if (tab === "signup" && password !== confirmPassword) {
@@ -129,6 +211,7 @@ function LoginHomePage() {
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
+          options: { captchaToken },
         });
         if (error) throw error;
         setAlert({ type: "success", message: "Bem-vindo de volta!" });
@@ -139,6 +222,7 @@ function LoginHomePage() {
           password,
           options: {
             emailRedirectTo: window.location.origin,
+            captchaToken,
             data: {
               full_name: fullName.trim(),
               company: company.trim(),
@@ -175,6 +259,8 @@ function LoginHomePage() {
       });
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaAttempt((value) => value + 1);
     }
   };
 
@@ -188,7 +274,7 @@ function LoginHomePage() {
   }, [resendCooldown]);
 
   const handleResendConfirmation = async () => {
-    if (resendCooldown > 0) return;
+    if (resendCooldown > 0 || !captchaToken) return;
     setAlert(null);
     setLoading(true);
     try {
@@ -196,7 +282,7 @@ function LoginHomePage() {
       const { error } = await supabase.auth.resend({
         type: "signup",
         email: pendingEmail,
-        options: { emailRedirectTo: window.location.origin },
+        options: { emailRedirectTo: window.location.origin, captchaToken },
       });
       if (error) throw error;
       setResendCooldown(60);
@@ -211,41 +297,16 @@ function LoginHomePage() {
       });
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaAttempt((value) => value + 1);
     }
   };
 
-  const handleAlreadyConfirmed = async () => {
-    setAlert(null);
-    if (!password) {
-      setMode("auth");
-      setTabState("signin");
-      setEmail(pendingEmail);
-      setAlert({
-        type: "success",
-        message: "Digite sua senha para entrar e continuar a configuração.",
-      });
-      return;
-    }
-    setLoading(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: pendingEmail,
-        password,
-      });
-      if (error) throw error;
-      navigate({ to: "/dashboard", replace: true });
-    } catch (err) {
-      setAlert({
-        type: "error",
-        message: translateError(
-          err,
-          "Ainda não conseguimos confirmar seu e-mail. Clique no link que enviamos e tente novamente.",
-        ),
-      });
-    } finally {
-      setLoading(false);
-    }
+  const handleAlreadyConfirmed = () => {
+    setMode("auth");
+    setTabState("signin");
+    setEmail(pendingEmail);
+    setAlert({ type: "success", message: "Confirme a verificação de segurança e entre para continuar a configuração." });
   };
 
 
@@ -257,6 +318,17 @@ function LoginHomePage() {
       </div>
     );
   }
+
+  const securityCheck = (
+    <>
+      <AuthSecurityCheck
+        key={`${mode}-${tab}-${captchaAttempt}`}
+        onToken={setCaptchaToken}
+        onError={setCaptchaError}
+      />
+      {captchaError && <SecurityAlert variant="destructive" role="alert">{captchaError}</SecurityAlert>}
+    </>
+  );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -313,6 +385,7 @@ function LoginHomePage() {
                   Clique no link para ativar sua conta — verifique também a pasta de spam.
                 </p>
                 <div className="mt-6 space-y-2">
+                  {securityCheck}
                   <Button
                     type="button"
                     disabled={loading}
@@ -325,7 +398,7 @@ function LoginHomePage() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={loading || resendCooldown > 0}
+                    disabled={loading || resendCooldown > 0 || !captchaToken}
                     onClick={handleResendConfirmation}
                     className="w-full"
                   >
@@ -378,7 +451,8 @@ function LoginHomePage() {
                       expira em alguns minutos.
                     </p>
                   )}
-                  <Button type="submit" disabled={loading} className="w-full gap-2 shadow-glow">
+                  {securityCheck}
+                  <Button type="submit" disabled={loading || !captchaToken} className="w-full gap-2 shadow-glow">
                     {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                     Enviar link de recuperação
                   </Button>
@@ -525,9 +599,10 @@ function LoginHomePage() {
                   </div>
                 )}
 
+                {securityCheck}
                 <Button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !captchaToken}
                   className="w-full gap-2 shadow-glow"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
