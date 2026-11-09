@@ -56,7 +56,11 @@ export function AgentWizardDialog({
   geminiConfigurado,
   salvando,
   onSalvar,
+  onExcluir,
+  excluindo = false,
 }: {
+  onExcluir?: (id: string) => void;
+  excluindo?: boolean;
   form: FormState | null;
   setForm: React.Dispatch<React.SetStateAction<FormState | null>>;
   areasExistentes: string[];
@@ -275,6 +279,16 @@ export function AgentWizardDialog({
             </div>
           ) : null}
           <DialogFooter>
+            {form?.id && onExcluir ? (
+              <Button
+                variant="destructive"
+                className="sm:mr-auto"
+                disabled={excluindo}
+                onClick={() => { if (form.id && window.confirm(`Excluir o assistente "${form.name}"? Essa ação não pode ser desfeita.`)) onExcluir(form.id); }}
+              >
+                {excluindo ? <Loader2 className="animate-spin" /> : <Trash2 />}Excluir assistente
+              </Button>
+            ) : null}
             {etapa > 0 ? <Button variant="outline" onClick={() => setEtapa(etapa - 1)}>Voltar</Button> : <Button variant="outline" onClick={fechar}>Cancelar</Button>}
             {etapa < ETAPAS.length - 1 ? (
               <Button onClick={() => { const erro = validarEtapa(etapa); if (erro) return toast.error(erro); setEtapa(etapa + 1); }}>Próximo</Button>
