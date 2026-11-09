@@ -4,7 +4,7 @@ import { z } from "zod";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { LivekitAgentsSection } from "@/components/assistants/livekit-agents-section";
 import { WhatsappAgentsSection } from "@/components/assistants/whatsapp-agents-section";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/assistentes")({
   validateSearch: (search) =>
@@ -48,9 +48,6 @@ function AssistentesPage() {
           onValueChange={(v) => navigate({ search: { aba: v as "voz" | "whatsapp" } })}
         >
           {/* Aba de voz (Agentes Omniasyn) oculta temporariamente */}
-          <TabsList>
-            <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
-          </TabsList>
           {false && aba === "voz" && (
             <TabsContent value="voz" className="mt-6">
               <LivekitAgentsSection />
