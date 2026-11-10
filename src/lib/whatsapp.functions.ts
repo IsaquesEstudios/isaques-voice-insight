@@ -414,6 +414,10 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
         { user_id: context.userId, waba_id: wabaId, access_token: token },
         { onConflict: "user_id,waba_id" }
       );
+      {
+        const { garantirModeloNotificacao } = await import("./whatsapp-modelo-notificacao.server");
+        await garantirModeloNotificacao(token, wabaId);
+      }
 
       const { error } = await supabaseAdmin.from("whatsapp_numeros").upsert(
         lista.map((n) => ({
@@ -705,6 +709,10 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
       { onConflict: "user_id,waba_id" }
     );
     if (contaError) throw new Error(contaError.message);
+    {
+      const { garantirModeloNotificacao } = await import("./whatsapp-modelo-notificacao.server");
+      await garantirModeloNotificacao(accessToken, wabaId);
+    }
 
     type NumeroMeta = {
       id: string;

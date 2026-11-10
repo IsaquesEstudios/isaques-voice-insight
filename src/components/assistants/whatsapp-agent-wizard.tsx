@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, Plus, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { assistirPromptAgente } from "@/lib/whatsapp-ai.functions";
+import { statusModeloNotificacao } from "@/lib/whatsapp-modelo-notificacao.functions";
 
 export type FormState = {
   id: string | null;
@@ -80,6 +81,16 @@ export function AgentWizardDialog({
   const [gerarAberto, setGerarAberto] = useState(false);
   const [negocio, setNegocio] = useState({ empresa: "", oferta: "", publico: "", horario: "", precos: "", regras: "", objetivo: "" });
   const assistir = useServerFn(assistirPromptAgente);
+  const consultarModelo = useServerFn(statusModeloNotificacao);
+  const [modelo, setModelo] = useState<string | null>(null);
+  const [checandoModelo, setChecandoModelo] = useState(false);
+  const aberto = form !== null;
+  const verificarModelo = async () => {
+    setChecandoModelo(true);
+    try { setModelo((await consultarModelo()).status); } catch { setModelo("ERRO"); } finally { setChecandoModelo(false); }
+  };
+  useEffect(() => { if (aberto && modelo !== "APPROVED") void verificarModelo(); }, [aberto]);
+  const modeloAprovado = modelo === "APPROVED";
   const [carregandoIa, setCarregandoIa] = useState<"melhorar" | "gerar" | null>(null);
 
   const fechar = () => {
@@ -229,9 +240,17 @@ export function AgentWizardDialog({
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <Label htmlFor="notificar-whatsapp">Notificar por WhatsApp</Label>
-                        <p className="mt-1 text-xs text-muted-foreground">Quando o cliente responder todas as perguntas do script, enviamos os dados coletados para os números abaixo. Se a IA não souber responder ou o cliente pedir um atendente, enviamos o telefone dele e um resumo do que houve na conversa. <span className="font-semibold text-destructive">Pela regra da Meta, o número que recebe precisa ter conversado com o seu número de atendimento nas últimas 24h.</span></p>
+                        <p className="mt-1 text-xs text-muted-foreground">Quando o cliente responder todas as perguntas do script, enviamos os dados coletados para os números abaixo. Se a IA não souber responder ou o cliente pedir um atendente, enviamos o telefone dele e um resumo do que houve na conversa. </p>
+                        {!modeloAprovado ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2" role="status">
+                            <span className="text-xs font-semibold text-destructive">
+                              {modelo === "SEM_CONTA" ? "Conecte um número de WhatsApp para liberar esta opção." : modelo === "REJECTED" ? "A Meta recusou o modelo de notificação." : modelo === "ERRO" ? "Não foi possível enviar o modelo de notificação para a Meta." : "Aguardando a Meta aprovar o modelo de notificação."}
+                            </span>
+                            <Button type="button" variant="outline" size="sm" disabled={checandoModelo} onClick={() => void verificarModelo()}>{checandoModelo ? <Loader2 className="animate-spin" /> : null}Atualizar</Button>
+                          </div>
+                        ) : null}
                       </div>
-                      <Switch id="notificar-whatsapp" checked={form.notificarWhatsapp} onCheckedChange={(notificarWhatsapp) => setForm({ ...form, notificarWhatsapp, notificarWhatsappNumeros: notificarWhatsapp && form.notificarWhatsappNumeros.length === 0 ? [""] : form.notificarWhatsappNumeros })} />
+                      <Switch id="notificar-whatsapp" disabled={!modeloAprovado} checked={form.notificarWhatsapp} onCheckedChange={(notificarWhatsapp) => setForm({ ...form, notificarWhatsapp, notificarWhatsappNumeros: notificarWhatsapp && form.notificarWhatsappNumeros.length === 0 ? [""] : form.notificarWhatsappNumeros })} />
                     </div>
                     {form.notificarWhatsapp ? (
                       <div className="mt-3 grid gap-2">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atendimentoCompleto, emailValido, montarMensagem, normalizarNumero } from "./notificacoes-atendimento";
+import { dividirDetalhes, limparVariavel, atendimentoCompleto, emailValido, montarMensagem, normalizarNumero } from "./notificacoes-atendimento";
 
 describe("notificações de atendimento", () => {
   it("só considera completo quando todos os campos têm valor", () => {
@@ -20,5 +20,20 @@ describe("notificações de atendimento", () => {
     const m = montarMensagem({ tipo: "transbordo", agente: "Ana", clienteNome: "Luan", clienteTelefone: "5511920141737", resumo: "Quer falar com gerente." });
     expect(m.texto).toContain("+5511920141737");
     expect(m.texto).toContain("Quer falar com gerente.");
+  });
+});
+
+describe("modelo de notificação", () => {
+  it("detalhes longos viram partes de até 950 caracteres", () => {
+    const partes = dividirDetalhes("palavra ".repeat(300).trim());
+    expect(partes.length).toBe(3);
+    expect(partes.every((p) => p.length <= 950)).toBe(true);
+    expect(partes[0].startsWith("(Parte 1/3)")).toBe(true);
+  });
+  it("detalhes curtos seguem em uma mensagem", () => {
+    expect(dividirDetalhes("ok")).toEqual(["ok"]);
+  });
+  it("remove quebras de linha das variáveis", () => {
+    expect(limparVariavel("a\nb")).toBe("a | b");
   });
 });
