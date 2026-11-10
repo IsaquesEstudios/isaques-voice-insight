@@ -309,6 +309,19 @@ async function responderComIa(input: {
       if (r.error) {
         await chatDb.from("whatsapp_ai_conversation_controls").upsert(base);
       }
+      const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
+      await notificarAtendimento(chatDb, {
+        tipo: "transbordo",
+        userId: input.userId,
+        agentId: input.agentId,
+        conversationId: input.conversationId,
+        contactWaId: input.contactWaId,
+        phoneNumberId: input.phoneNumberId,
+        accessToken: account.access_token,
+        apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
+        historico: ordered,
+        motivo: redirecionar,
+      });
       return;
     }
 
@@ -350,6 +363,18 @@ async function responderComIa(input: {
             agenteNome: cfg?.name ?? null,
             conversaId: input.conversationId,
             dados,
+          });
+          const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
+          await notificarAtendimento(chatDb, {
+            tipo: "completo",
+            userId: input.userId,
+            agentId: input.agentId,
+            conversationId: input.conversationId,
+            contactWaId: input.contactWaId,
+            phoneNumberId: input.phoneNumberId,
+            accessToken: account.access_token,
+            apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
+            historico: ordered,
           });
         }
       }

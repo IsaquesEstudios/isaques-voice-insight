@@ -9,6 +9,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { deleteWhatsappAiAgent, getGeminiCredentialStatus, listWhatsappAiAgents, saveWhatsappAiAgent } from "@/lib/whatsapp-ai.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
+import { getEmailDestino } from "@/lib/emails-notificacoes.functions";
+import { emailValido, normalizarNumero } from "@/lib/notificacoes-atendimento";
+
+function validarNumeros(lista: string[]) {
+  return lista.filter((v) => v.trim()).map((v) => {
+    const n = normalizarNumero(v);
+    if (!n) throw new Error(`Número de WhatsApp inválido: ${v}`);
+    return n;
+  });
+}
+function validarEmails(lista: string[]) {
+  return lista.map((v) => v.trim()).filter(Boolean).map((v) => {
+    if (!emailValido(v)) throw new Error(`E-mail inválido: ${v}`);
+    return v;
+  });
+}
 import { AgentWizardDialog, type FormState } from "@/components/assistants/whatsapp-agent-wizard";
 
 
@@ -32,6 +48,10 @@ const emptyForm: FormState = {
   quandoRedirecionar: "",
   retornoAusencia: false,
   retornoHoras: [],
+  notificarWhatsapp: false,
+  notificarWhatsappNumeros: [],
+  notificarEmail: false,
+  notificarEmails: [],
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -54,6 +74,10 @@ function agentToForm(agent: Agent): FormState {
     quandoRedirecionar: (agent as { quando_redirecionar?: string | null }).quando_redirecionar ?? "",
     retornoAusencia: (agent as { retorno_ausencia?: boolean | null }).retorno_ausencia === true,
     retornoHoras: Array.isArray((agent as { retorno_horas?: unknown }).retorno_horas) ? ((agent as unknown as { retorno_horas: number[] }).retorno_horas).map(String) : [],
+    notificarWhatsapp: (agent as { notificar_whatsapp?: boolean | null }).notificar_whatsapp === true,
+    notificarWhatsappNumeros: (agent as { notificar_whatsapp_numeros?: string[] | null }).notificar_whatsapp_numeros ?? [],
+    notificarEmail: (agent as { notificar_email?: boolean | null }).notificar_email === true,
+    notificarEmails: (agent as { notificar_emails?: string[] | null }).notificar_emails ?? [],
   };
 }
 
@@ -65,12 +89,14 @@ export function WhatsappAgentsSection() {
   const removeAgent = useServerFn(deleteWhatsappAiAgent);
   const getCredentialStatus = useServerFn(getGeminiCredentialStatus);
   const [form, setForm] = useState<FormState | null>(null);
+  const getDestino = useServerFn(getEmailDestino);
+  const destino = useQuery({ queryKey: ["email-destino"], queryFn: () => getDestino() });
 
   const agents = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listAgents() });
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24) } }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails) } }),
     onSuccess: () => {
       toast.success("Assistente salvo.");
       setForm(null);
@@ -139,6 +165,7 @@ export function WhatsappAgentsSection() {
       </div>
 
       <AgentWizardDialog
+        emailConta={destino.data?.email}
         form={form}
         setForm={setForm}
         areasExistentes={(agents.data ?? []).map((a) => AREA_LEGADA[a.area] ?? a.area)}

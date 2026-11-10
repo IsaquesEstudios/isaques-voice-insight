@@ -31,6 +31,10 @@ export type FormState = {
   quandoRedirecionar: string;
   retornoAusencia: boolean;
   retornoHoras: string[];
+  notificarWhatsapp: boolean;
+  notificarWhatsappNumeros: string[];
+  notificarEmail: boolean;
+  notificarEmails: string[];
 };
 
 const ETAPAS = ["Identidade", "Opções", "Captura", "Inteligência"];
@@ -58,7 +62,9 @@ export function AgentWizardDialog({
   onSalvar,
   onExcluir,
   excluindo = false,
+  emailConta,
 }: {
+  emailConta?: string;
   onExcluir?: (id: string) => void;
   excluindo?: boolean;
   form: FormState | null;
@@ -216,6 +222,46 @@ export function AgentWizardDialog({
                           </div>
                         ))}
                         <Button type="button" variant="outline" size="icon" aria-label="Adicionar horário" title="Adicionar horário" onClick={() => setForm({ ...form, retornoHoras: [...form.retornoHoras, ""] })}><Plus /></Button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <Label htmlFor="notificar-whatsapp">Notificar por WhatsApp</Label>
+                        <p className="mt-1 text-xs text-muted-foreground">Quando o cliente responder todas as perguntas do script, enviamos os dados coletados para os números abaixo. Se a IA não souber responder ou o cliente pedir um atendente, enviamos o telefone dele e um resumo do que houve na conversa. <span className="font-semibold text-destructive">Pela regra da Meta, o número que recebe precisa ter conversado com o seu número de atendimento nas últimas 24h.</span></p>
+                      </div>
+                      <Switch id="notificar-whatsapp" checked={form.notificarWhatsapp} onCheckedChange={(notificarWhatsapp) => setForm({ ...form, notificarWhatsapp, notificarWhatsappNumeros: notificarWhatsapp && form.notificarWhatsappNumeros.length === 0 ? [""] : form.notificarWhatsappNumeros })} />
+                    </div>
+                    {form.notificarWhatsapp ? (
+                      <div className="mt-3 grid gap-2">
+                        {form.notificarWhatsappNumeros.map((v, i) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <Input type="tel" className="max-w-xs" value={v} placeholder="Ex.: (11) 99999-9999" aria-label={`Número de WhatsApp ${i + 1}`} onChange={(e) => { const l = [...form.notificarWhatsappNumeros]; l[i] = e.target.value; setForm({ ...form, notificarWhatsappNumeros: l }); }} />
+                            <Button type="button" variant="ghost" size="icon" aria-label="Remover" title="Remover" onClick={() => setForm({ ...form, notificarWhatsappNumeros: form.notificarWhatsappNumeros.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                          </div>
+                        ))}
+                        <Button type="button" variant="outline" size="icon" aria-label="Adicionar número" title="Adicionar número" onClick={() => setForm({ ...form, notificarWhatsappNumeros: [...form.notificarWhatsappNumeros, ""] })}><Plus /></Button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <Label htmlFor="notificar-email">Notificar por e-mail</Label>
+                        <p className="mt-1 text-xs text-muted-foreground">Mesma regra do WhatsApp, enviada para os e-mails abaixo. O primeiro vem com o e-mail da sua conta e pode ser alterado.</p>
+                      </div>
+                      <Switch id="notificar-email" checked={form.notificarEmail} onCheckedChange={(notificarEmail) => setForm({ ...form, notificarEmail, notificarEmails: notificarEmail && form.notificarEmails.length === 0 ? [emailConta ?? ""] : form.notificarEmails })} />
+                    </div>
+                    {form.notificarEmail ? (
+                      <div className="mt-3 grid gap-2">
+                        {form.notificarEmails.map((v, i) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <Input type="email" className="max-w-xs" value={v} placeholder="nome@empresa.com" aria-label={`E-mail ${i + 1}`} onChange={(e) => { const l = [...form.notificarEmails]; l[i] = e.target.value; setForm({ ...form, notificarEmails: l }); }} />
+                            <Button type="button" variant="ghost" size="icon" aria-label="Remover" title="Remover" onClick={() => setForm({ ...form, notificarEmails: form.notificarEmails.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                          </div>
+                        ))}
+                        <Button type="button" variant="outline" size="icon" aria-label="Adicionar e-mail" title="Adicionar e-mail" onClick={() => setForm({ ...form, notificarEmails: [...form.notificarEmails, ""] })}><Plus /></Button>
                       </div>
                     ) : null}
                   </div>
