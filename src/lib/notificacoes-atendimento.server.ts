@@ -1,4 +1,4 @@
-import { atendimentoCompleto, montarMensagem, type TipoNotificacao } from "./notificacoes-atendimento";
+import { atendimentoCompleto, detalhesNotificacao, dividirDetalhes, limparVariavel, montarMensagem, MODELO_NOTIFICACAO_IDIOMA, MODELO_NOTIFICACAO_NOME, type TipoNotificacao } from "./notificacoes-atendimento";
 
 type ChatDb = typeof import("@/integrations/supabase/chat-db.server").chatDb;
 type Msg = { direcao: string; texto: string | null };
@@ -94,13 +94,26 @@ export async function notificarAtendimento(
       resumo,
     });
 
+    void texto;
+    const nome = limparVariavel(conv?.contato_nome?.trim() || "Não informado");
+    const telefone = `+${input.contactWaId}`;
+    const partes = dividirDetalhes(detalhesNotificacao({ tipo: input.tipo, agente: cfg.name ?? "assistente", dados: conv?.dados_capturados ?? {}, resumo }));
     for (const to of numeros) {
-      const r = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${input.accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: texto } }),
-      });
-      if (!r.ok) console.error("notificacao whatsapp", to, r.status, await r.text().catch(() => ""));
+      for (const detalhes of partes) {
+        const r = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${input.accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messaging_product: "whatsapp", to, type: "template",
+            template: {
+              name: MODELO_NOTIFICACAO_NOME,
+              language: { code: MODELO_NOTIFICACAO_IDIOMA },
+              components: [{ type: "body", parameters: [nome, telefone, detalhes].map((text) => ({ type: "text", text })) }],
+            },
+          }),
+        });
+        if (!r.ok) console.error("notificacao whatsapp", to, r.status, await r.text().catch(() => ""));
+      }
     }
     if (emails.length) {
       // Envio por e-mail depende do domínio de e-mail do app estar configurado.

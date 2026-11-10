@@ -22,3 +22,19 @@ describe("notificações de atendimento", () => {
     expect(m.texto).toContain("Quer falar com gerente.");
   });
 });
+
+import { dividirDetalhes, limparVariavel } from "./notificacoes-atendimento";
+describe("modelo de notificação", () => {
+  test("detalhes longos viram partes de até 950 caracteres", () => {
+    const partes = dividirDetalhes("palavra ".repeat(300).trim());
+    expect(partes.length).toBe(3);
+    expect(partes.every((p) => p.length <= 950)).toBe(true);
+    expect(partes[0].startsWith("(Parte 1/3)")).toBe(true);
+  });
+  test("detalhes curtos seguem em uma mensagem", () => {
+    expect(dividirDetalhes("ok")).toEqual(["ok"]);
+  });
+  test("remove quebras de linha das variáveis", () => {
+    expect(limparVariavel("a\nb")).toBe("a | b");
+  });
+});

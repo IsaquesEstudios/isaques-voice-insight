@@ -46,3 +46,40 @@ export function montarMensagem(input: {
     texto: [`⚠️ *${quem} precisa de atendimento humano*`, "", `Telefone: ${tel}`, `Atendente: ${input.agente}`, "", "*O que aconteceu:*", input.resumo?.trim() || "O cliente pediu para falar com uma pessoa."].join("\n"),
   };
 }
+
+/* ---- Modelo de notificação aprovado pela Meta (envio a qualquer hora) ---- */
+
+export const MODELO_NOTIFICACAO_NOME = "omniasyn_notificacao_atendimento";
+export const MODELO_NOTIFICACAO_IDIOMA = "pt_BR";
+export const MODELO_NOTIFICACAO_CORPO =
+  "🔔 *Notificação de Atendimento — Omniasyn*\n\n*Cliente:* {{1}}\n*Telefone:* {{2}}\n*Detalhes:*\n{{3}}\n\nMensagem automática do seu assistente virtual.";
+export const LIMITE_DETALHES = 950;
+
+/** A Meta não aceita quebras de linha nem espaços longos dentro das variáveis. */
+export function limparVariavel(texto: string): string {
+  return texto.replace(/[\r\n\t]+/g, " | ").replace(/ {4,}/g, "   ").replace(/( \| )+/g, " | ").trim();
+}
+
+export function detalhesNotificacao(input: { tipo: TipoNotificacao; agente: string; dados?: Record<string, string>; resumo?: string }): string {
+  if (input.tipo === "completo") {
+    const itens = Object.entries(input.dados ?? {}).filter(([, v]) => v?.trim()).map(([k, v]) => `${k}: ${v.trim()}`);
+    return limparVariavel(`Atendimento concluído pelo ${input.agente}. ${itens.join(" | ")}`);
+  }
+  return limparVariavel(`Precisa de atendimento humano (${input.agente}). ${input.resumo?.trim() || "O cliente pediu para falar com uma pessoa."}`);
+}
+
+/** Divide os detalhes em partes de até LIMITE_DETALHES, cortando em espaço quando possível. */
+export function dividirDetalhes(texto: string, limite = LIMITE_DETALHES): string[] {
+  if (texto.length <= limite) return [texto];
+  const partes: string[] = [];
+  let resto = texto;
+  const reserva = 12; // espaço para "(Parte 1/2) "
+  while (resto.length > 0) {
+    if (resto.length <= limite - reserva) { partes.push(resto); break; }
+    let corte = resto.lastIndexOf(" ", limite - reserva);
+    if (corte < (limite - reserva) / 2) corte = limite - reserva;
+    partes.push(resto.slice(0, corte).trim());
+    resto = resto.slice(corte).trim();
+  }
+  return partes.map((p, i) => `(Parte ${i + 1}/${partes.length}) ${p}`);
+}
