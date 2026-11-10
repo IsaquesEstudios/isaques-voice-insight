@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, AlertTriangle, Store, CheckCircle2, Hash, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Store, CheckCircle2, Hash, Loader2, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -26,6 +26,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ativarNumeroWhatsapp,
@@ -101,7 +104,36 @@ function carregarSdkMeta(appId: string) {
   });
 }
 
+type NumeroLinha = {
+  status?: string | null;
+  verification_status?: string | null;
+  whatsapp_ai_agent_id?: string | null;
+};
+
+function etapasDe(n: NumeroLinha) {
+  const conectado = n.status === "conectado";
+  const verificado = conectado || n.verification_status === "VERIFIED";
+  return [
+    { titulo: "Conectado à Meta", feito: true },
+    { titulo: "Propriedade verificada", feito: verificado },
+    { titulo: "Configuração finalizada", feito: conectado },
+    { titulo: "Assistente de IA", feito: Boolean(n.whatsapp_ai_agent_id) },
+  ];
+}
+
+function StatusNumero({ n }: { n: NumeroLinha }) {
+  if (n.status === "conectado") {
+    return n.whatsapp_ai_agent_id ? (
+      <Badge className="border-transparent bg-success text-success-foreground hover:bg-success"><CheckCircle2 className="mr-1 h-3 w-3" />Conectado</Badge>
+    ) : (
+      <Badge title="Existem conexões pendentes." className="cursor-help border-transparent bg-warning text-warning-foreground hover:bg-warning"><AlertCircle className="mr-1 h-3 w-3" />Conectado</Badge>
+    );
+  }
+  return <Badge variant="secondary">{n.status === "offline" ? "Offline" : "Pendente"}</Badge>;
+}
+
 function WhatsappNumerosPage() {
+  const [selecionado, setSelecionado] = useState<string | null>(null);
   const [perfilNumero, setPerfilNumero] = useState<{ id: string; titulo: string } | null>(null);
   const queryClient = useQueryClient();
   const carregarConfig = useServerFn(obterConfigWhatsapp);
@@ -377,6 +409,7 @@ function WhatsappNumerosPage() {
   }
 
   const lista = numeros.data ?? [];
+  const atual = selecionado ? lista.find((n) => n.id === selecionado) ?? null : null;
   const ocupado = abrindo || conectarMutation.isPending;
 
   const verificacaoAtual = verificando
@@ -449,137 +482,161 @@ function WhatsappNumerosPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4">
-            {lista.map((n) => (
-              <Card key={n.id} className="border-border/60 bg-card/70">
-                <CardHeader className="flex flex-row items-start justify-between gap-4">
-                  <div>
-                    <CardTitle className="text-base">
-                      {n.nome?.trim() || n.display_phone_number || n.phone_number_id}
-                    </CardTitle>
-                    <CardDescription>
-                      {n.nome ? `${n.display_phone_number ?? n.phone_number_id} · ` : ""}{n.verified_name ?? "Conta comercial"}
-                    </CardDescription>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <Button variant="ghost" size="icon" aria-label="Editar nome do número" title="Editar nome do número" onClick={() => setEdicaoNome({ id: n.id, nome: n.nome ?? "" })}><Pencil className="h-4 w-4" /></Button>
-                    {n.status === "conectado" ? (
-                      n.whatsapp_ai_agent_id ? (
-                        <Badge className="border-transparent bg-success text-success-foreground hover:bg-success">
-                          <CheckCircle2 className="mr-1 h-3 w-3" />Conectado
-                        </Badge>
-                      ) : (
-                        <Badge title="Existem conexões pendentes." className="cursor-help border-transparent bg-warning text-warning-foreground hover:bg-warning">
-                          <AlertCircle className="mr-1 h-3 w-3" />Conectado
-                        </Badge>
-                      )
-                    ) : (
-                      <Badge variant="secondary">{n.status === "offline" ? "Offline" : "Pendente"}</Badge>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Remover número"
-                      disabled={removerMutation.isPending}
-                      onClick={() => setExcluindo({ id: n.id, nome: n.nome?.trim() || n.display_phone_number || n.phone_number_id })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="border-t border-border/60 pt-4">
-                  {(() => {
-                    const conectado = n.status === "conectado";
-                    const verificado = conectado || n.verification_status === "VERIFIED";
-                    const etapas = [
-                      { titulo: "Conectado à Meta", feito: true },
-                      { titulo: "Propriedade verificada", feito: verificado },
-                      { titulo: "Configuração finalizada", feito: conectado },
-                      { titulo: "Assistente de IA", feito: Boolean(n.whatsapp_ai_agent_id) },
-                    ];
-                    const atual = etapas.findIndex((e) => !e.feito);
-                    return (
-                      <>
-                      <p className="mb-2 text-sm font-medium text-foreground">Conexões com o seu agente</p>
-                      <ol className="mb-4 grid gap-2 sm:grid-cols-4">
-                        {etapas.map((e, i) => (
-                          <li key={e.titulo} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${e.feito ? "border-success/60 bg-success/10 text-foreground" : "border-warning/70 bg-warning/10 text-warning"}`}>
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground"}`}>
-                              {e.feito ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
-                            </span>
-                            <span>{e.titulo}{!e.feito && i === atual ? " · próximo passo" : ""}</span>
-                          </li>
-                        ))}
-                      </ol>
-                      </>
-                    );
-                  })()}
-                  {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
-                    <Alert className="mb-4">
-                      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                        <span>Passo 2: confirme que o número é seu com um código por SMS ou ligação.</span>
-                        <Button size="sm" onClick={() => { setVerificando(n.phone_number_id); setCodigo(""); }}>Verificar número</Button>
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-                  {n.status !== "conectado" && n.verification_status === "VERIFIED" ? (
-                    <Alert className="mb-4">
-                      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                        <span>
-                          {(bloqueadoAte[n.phone_number_id] ?? 0) > Date.now()
-                            ? `A Meta pausou as tentativas deste número. Tente de novo depois das ${new Date(bloqueadoAte[n.phone_number_id]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
-                            : "Passo 3: número verificado. Crie um PIN de 6 dígitos para concluir a configuração."}
-                        </span>
-                        <Button size="sm" disabled={finalizarMutation.isPending || (bloqueadoAte[n.phone_number_id] ?? 0) > Date.now()} onClick={() => { setCriarPin(n.phone_number_id); setNovoPin(""); }}>
-                          {finalizarMutation.isPending && finalizarMutation.variables?.phoneNumberId === n.phone_number_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-                          Criar PIN e finalizar
-                        </Button>
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-                  {n.status === "conectado" ? (
-                    <div className="mb-4 flex flex-wrap justify-end gap-2">
-                      <Button size="sm" onClick={() => setPerfilNumero({ id: n.id, titulo: n.nome?.trim() || n.display_phone_number || n.phone_number_id })}>
-                        <Store className="mr-2 h-4 w-4" />Editar perfil do WhatsApp
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => { setTrocaPin(n.phone_number_id); setNovoPin(""); }}>
-                        <ShieldCheck className="mr-2 h-4 w-4" />Criar ou trocar PIN
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => { setVerifEnvio(n.phone_number_id); verifEnvioMutation.mutate(n.phone_number_id); }}>
-                        <ShieldCheck className="mr-2 h-4 w-4" />Verificar envio
-                      </Button>
-                    </div>
-                  ) : null}
-                  <div className="space-y-1.5">
-                    <Label className={n.whatsapp_ai_agent_id ? "text-success" : "text-warning"}>Vincular assistente de IA</Label>
-                    <Select
-                      value={n.whatsapp_ai_agent_id ?? "sem-ia"}
-                      onValueChange={(value) =>
-                        vincularMutation.mutate({
-                          numberId: n.id,
-                          agentId: value === "sem-ia" ? null : value,
-                        })
-                      }
-                      disabled={vincularMutation.isPending}
-                    >
-                      <SelectTrigger className={n.whatsapp_ai_agent_id ? "border-success text-success" : "border-warning text-warning"}><SelectValue placeholder="Selecionar assistente" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="sem-ia">Sem atendimento por IA</SelectItem>
-                        {(assistentes.data ?? []).map((agent) => (
-                          <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {(assistentes.data ?? []).length === 0 ? (
-                      <p className="text-xs text-muted-foreground">Crie um assistente na página Assistente de IA para ativar respostas automáticas.</p>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Número</TableHead>
+                  <TableHead>Conta comercial</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Atendente de IA</TableHead>
+                  <TableHead>Configuração</TableHead>
+                  <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {lista.map((n) => {
+                  const titulo = n.nome?.trim() || n.display_phone_number || n.phone_number_id;
+                  const feitos = etapasDe(n).filter((e) => e.feito).length;
+                  const agente = (assistentes.data ?? []).find((a) => a.id === n.whatsapp_ai_agent_id);
+                  return (
+                    <TableRow key={n.id} className="cursor-pointer" onClick={() => setSelecionado(n.id)}>
+                      <TableCell>
+                        <p className="font-medium text-foreground">{titulo}</p>
+                        {n.nome ? <p className="text-xs text-muted-foreground">{n.display_phone_number ?? n.phone_number_id}</p> : null}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{n.verified_name ?? "Conta comercial"}</TableCell>
+                      <TableCell><StatusNumero n={n} /></TableCell>
+                      <TableCell className={agente ? "text-foreground" : "text-warning"}>{agente?.name ?? "Sem atendente"}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-1">
+                            {[0, 1, 2, 3].map((i) => (
+                              <span key={i} className={`h-4 w-1.5 rounded-sm ${i < feitos ? "bg-success" : "bg-muted"}`} />
+                            ))}
+                          </div>
+                          <span className="text-xs text-muted-foreground">{feitos}/4</span>
+                        </div>
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" aria-label="Mais opções" title="Mais opções"><MoreHorizontal className="h-4 w-4" /></Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setSelecionado(n.id)}>Ver detalhes</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setEdicaoNome({ id: n.id, nome: n.nome ?? "" })}><Pencil className="mr-2 h-4 w-4" />Editar nome</DropdownMenuItem>
+                            {n.status === "conectado" ? (
+                              <>
+                                <DropdownMenuItem onClick={() => setPerfilNumero({ id: n.id, titulo })}><Store className="mr-2 h-4 w-4" />Perfil do WhatsApp</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { setTrocaPin(n.phone_number_id); setNovoPin(""); }}><ShieldCheck className="mr-2 h-4 w-4" />Criar ou trocar PIN</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { setVerifEnvio(n.phone_number_id); verifEnvioMutation.mutate(n.phone_number_id); }}><ShieldCheck className="mr-2 h-4 w-4" />Verificar envio</DropdownMenuItem>
+                              </>
+                            ) : null}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive" onClick={() => setExcluindo({ id: n.id, nome: titulo })}><Trash2 className="mr-2 h-4 w-4" />Excluir número</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>
+
+      <Sheet open={Boolean(atual)} onOpenChange={(aberto) => { if (!aberto) setSelecionado(null); }}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          {atual ? (() => {
+            const n = atual;
+            const titulo = n.nome?.trim() || n.display_phone_number || n.phone_number_id;
+            const etapas = etapasDe(n);
+            const proximo = etapas.findIndex((e) => !e.feito);
+            return (
+              <div className="flex flex-col gap-6">
+                <SheetHeader>
+                  <SheetTitle>{titulo}</SheetTitle>
+                  <SheetDescription>{n.display_phone_number ?? n.phone_number_id} · {n.verified_name ?? "Conta comercial"}</SheetDescription>
+                  <div><StatusNumero n={n} /></div>
+                </SheetHeader>
+
+                {n.status === "conectado" ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => setPerfilNumero({ id: n.id, titulo })}><Store className="mr-2 h-4 w-4" />Perfil do WhatsApp</Button>
+                    <Button variant="outline" size="sm" onClick={() => { setTrocaPin(n.phone_number_id); setNovoPin(""); }}><ShieldCheck className="mr-2 h-4 w-4" />PIN</Button>
+                    <Button variant="outline" size="sm" onClick={() => { setVerifEnvio(n.phone_number_id); verifEnvioMutation.mutate(n.phone_number_id); }}><ShieldCheck className="mr-2 h-4 w-4" />Verificar envio</Button>
+                  </div>
+                ) : null}
+
+                <section className="space-y-2">
+                  <p className="text-sm font-medium text-foreground">Conexões com o seu agente</p>
+                  <ol className="grid gap-2">
+                    {etapas.map((e, i) => (
+                      <li key={e.titulo} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${e.feito ? "border-success/60 bg-success/10 text-foreground" : "border-warning/70 bg-warning/10 text-warning"}`}>
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground"}`}>
+                          {e.feito ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
+                        </span>
+                        <span>{e.titulo}{!e.feito && i === proximo ? " · próximo passo" : ""}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+
+                {n.status !== "conectado" && n.verification_status !== "VERIFIED" ? (
+                  <Alert>
+                    <AlertDescription className="flex flex-col gap-3">
+                      <span>Passo 2: confirme que o número é seu com um código por SMS ou ligação.</span>
+                      <Button size="sm" className="w-fit" onClick={() => { setVerificando(n.phone_number_id); setCodigo(""); }}>Verificar número</Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {n.status !== "conectado" && n.verification_status === "VERIFIED" ? (
+                  <Alert>
+                    <AlertDescription className="flex flex-col gap-3">
+                      <span>
+                        {(bloqueadoAte[n.phone_number_id] ?? 0) > Date.now()
+                          ? `A Meta pausou as tentativas deste número. Tente de novo depois das ${new Date(bloqueadoAte[n.phone_number_id]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
+                          : "Passo 3: número verificado. Crie um PIN de 6 dígitos para concluir a configuração."}
+                      </span>
+                      <Button size="sm" className="w-fit" disabled={finalizarMutation.isPending || (bloqueadoAte[n.phone_number_id] ?? 0) > Date.now()} onClick={() => { setCriarPin(n.phone_number_id); setNovoPin(""); }}>
+                        {finalizarMutation.isPending && finalizarMutation.variables?.phoneNumberId === n.phone_number_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                        Criar PIN e finalizar
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+
+                <section className="space-y-1.5">
+                  <Label htmlFor="vincular-ia" className={n.whatsapp_ai_agent_id ? "text-success" : "text-warning"}>Vincular assistente de IA</Label>
+                  <Select
+                    value={n.whatsapp_ai_agent_id ?? "sem-ia"}
+                    onValueChange={(value) => vincularMutation.mutate({ numberId: n.id, agentId: value === "sem-ia" ? null : value })}
+                    disabled={vincularMutation.isPending}
+                  >
+                    <SelectTrigger id="vincular-ia" className={n.whatsapp_ai_agent_id ? "border-success text-success" : "border-warning text-warning"}><SelectValue placeholder="Selecionar assistente" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sem-ia">Sem atendimento por IA</SelectItem>
+                      {(assistentes.data ?? []).map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {(assistentes.data ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Crie um assistente na página Assistente de IA para ativar respostas automáticas.</p>
+                  ) : null}
+                </section>
+
+                <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                  <Button variant="outline" size="sm" onClick={() => setEdicaoNome({ id: n.id, nome: n.nome ?? "" })}><Pencil className="mr-2 h-4 w-4" />Editar nome</Button>
+                  <Button variant="destructive" size="sm" disabled={removerMutation.isPending} onClick={() => setExcluindo({ id: n.id, nome: titulo })}><Trash2 className="mr-2 h-4 w-4" />Excluir número</Button>
+                </div>
+              </div>
+            );
+          })() : null}
+        </SheetContent>
+      </Sheet>
 
       <PerfilWhatsappDialog numero={perfilNumero} onClose={() => setPerfilNumero(null)} />
       <Dialog open={Boolean(verifEnvio)} onOpenChange={(aberto) => { if (!aberto) setVerifEnvio(null); }}>
