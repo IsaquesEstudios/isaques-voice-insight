@@ -127,7 +127,8 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       if (r.error && /assuntos/i.test(r.error.message ?? "") && data.assuntos.length)
         throw new Error("Para usar os assuntos, rode no banco externo o SQL docs/migrations/20261111_assuntos_ia.sql.");
     }
-    let { error } = await gravar({ ...record, ...notif, retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
+    let { error } = await gravar({ ...record, ...notif, ...(!data.id && data.assuntos.length ? { assuntos: data.assuntos } : {}), retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
+    if (error && /assuntos/i.test(error.message ?? "")) throw new Error("Para usar os assuntos, rode no banco externo o SQL docs/migrations/20261111_assuntos_ia.sql.");
     if (error && /notificar_/i.test(error.message ?? "")) {
       if (data.notificarWhatsapp || data.notificarEmail) throw new Error("Para usar as notificações, rode no banco externo o SQL docs/migrations/20261110_notificacoes_atendimento.sql.");
       ({ error } = await gravar({ ...record, retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras }));
