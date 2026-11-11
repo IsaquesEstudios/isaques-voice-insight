@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2, Plus, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
+import { Download, Loader2, Plus, Sparkles, Split, Trash2, Upload, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { AssuntoIa } from "@/lib/assuntos-ia";
-import { assistirPromptAgente } from "@/lib/whatsapp-ai.functions";
+import { assistirPromptAgente, dividirPromptAgente } from "@/lib/whatsapp-ai.functions";
+import { estimarCustoDivisao, formatarReais } from "@/lib/divisao-prompt";
 import { statusModeloNotificacao } from "@/lib/whatsapp-modelo-notificacao.functions";
 
 export type FormState = {
@@ -83,6 +84,22 @@ export function AgentWizardDialog({
   const [gerarAberto, setGerarAberto] = useState(false);
   const [negocio, setNegocio] = useState({ empresa: "", oferta: "", publico: "", horario: "", precos: "", regras: "", objetivo: "" });
   const assistir = useServerFn(assistirPromptAgente);
+  const dividir = useServerFn(dividirPromptAgente);
+  const [divisaoAberta, setDivisaoAberta] = useState(false);
+  const [dividindo, setDividindo] = useState(false);
+  const [divisao, setDivisao] = useState<{ geral: string; assuntos: AssuntoIa[] } | null>(null);
+  const executarDivisao = async () => {
+    if (!form) return;
+    setDividindo(true);
+    try {
+      setDivisao(await dividir({ data: { texto: form.knowledge } }));
+      setDivisaoAberta(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível dividir o prompt.");
+    } finally {
+      setDividindo(false);
+    }
+  };
   const consultarModelo = useServerFn(statusModeloNotificacao);
   const [modelo, setModelo] = useState<string | null>(null);
   const [checandoModelo, setChecandoModelo] = useState(false);
@@ -320,6 +337,7 @@ export function AgentWizardDialog({
                         {carregandoIa === "melhorar" ? <Loader2 className="animate-spin" /> : <Sparkles />}Melhorar prompt
                       </Button>
                       <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null} onClick={() => setGerarAberto(true)}><Wand2 />Gerar prompt</Button>
+                      <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => setDivisaoAberta(true)}><Split />Organizar em assuntos com IA</Button>
                       <Button type="button" variant="outline" size="sm" asChild>
                         <label className="cursor-pointer">
                           <Upload />Importar
@@ -391,6 +409,53 @@ export function AgentWizardDialog({
                 {salvando ? <Loader2 className="animate-spin" /> : null}Salvar assistente
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={divisaoAberta} onOpenChange={(o) => !dividindo && setDivisaoAberta(o)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Organizar em assuntos com IA</DialogTitle>
+            <DialogDescription>O Gemini 4 Carbon, o modelo mais inteligente do Google, vai separar suas instruções gerais dos assuntos específicos.</DialogDescription>
+          </DialogHeader>
+          {form ? (() => {
+            const c = estimarCustoDivisao(form.knowledge.length);
+            return (
+              <div className="space-y-2 text-sm">
+                <p>Tamanho do prompt: <strong>{form.knowledge.length.toLocaleString("pt-BR")} caracteres</strong> (~{c.tokensEntrada.toLocaleString("pt-BR")} tokens)</p>
+                <p>Custo estimado: <strong>{formatarReais(c.minimoReais)} a {formatarReais(c.maximoReais)}</strong></p>
+                <p className="text-xs text-muted-foreground">Cobrado uma única vez na sua chave do Gemini. Valor aproximado, com dólar a R$ 5,80. Pode levar até 1 minuto. Você revisa o resultado antes de aplicar.</p>
+              </div>
+            );
+          })() : null}
+          <DialogFooter>
+            <Button variant="outline" disabled={dividindo} onClick={() => setDivisaoAberta(false)}>Cancelar</Button>
+            <Button disabled={dividindo} onClick={executarDivisao}>{dividindo ? <Loader2 className="animate-spin" /> : <Split />}{dividindo ? "Organizando..." : "Confirmar e organizar"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(divisao)} onOpenChange={(o) => !o && setDivisao(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader><DialogTitle>Resultado da organização</DialogTitle><DialogDescription>Ao aplicar, as instruções gerais serão substituídas e os assuntos abaixo serão adicionados.</DialogDescription></DialogHeader>
+          {divisao ? (
+            <div className="space-y-3 text-sm">
+              <p className="font-medium">Instruções gerais ({divisao.geral.length.toLocaleString("pt-BR")} caracteres)</p>
+              <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-3 text-xs">{divisao.geral}</pre>
+              <p className="font-medium">{divisao.assuntos.length} assunto(s)</p>
+              {divisao.assuntos.map((a, i) => (
+                <div key={i} className="rounded-md border border-border p-3">
+                  <p className="font-medium">{a.nome}</p>
+                  <p className="text-xs text-muted-foreground">Ativa com: {a.gatilhos || "—"}</p>
+                  <p className="text-xs text-muted-foreground">{a.instrucoes.length.toLocaleString("pt-BR")} caracteres de instruções</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDivisao(null)}>Descartar</Button>
+            <Button onClick={() => { if (divisao) { setForm((f) => f ? { ...f, knowledge: divisao.geral || f.knowledge, assuntos: [...f.assuntos, ...divisao.assuntos].slice(0, 20) } : f); toast.success("Prompt organizado em assuntos. Revise e salve o assistente."); } setDivisao(null); }}>Aplicar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
