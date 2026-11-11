@@ -17,3 +17,30 @@ export function estimarCustoDivisao(caracteres: number) {
 }
 
 export const formatarReais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Repete as regras globais em cada mentalidade sem misturar os conteúdos dos setores. */
+export function preservarComportamentoDivisao(resultado: unknown) {
+  if (!resultado || typeof resultado !== "object") throw new Error("Divisão inválida.");
+  const r = resultado as Record<string, unknown>;
+  if (typeof r.comportamento !== "string" || typeof r.geral !== "string" || !Array.isArray(r.assuntos) || r.assuntos.length > 20) {
+    throw new Error("Divisão inválida.");
+  }
+  const comportamento = r.comportamento.trim();
+  const combinar = (texto: string, limite: number) => {
+    const completo = [comportamento, texto.trim()].filter(Boolean).join("\n\n");
+    // Nunca cortar regras ou roteiros silenciosamente para caber no campo.
+    if (completo.length > limite) throw new Error("Divisão excede o tamanho permitido.");
+    return completo;
+  };
+  const geral = combinar(r.geral, 60000);
+  const assuntos = r.assuntos.map((valor: unknown) => {
+    if (!valor || typeof valor !== "object") throw new Error("Assunto inválido.");
+    const a = valor as Record<string, unknown>;
+    if (typeof a.nome !== "string" || !a.nome.trim() || a.nome.trim().length > 80 || typeof a.gatilhos !== "string" || a.gatilhos.trim().length > 500 || typeof a.instrucoes !== "string" || !a.instrucoes.trim()) {
+      throw new Error("Assunto inválido.");
+    }
+    return { nome: a.nome.trim(), gatilhos: a.gatilhos.trim(), instrucoes: combinar(a.instrucoes, 20000) };
+  });
+  if (!geral && !assuntos.length) throw new Error("Divisão vazia.");
+  return { geral, assuntos };
+}
