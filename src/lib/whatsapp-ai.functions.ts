@@ -24,6 +24,7 @@ const agentSchema = z.object({
   notificarWhatsappNumeros: z.array(z.string().regex(/^\d{10,15}$/, "Número de WhatsApp inválido.")).max(10).default([]),
   notificarEmail: z.boolean().default(false),
   notificarEmails: z.array(z.string().trim().email("E-mail inválido.")).max(10).default([]),
+  assuntos: z.array(z.object({ nome: z.string().trim().min(1, "Informe o nome do assunto.").max(80), gatilhos: z.string().trim().max(500), instrucoes: z.string().trim().min(1, "Preencha as instruções do assunto.").max(20000) })).max(20).default([]),
 });
 
 const tabelaAusente = (error: { code?: string | null; message?: string | null } | null) => {
@@ -83,9 +84,11 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
       .from("whatsapp_ai_agents")
       .select("id, notificar_whatsapp, notificar_whatsapp_numeros, notificar_email, notificar_emails")
       .eq("user_id", context.userId);
+    const ass = await chatDb.from("whatsapp_ai_agents").select("id, assuntos").eq("user_id", context.userId);
+    const mapaA = new Map(((ass.error ? [] : ass.data) as { id: string; assuntos: unknown }[]).map((r) => [r.id, r.assuntos ?? []]));
     const mapaN = new Map(((notif.error ? [] : notif.data) as { id: string }[]).map((r) => [r.id, r]));
     const mapa = new Map((retorno.data as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
-    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}) })) as unknown as typeof data;
+    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [] })) as unknown as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
@@ -117,7 +120,15 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
     const notif = { notificar_whatsapp: data.notificarWhatsapp, notificar_whatsapp_numeros: data.notificarWhatsappNumeros, notificar_email: data.notificarEmail, notificar_emails: data.notificarEmails };
     if (data.notificarWhatsapp && !data.notificarWhatsappNumeros.length) throw new Error("Informe ao menos um número para a notificação por WhatsApp.");
     if (data.notificarEmail && !data.notificarEmails.length) throw new Error("Informe ao menos um e-mail para a notificação.");
-    let { error } = await gravar({ ...record, ...notif, retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
+    if (data.id || data.assuntos.length) {
+      const r = data.id
+        ? await chatDb.from("whatsapp_ai_agents").update({ assuntos: data.assuntos }).eq("id", data.id).eq("user_id", context.userId)
+        : { error: null };
+      if (r.error && /assuntos/i.test(r.error.message ?? "") && data.assuntos.length)
+        throw new Error("Para usar os assuntos, rode no banco externo o SQL docs/migrations/20261111_assuntos_ia.sql.");
+    }
+    let { error } = await gravar({ ...record, ...notif, ...(!data.id && data.assuntos.length ? { assuntos: data.assuntos } : {}), retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
+    if (error && /assuntos/i.test(error.message ?? "")) throw new Error("Para usar os assuntos, rode no banco externo o SQL docs/migrations/20261111_assuntos_ia.sql.");
     if (error && /notificar_/i.test(error.message ?? "")) {
       if (data.notificarWhatsapp || data.notificarEmail) throw new Error("Para usar as notificações, rode no banco externo o SQL docs/migrations/20261110_notificacoes_atendimento.sql.");
       ({ error } = await gravar({ ...record, retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras }));

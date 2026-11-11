@@ -1,3 +1,4 @@
+import { normalizarAssuntos } from "@/lib/assuntos-ia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus } from "lucide-react";
@@ -52,6 +53,7 @@ const emptyForm: FormState = {
   notificarWhatsappNumeros: [],
   notificarEmail: false,
   notificarEmails: [],
+  assuntos: [],
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -78,6 +80,7 @@ function agentToForm(agent: Agent): FormState {
     notificarWhatsappNumeros: (agent as { notificar_whatsapp_numeros?: string[] | null }).notificar_whatsapp_numeros ?? [],
     notificarEmail: (agent as { notificar_email?: boolean | null }).notificar_email === true,
     notificarEmails: (agent as { notificar_emails?: string[] | null }).notificar_emails ?? [],
+    assuntos: normalizarAssuntos((agent as { assuntos?: unknown }).assuntos),
   };
 }
 
@@ -96,7 +99,7 @@ export function WhatsappAgentsSection() {
   const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails) } }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: value.assuntos.filter((a) => a.nome.trim() || a.instrucoes.trim()) } }),
     onSuccess: () => {
       toast.success("Assistente salvo.");
       setForm(null);
