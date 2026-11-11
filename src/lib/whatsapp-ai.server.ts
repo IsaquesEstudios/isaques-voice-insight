@@ -462,3 +462,47 @@ export async function assistPrompt(input: {
   }
   throw new Error(ultimoErro);
 }
+
+/** Divide um prompt longo em instruções gerais + assuntos usando Gemini 4 Carbon (reserva: Argon). */
+export async function dividirPromptEmAssuntos(input: { apiKey: string; texto: string }): Promise<{ geral: string; assuntos: AssuntoIa[] }> {
+  const { MODELO_DIVISAO, MODELO_DIVISAO_RESERVA } = await import("@/lib/divisao-prompt");
+  const prompt = [
+    "Você é especialista em prompts para atendentes virtuais de WhatsApp. Reorganize o prompt abaixo SEM PERDER NENHUMA informação, regra, preço, horário, pergunta ou roteiro.",
+    "1) 'geral': apenas o que vale para TODA conversa (identidade, tom, regras gerais, saudação, triagem inicial, informações da empresa).",
+    "2) 'assuntos': cada caminho/serviço/opção específica vira um assunto com 'nome' (curto), 'gatilhos' (palavras e expressões que o cliente usaria, separadas por vírgula, incluindo números de opção do menu se houver, ex.: '1, opção 1') e 'instrucoes' (roteiro completo e literal daquele assunto).",
+    "Não invente dados. Não duplique conteúdo entre geral e assuntos. Máximo 20 assuntos. Mantenha o idioma original.",
+    'Responda em JSON: {"geral": "...", "assuntos": [{"nome": "...", "gatilhos": "...", "instrucoes": "..."}]}.',
+    "",
+    "PROMPT:",
+    input.texto.slice(0, 60_000),
+  ].join("\n");
+  let ultimoErro = "A IA não respondeu. Tente novamente.";
+  for (const modelo of [MODELO_DIVISAO, MODELO_DIVISAO_RESERVA]) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } }),
+    });
+    const payload = (await res.json().catch(() => ({}))) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; error?: { message?: string } };
+    if (!res.ok) {
+      ultimoErro = payload.error?.message ?? ultimoErro;
+      if (res.status === 429 || res.status >= 500 || res.status === 404) continue;
+      throw new Error(ultimoErro);
+    }
+    const raw = payload.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
+    try {
+      const parsed = JSON.parse(raw) as { geral?: unknown; assuntos?: unknown };
+      const geral = typeof parsed.geral === "string" ? parsed.geral.trim().slice(0, 60_000) : "";
+      const assuntos = (Array.isArray(parsed.assuntos) ? parsed.assuntos : [])
+        .map((a) => a as Record<string, unknown>)
+        .map((a) => ({ nome: String(a.nome ?? "").trim().slice(0, 80), gatilhos: String(a.gatilhos ?? "").trim().slice(0, 500), instrucoes: String(a.instrucoes ?? "").trim().slice(0, 20_000) }))
+        .filter((a) => a.nome && a.instrucoes)
+        .slice(0, 20);
+      if (!geral && !assuntos.length) throw new Error("vazio");
+      return { geral, assuntos };
+    } catch {
+      ultimoErro = "A IA devolveu uma resposta inválida. Tente novamente.";
+    }
+  }
+  throw new Error(ultimoErro);
+}

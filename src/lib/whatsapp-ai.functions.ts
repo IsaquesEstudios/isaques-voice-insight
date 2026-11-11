@@ -524,3 +524,19 @@ export const listarCapturasAgente = createServerFn({ method: "POST" })
       .map((r) => ({ id: r.id, nome: r.contato_nome, telefone: r.contato_wa_id, dados: r.dados_capturados ?? {}, atualizadoEm: r.updated_at ?? r.ultima_em }));
     return { itens, aviso: null };
   });
+
+/** Divide o prompt em instruções gerais + assuntos com Gemini 4 Carbon, usando a chave Gemini do dono. */
+export const dividirPromptAgente = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ texto: z.string().trim().min(200, "O prompt é curto demais para dividir.").max(60000) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: cred } = await chatDb
+      .from("whatsapp_ai_credentials")
+      .select("gemini_api_key_ciphertext")
+      .eq("user_id", context.userId)
+      .maybeSingle<{ gemini_api_key_ciphertext: string | null }>();
+    if (!cred?.gemini_api_key_ciphertext) throw new Error("Configure a chave do Gemini em Integrações.");
+    const { decryptApiKey, dividirPromptEmAssuntos } = await import("./whatsapp-ai.server");
+    return dividirPromptEmAssuntos({ apiKey: await decryptApiKey(cred.gemini_api_key_ciphertext), texto: data.texto });
+  });
