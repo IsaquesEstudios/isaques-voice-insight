@@ -335,7 +335,7 @@ export function AgentWizardDialog({
                     <PromptTextarea id="ag-intel" rows={6} value={form.knowledge} placeholder="Identidade do assistente, boas-vindas e regras gerais do atendimento." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
-                      {form.knowledge.length > 10000 ? <span className="text-xs" style={{ color: "var(--warning)" }}>Prompt muito grande. Recomendamos utilizar o assistente de prompt para otimizar.</span> : null}
+                      {form.knowledge.length > 10000 ? <span className="text-xs" style={{ color: "var(--warning)" }}>O prompt está funcionando, porém recomendamos utilizar o assistente para otimizar os gastos.</span> : null}
                     </div>
                   </Field>
                   <div style={{ display: "grid", gap: "var(--space-3)" }}>
@@ -405,8 +405,8 @@ export function AgentWizardDialog({
       <Dialog open={divisaoAberta} onOpenChange={(o) => !dividindo && setDivisaoAberta(o)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Organizar em assuntos com IA</DialogTitle>
-            <DialogDescription>O Gemini 4 Carbon, o modelo mais inteligente do Google, vai separar suas instruções gerais dos assuntos específicos.</DialogDescription>
+            <DialogTitle>Otimizar prompt com IA</DialogTitle>
+            <DialogDescription>Nós vamos ler o seu prompt e dividi-lo em diferentes agentes. Isso não impacta e não muda nada no formato de atendimento. Porém, cada um dos agentes terá sua própria memória. Assim, sempre que uma mensagem for enviada e o agente responder, ele gastará menos tokens da IA.</DialogDescription>
           </DialogHeader>
           {form ? (() => {
             const c = estimarCustoDivisao(form.knowledge.length);
