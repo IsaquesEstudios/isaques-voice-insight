@@ -210,10 +210,17 @@ async function responderComIa(input: {
       .eq("id", input.agentId)
       .eq("user_id", input.userId)
       .maybeSingle<{ quando_redirecionar: string | null }>();
+    const assuntosRes = await chatDb
+      .from("whatsapp_ai_agents")
+      .select("assuntos")
+      .eq("id", input.agentId)
+      .eq("user_id", input.userId)
+      .maybeSingle<{ assuntos: unknown }>();
+    const { normalizarAssuntos } = await import("@/lib/assuntos-ia");
     let uso: { prompt: number; output: number; cached: number; total: number } | null = null;
     const respostaIa = await generateGeminiReply({
       apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
-      agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null },
+      agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
       // Contexto: somente as 20 últimas mensagens da conversa atual.
       // Mensagem que a Meta não entregou (ex.: clique em anúncio): a IA inicia o atendimento.
       history: ordered.slice(-20).map((m) =>

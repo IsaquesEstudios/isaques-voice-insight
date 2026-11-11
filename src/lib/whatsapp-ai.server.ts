@@ -1,3 +1,4 @@
+import { escolherAssunto, type AssuntoIa } from "@/lib/assuntos-ia";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 // Contingência quando o modelo principal está sobrecarregado (só para erros temporários).
 const GEMINI_FALLBACKS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
@@ -13,6 +14,7 @@ type AiAgent = {
   restrictions: string;
   knowledge: string;
   quando_redirecionar?: string | null;
+  assuntos?: AssuntoIa[];
 };
 
 type ConversationMessage = {
@@ -74,7 +76,7 @@ const SAUDACAO_CLIENTE =
  * Instrução FIXA do agente (não muda entre mensagens), para o Gemini reaproveitar
  * o cache. Regras básicas primeiro e, por último, a inteligência do cliente.
  */
-function systemInstruction(agent: AiAgent) {
+function systemInstruction(agent: AiAgent, assunto: AssuntoIa | null = null) {
   return [
     `Você é ${agent.name}, um assistente de ${agent.area}.`,
     
@@ -100,6 +102,10 @@ function systemInstruction(agent: AiAgent) {
     ].join("\n"),
     
     agent.knowledge ? `INSTRUÇÕES DO NEGÓCIO:\n${agent.knowledge}` : "",
+    agent.assuntos?.length
+      ? `ASSUNTOS QUE VOCÊ ATENDE: ${agent.assuntos.map((a) => a.nome.trim()).filter(Boolean).join(", ")}. Se o cliente ainda não disse o que precisa, ajude-o a escolher um deles de forma natural.`
+      : "",
+    assunto ? `ASSUNTO ATUAL DA CONVERSA: ${assunto.nome.trim()}\nSiga estas instruções específicas:\n${assunto.instrucoes.trim()}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -198,7 +204,11 @@ export async function generateGeminiReply(input: {
   if (ultimo?.role === "user") ultimo.parts.push(orientacao);
   else contents.push({ role: "user", parts: [orientacao] });
 
-  const instrucao = systemInstruction(input.agent);
+  const assunto = escolherAssunto(
+    input.agent.assuntos ?? [],
+    input.history.filter((m) => m.direcao === "entrada" && m.texto).map((m) => m.texto ?? ""),
+  );
+  const instrucao = systemInstruction(input.agent, assunto);
   const cacheName = await obterCacheGemini(input.apiKey, instrucao);
   const chamar = (usarCache: boolean, modelo = GEMINI_MODEL) =>
     fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
