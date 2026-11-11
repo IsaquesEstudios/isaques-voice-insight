@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Button as PromptButton, Card as PromptCard, Input as PromptInput, Textarea as PromptTextarea } from "@/design-system/the-cozy-codex-533835";
 import type { AssuntoIa } from "@/lib/assuntos-ia";
 import { assistirPromptAgente, dividirPromptAgente } from "@/lib/whatsapp-ai.functions";
 import { estimarCustoDivisao, formatarReais } from "@/lib/divisao-prompt";
@@ -86,6 +87,7 @@ export function AgentWizardDialog({
   const assistir = useServerFn(assistirPromptAgente);
   const dividir = useServerFn(dividirPromptAgente);
   const [divisaoAberta, setDivisaoAberta] = useState(false);
+  const [opcoesDivisaoAbertas, setOpcoesDivisaoAbertas] = useState(false);
   const [dividindo, setDividindo] = useState(false);
   const [divisao, setDivisao] = useState<{ geral: string; assuntos: AssuntoIa[] } | null>(null);
   const executarDivisao = async () => {
@@ -115,6 +117,7 @@ export function AgentWizardDialog({
   const fechar = () => {
     setForm(null);
     setEtapa(0);
+    setOpcoesDivisaoAbertas(false);
   };
 
   const areas = Array.from(new Set([...AREAS_PADRAO, ...areasExistentes].map((a) => a.trim()).filter(Boolean)));
@@ -325,19 +328,13 @@ export function AgentWizardDialog({
 
               {etapa === 3 ? (
                 <>
-                  <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
-                    <p className="text-xs text-muted-foreground">Descreva quando a IA deve parar e acionar o aviso de redirecionamento.</p>
-                    <Textarea id="ag-redir" value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
-                  </Field>
-                  <Field label="Instruções gerais" htmlFor="ag-intel">
-                    <p className="text-xs text-muted-foreground">Vale para toda conversa: quem é o assistente, como fala e informações comuns. Regras de cada assunto ficam abaixo.</p>
-                    <Textarea id="ag-intel" rows={10} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
+                  <Field label="Introdução" htmlFor="ag-intel">
+                    <PromptTextarea id="ag-intel" rows={6} value={form.knowledge} placeholder="Identidade do assistente, boas-vindas e regras gerais do atendimento." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2">
                       <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null || form.knowledge.trim().length < 10} onClick={() => chamarIa("melhorar", form.knowledge)}>
                         {carregandoIa === "melhorar" ? <Loader2 className="animate-spin" /> : <Sparkles />}Melhorar prompt
                       </Button>
                       <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null} onClick={() => setGerarAberto(true)}><Wand2 />Gerar prompt</Button>
-                      <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => setDivisaoAberta(true)}><Split />Organizar em assuntos com IA</Button>
                       <Button type="button" variant="outline" size="sm" asChild>
                         <label className="cursor-pointer">
                           <Upload />Importar
@@ -360,32 +357,42 @@ export function AgentWizardDialog({
                       <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
                     </div>
                   </Field>
-                  <div className="space-y-3">
-                    <div>
-                      <p className="text-sm font-medium">Assuntos</p>
-                      <p className="text-xs text-muted-foreground">Cada assunto só é usado quando o cliente fala dele. Isso deixa a IA mais precisa e mais barata.</p>
+                  <div style={{ display: "grid", gap: "var(--space-3)" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)" }}>
+                      <h3 style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-semibold)" }}>Divisões por assunto</h3>
+                      <PromptButton variant="outline" size="icon" aria-label="Adicionar divisão" title="Adicionar divisão" aria-expanded={opcoesDivisaoAbertas} aria-controls="opcoes-divisao" onClick={() => setOpcoesDivisaoAbertas((abertas) => !abertas)}><Plus aria-hidden="true" /></PromptButton>
                     </div>
+                    {opcoesDivisaoAbertas ? (
+                      <div id="opcoes-divisao" role="group" aria-label="Opções de divisão" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                        <PromptButton variant="outline" size="sm" disabled={form.assuntos.length >= 20} onClick={() => { setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] }); setOpcoesDivisaoAbertas(false); }}><Plus aria-hidden="true" />Adicionar assunto manualmente</PromptButton>
+                        <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => { setOpcoesDivisaoAbertas(false); setDivisaoAberta(true); }}><Split aria-hidden="true" />Dividir introdução com IA</PromptButton>
+                      </div>
+                    ) : null}
                     {form.assuntos.map((a, i) => {
                       const mudar = (parcial: Partial<AssuntoIa>) => setForm({ ...form, assuntos: form.assuntos.map((x, j) => (j === i ? { ...x, ...parcial } : x)) });
                       return (
-                        <div key={i} className="space-y-2 rounded-md border border-border p-3">
-                          <div className="flex items-end gap-2">
+                        <PromptCard key={i}>
+                          <div style={{ display: "grid", gap: "var(--space-2)" }}>
+                          <div style={{ display: "flex", alignItems: "flex-end", gap: "var(--space-2)" }}>
                             <Field label="Nome do assunto" htmlFor={`ass-nome-${i}`}>
-                              <Input id={`ass-nome-${i}`} value={a.nome} maxLength={80} placeholder="Ex.: Financiamento" onChange={(e) => mudar({ nome: e.target.value })} />
+                              <PromptInput id={`ass-nome-${i}`} value={a.nome} maxLength={80} placeholder="Ex.: Financiamento" onChange={(e) => mudar({ nome: e.target.value })} />
                             </Field>
-                            <Button type="button" variant="ghost" size="icon" aria-label="Remover assunto" title="Remover assunto" onClick={() => setForm({ ...form, assuntos: form.assuntos.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                            <PromptButton variant="ghost" size="icon" aria-label="Remover assunto" title="Remover assunto" onClick={() => setForm({ ...form, assuntos: form.assuntos.filter((_, j) => j !== i) })}><Trash2 aria-hidden="true" /></PromptButton>
                           </div>
                           <Field label="Quando ativar (palavras separadas por vírgula)" htmlFor={`ass-gat-${i}`}>
-                            <Input id={`ass-gat-${i}`} value={a.gatilhos} maxLength={500} placeholder="Ex.: financiar, parcela, entrada, juros, simulação" onChange={(e) => mudar({ gatilhos: e.target.value })} />
+                            <PromptInput id={`ass-gat-${i}`} value={a.gatilhos} maxLength={500} placeholder="Ex.: financiar, parcela, entrada, juros, simulação" onChange={(e) => mudar({ gatilhos: e.target.value })} />
                           </Field>
                           <Field label="Instruções do assunto" htmlFor={`ass-inst-${i}`}>
-                            <Textarea id={`ass-inst-${i}`} rows={5} value={a.instrucoes} maxLength={20000} placeholder="Ex.: Pergunte o valor do imóvel, a entrada e a renda..." onChange={(e) => mudar({ instrucoes: e.target.value })} />
+                            <PromptTextarea id={`ass-inst-${i}`} rows={5} value={a.instrucoes} maxLength={20000} placeholder="Ex.: Pergunte o valor do imóvel, a entrada e a renda..." onChange={(e) => mudar({ instrucoes: e.target.value })} />
                           </Field>
-                        </div>
+                          </div>
+                        </PromptCard>
                       );
                     })}
-                    <Button type="button" variant="outline" size="sm" className="w-fit" disabled={form.assuntos.length >= 20} onClick={() => setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] })}><Plus />Adicionar assunto</Button>
                   </div>
+                  <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
+                    <PromptTextarea id="ag-redir" value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
+                  </Field>
                 </>
               ) : null}
             </div>
