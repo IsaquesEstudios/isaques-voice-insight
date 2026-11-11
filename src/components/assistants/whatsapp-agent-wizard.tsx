@@ -331,43 +331,11 @@ export function AgentWizardDialog({
                   <Field label="Introdução" htmlFor="ag-intel">
                     <PromptTextarea id="ag-intel" rows={6} value={form.knowledge} placeholder="Identidade do assistente, boas-vindas e regras gerais do atendimento." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null || form.knowledge.trim().length < 10} onClick={() => chamarIa("melhorar", form.knowledge)}>
-                        {carregandoIa === "melhorar" ? <Loader2 className="animate-spin" /> : <Sparkles />}Melhorar prompt
-                      </Button>
-                      <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null} onClick={() => setGerarAberto(true)}><Wand2 />Gerar prompt</Button>
-                      <Button type="button" variant="outline" size="sm" asChild>
-                        <label className="cursor-pointer">
-                          <Upload />Importar
-                          <input type="file" accept=".txt,.md,.docx,.doc,text/plain" className="hidden" onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = "";
-                            if (!file) return;
-                            try {
-                              const texto = await lerArquivoInstrucoes(file);
-                              if (!texto.trim()) throw new Error("O arquivo não tem texto.");
-                              setForm((atual) => atual ? { ...atual, knowledge: [atual.knowledge.trim(), texto.trim()].filter(Boolean).join("\n\n").slice(0, 60000) } : atual);
-                              toast.success(`Instruções de "${file.name}" adicionadas à inteligência.`);
-                            } catch (err) {
-                              toast.error(err instanceof Error ? err.message : "Não foi possível ler o arquivo.");
-                            }
-                          }} />
-                        </label>
-                      </Button>
-                      <Button type="button" variant="outline" size="sm" disabled={!form.knowledge.trim()} onClick={() => downloadTexto(form.knowledge, `inteligencia-${(form.name || "assistente").trim().replace(/\s+/g, "-").toLowerCase()}.txt`)}><Download />Exportar</Button>
                       <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
                     </div>
                   </Field>
                   <div style={{ display: "grid", gap: "var(--space-3)" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)" }}>
-                      <h3 style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-semibold)" }}>Divisões por assunto</h3>
-                      <PromptButton variant="outline" size="icon" aria-label="Adicionar divisão" title="Adicionar divisão" aria-expanded={opcoesDivisaoAbertas} aria-controls="opcoes-divisao" onClick={() => setOpcoesDivisaoAbertas((abertas) => !abertas)}><Plus aria-hidden="true" /></PromptButton>
-                    </div>
-                    {opcoesDivisaoAbertas ? (
-                      <div id="opcoes-divisao" role="group" aria-label="Opções de divisão" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-                        <PromptButton variant="outline" size="sm" disabled={form.assuntos.length >= 20} onClick={() => { setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] }); setOpcoesDivisaoAbertas(false); }}><Plus aria-hidden="true" />Adicionar assunto manualmente</PromptButton>
-                        <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => { setOpcoesDivisaoAbertas(false); setDivisaoAberta(true); }}><Split aria-hidden="true" />Dividir introdução com IA</PromptButton>
-                      </div>
-                    ) : null}
+                    <h3 style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-semibold)" }}>Divisões por assunto</h3>
                     {form.assuntos.map((a, i) => {
                       const mudar = (parcial: Partial<AssuntoIa>) => setForm({ ...form, assuntos: form.assuntos.map((x, j) => (j === i ? { ...x, ...parcial } : x)) });
                       return (
@@ -379,8 +347,9 @@ export function AgentWizardDialog({
                             </Field>
                             <PromptButton variant="ghost" size="icon" aria-label="Remover assunto" title="Remover assunto" onClick={() => setForm({ ...form, assuntos: form.assuntos.filter((_, j) => j !== i) })}><Trash2 aria-hidden="true" /></PromptButton>
                           </div>
-                          <Field label="Quando ativar (palavras separadas por vírgula)" htmlFor={`ass-gat-${i}`}>
+                          <Field label="Temas relacionados" htmlFor={`ass-gat-${i}`}>
                             <PromptInput id={`ass-gat-${i}`} value={a.gatilhos} maxLength={500} placeholder="Ex.: financiar, parcela, entrada, juros, simulação" onChange={(e) => mudar({ gatilhos: e.target.value })} />
+                            <span className="text-xs text-muted-foreground">O cliente não precisa digitar essas palavras exatas: basta citá-las em qualquer frase, como "quanto fica a parcela?".</span>
                           </Field>
                           <Field label="Instruções do assunto" htmlFor={`ass-inst-${i}`}>
                             <PromptTextarea id={`ass-inst-${i}`} rows={5} value={a.instrucoes} maxLength={20000} placeholder="Ex.: Pergunte o valor do imóvel, a entrada e a renda..." onChange={(e) => mudar({ instrucoes: e.target.value })} />
@@ -389,6 +358,22 @@ export function AgentWizardDialog({
                         </PromptCard>
                       );
                     })}
+                    <button
+                      type="button"
+                      aria-expanded={opcoesDivisaoAbertas}
+                      aria-controls="opcoes-divisao"
+                      onClick={() => setOpcoesDivisaoAbertas((abertas) => !abertas)}
+                      className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border/60 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                    >
+                      <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"><Plus aria-hidden="true" /></span>
+                      <span className="text-sm font-medium">Adicionar assunto</span>
+                    </button>
+                    {opcoesDivisaoAbertas ? (
+                      <div id="opcoes-divisao" role="group" aria-label="Opções de divisão" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                        <PromptButton variant="outline" size="sm" disabled={form.assuntos.length >= 20} onClick={() => { setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] }); setOpcoesDivisaoAbertas(false); }}><Plus aria-hidden="true" />Adicionar assunto manualmente</PromptButton>
+                        <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => { setOpcoesDivisaoAbertas(false); setDivisaoAberta(true); }}><Split aria-hidden="true" />Dividir introdução com IA</PromptButton>
+                      </div>
+                    ) : null}
                   </div>
                   <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
                     <PromptTextarea id="ag-redir" value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
