@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import type { AssuntoIa } from "@/lib/assuntos-ia";
 import { assistirPromptAgente } from "@/lib/whatsapp-ai.functions";
 import { statusModeloNotificacao } from "@/lib/whatsapp-modelo-notificacao.functions";
 
@@ -36,6 +37,7 @@ export type FormState = {
   notificarWhatsappNumeros: string[];
   notificarEmail: boolean;
   notificarEmails: string[];
+  assuntos: AssuntoIa[];
 };
 
 const ETAPAS = ["Identidade", "Opções", "Captura", "Inteligência"];
@@ -310,7 +312,8 @@ export function AgentWizardDialog({
                     <p className="text-xs text-muted-foreground">Descreva quando a IA deve parar e acionar o aviso de redirecionamento.</p>
                     <Textarea id="ag-redir" value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
                   </Field>
-                  <Field label="Inteligência" htmlFor="ag-intel">
+                  <Field label="Instruções gerais" htmlFor="ag-intel">
+                    <p className="text-xs text-muted-foreground">Vale para toda conversa: quem é o assistente, como fala e informações comuns. Regras de cada assunto ficam abaixo.</p>
                     <Textarea id="ag-intel" rows={10} value={form.knowledge} placeholder="Produtos, políticas, respostas frequentes e tudo que a IA precisa saber." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2">
                       <Button type="button" variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null || form.knowledge.trim().length < 10} onClick={() => chamarIa("melhorar", form.knowledge)}>
@@ -339,6 +342,32 @@ export function AgentWizardDialog({
                       <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
                     </div>
                   </Field>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-sm font-medium">Assuntos</p>
+                      <p className="text-xs text-muted-foreground">Cada assunto só é usado quando o cliente fala dele. Isso deixa a IA mais precisa e mais barata.</p>
+                    </div>
+                    {form.assuntos.map((a, i) => {
+                      const mudar = (parcial: Partial<AssuntoIa>) => setForm({ ...form, assuntos: form.assuntos.map((x, j) => (j === i ? { ...x, ...parcial } : x)) });
+                      return (
+                        <div key={i} className="space-y-2 rounded-md border border-border p-3">
+                          <div className="flex items-end gap-2">
+                            <Field label="Nome do assunto" htmlFor={`ass-nome-${i}`}>
+                              <Input id={`ass-nome-${i}`} value={a.nome} maxLength={80} placeholder="Ex.: Financiamento" onChange={(e) => mudar({ nome: e.target.value })} />
+                            </Field>
+                            <Button type="button" variant="ghost" size="icon" aria-label="Remover assunto" title="Remover assunto" onClick={() => setForm({ ...form, assuntos: form.assuntos.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                          </div>
+                          <Field label="Quando ativar (palavras separadas por vírgula)" htmlFor={`ass-gat-${i}`}>
+                            <Input id={`ass-gat-${i}`} value={a.gatilhos} maxLength={500} placeholder="Ex.: financiar, parcela, entrada, juros, simulação" onChange={(e) => mudar({ gatilhos: e.target.value })} />
+                          </Field>
+                          <Field label="Instruções do assunto" htmlFor={`ass-inst-${i}`}>
+                            <Textarea id={`ass-inst-${i}`} rows={5} value={a.instrucoes} maxLength={20000} placeholder="Ex.: Pergunte o valor do imóvel, a entrada e a renda..." onChange={(e) => mudar({ instrucoes: e.target.value })} />
+                          </Field>
+                        </div>
+                      );
+                    })}
+                    <Button type="button" variant="outline" size="sm" className="w-fit" disabled={form.assuntos.length >= 20} onClick={() => setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] })}><Plus />Adicionar assunto</Button>
+                  </div>
                 </>
               ) : null}
             </div>
