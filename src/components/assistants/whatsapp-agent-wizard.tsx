@@ -328,10 +328,14 @@ export function AgentWizardDialog({
 
               {etapa === 3 ? (
                 <>
-                  <Field label="Introdução" htmlFor="ag-intel">
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} title={form.knowledge.trim().length < 200 ? "Cole um prompt com pelo menos 200 caracteres" : undefined} onClick={() => setDivisaoAberta(true)}><Split aria-hidden="true" />Assistente de prompt</PromptButton>
+                  </div>
+                  <Field label="Prompt" htmlFor="ag-intel">
                     <PromptTextarea id="ag-intel" rows={6} value={form.knowledge} placeholder="Identidade do assistente, boas-vindas e regras gerais do atendimento." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
+                      {form.knowledge.length > 10000 ? <span className="text-xs" style={{ color: "var(--warning)" }}>Prompt muito grande. Recomendamos utilizar o assistente de prompt para otimizar.</span> : null}
                     </div>
                   </Field>
                   <div style={{ display: "grid", gap: "var(--space-3)" }}>
@@ -347,10 +351,6 @@ export function AgentWizardDialog({
                             </Field>
                             <PromptButton variant="ghost" size="icon" aria-label="Remover assunto" title="Remover assunto" onClick={() => setForm({ ...form, assuntos: form.assuntos.filter((_, j) => j !== i) })}><Trash2 aria-hidden="true" /></PromptButton>
                           </div>
-                          <Field label="Temas relacionados" htmlFor={`ass-gat-${i}`}>
-                            <PromptInput id={`ass-gat-${i}`} value={a.gatilhos} maxLength={500} placeholder="Ex.: financiar, parcela, entrada, juros, simulação" onChange={(e) => mudar({ gatilhos: e.target.value })} />
-                            <span className="text-xs text-muted-foreground">O cliente não precisa digitar essas palavras exatas: basta citá-las em qualquer frase, como "quanto fica a parcela?".</span>
-                          </Field>
                           <Field label="Instruções do assunto" htmlFor={`ass-inst-${i}`}>
                             <PromptTextarea id={`ass-inst-${i}`} rows={5} value={a.instrucoes} maxLength={20000} placeholder="Ex.: Pergunte o valor do imóvel, a entrada e a renda..." onChange={(e) => mudar({ instrucoes: e.target.value })} />
                           </Field>
@@ -363,21 +363,18 @@ export function AgentWizardDialog({
                       aria-expanded={opcoesDivisaoAbertas}
                       aria-controls="opcoes-divisao"
                       onClick={() => setOpcoesDivisaoAbertas((abertas) => !abertas)}
-                      className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border/60 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                      className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border/60 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
                     >
-                      <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"><Plus aria-hidden="true" /></span>
+                      <span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary"><Plus aria-hidden="true" /></span>
                       <span className="text-sm font-medium">Adicionar assunto</span>
                     </button>
                     {opcoesDivisaoAbertas ? (
                       <div id="opcoes-divisao" role="group" aria-label="Opções de divisão" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
                         <PromptButton variant="outline" size="sm" disabled={form.assuntos.length >= 20} onClick={() => { setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] }); setOpcoesDivisaoAbertas(false); }}><Plus aria-hidden="true" />Adicionar assunto manualmente</PromptButton>
-                        <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => { setOpcoesDivisaoAbertas(false); setDivisaoAberta(true); }}><Split aria-hidden="true" />Dividir introdução com IA</PromptButton>
+                        <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => { setOpcoesDivisaoAbertas(false); setDivisaoAberta(true); }}><Split aria-hidden="true" />Dividir prompt com IA</PromptButton>
                       </div>
                     ) : null}
                   </div>
-                  <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
-                    <PromptTextarea id="ag-redir" value={form.quandoRedirecionar} maxLength={3000} rows={3} placeholder="Ex.: Quando tiver todas as informações para a simulação de financiamento." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
-                  </Field>
                 </>
               ) : null}
             </div>
@@ -439,7 +436,6 @@ export function AgentWizardDialog({
               {divisao.assuntos.map((a, i) => (
                 <div key={i} className="rounded-md border border-border p-3">
                   <p className="font-medium">{a.nome}</p>
-                  <p className="text-xs text-muted-foreground">Ativa com: {a.gatilhos || "—"}</p>
                   <p className="text-xs text-muted-foreground">{a.instrucoes.length.toLocaleString("pt-BR")} caracteres de instruções</p>
                 </div>
               ))}
