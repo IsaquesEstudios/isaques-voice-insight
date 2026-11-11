@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { escolherAssunto, type AssuntoIa } from "./assuntos-ia";
+import { escolherAssunto } from "./assuntos-ia";
 
-const fin: AssuntoIa = { nome: "Financiamento", gatilhos: "financiar, parcela, entrada, juros", instrucoes: "Regras de crédito" };
-const loc: AssuntoIa = { nome: "Locação", gatilhos: "alugar, aluguel, fiador", instrucoes: "Regras de aluguel" };
+const fin = { nome: "Financiamento", gatilhos: "financiar, parcela, entrada, juros", instrucoes: "Regras de crédito" };
+const loc = { nome: "Locação", gatilhos: "alugar, aluguel, fiador", instrucoes: "Regras de aluguel" };
 
 describe("escolherAssunto", () => {
   it("ativa o assunto citado pelo cliente", () => {
