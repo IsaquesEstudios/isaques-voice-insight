@@ -525,7 +525,7 @@ export const listarCapturasAgente = createServerFn({ method: "POST" })
     return { itens, aviso: null };
   });
 
-/** Divide o prompt em instruções gerais + assuntos com Gemini 4 Carbon, usando a chave Gemini do dono. */
+/** Divide o prompt em instruções gerais + assuntos com Gemini 3.1 Pro, usando a chave Gemini do dono. */
 export const dividirPromptAgente = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ texto: z.string().trim().min(200, "O prompt é curto demais para dividir.").max(60000) }).parse(input))
