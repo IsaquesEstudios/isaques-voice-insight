@@ -463,7 +463,7 @@ export async function assistPrompt(input: {
   throw new Error(ultimoErro);
 }
 
-/** Divide um prompt longo em instruções gerais + assuntos usando Gemini 4 Carbon (reserva: Argon). */
+/** Divide um prompt longo em instruções gerais + assuntos usando Gemini 3.1 Pro (reserva: Gemini 2.5 Pro). */
 export async function dividirPromptEmAssuntos(input: { apiKey: string; texto: string }): Promise<{ geral: string; assuntos: AssuntoIa[] }> {
   const { MODELO_DIVISAO, MODELO_DIVISAO_RESERVA, preservarComportamentoDivisao } = await import("@/lib/divisao-prompt");
   const prompt = [
