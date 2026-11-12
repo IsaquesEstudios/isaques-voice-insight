@@ -1,6 +1,6 @@
 /** Estimativa de custo da divisão de prompt em assuntos com Gemini 3.1 Pro (chave Gemini do próprio cliente). */
 export const MODELO_DIVISAO = "gemini-3.1-pro-preview";
-export const MODELO_DIVISAO_RESERVA = "gemini-2.5-pro";
+export const MODELO_DIVISAO_RESERVA = "gemini-3.5-flash-lite";
 export const PRECO_ENTRADA_USD_POR_MILHAO = 2;
 export const PRECO_SAIDA_USD_POR_MILHAO = 12;
 export const COTACAO_DOLAR = 5.8;
