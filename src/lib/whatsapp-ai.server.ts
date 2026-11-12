@@ -479,23 +479,36 @@ export async function dividirPromptEmAssuntos(input: { apiKey: string; texto: st
     input.texto.slice(0, 60_000),
   ].join("\n");
   let ultimoErro = "A IA não respondeu. Tente novamente.";
+  const traduzirErro = (mensagem: string) => {
+    const m = mensagem.toLowerCase();
+    if (m.includes("high demand") || m.includes("overloaded")) return "A IA do Google está com alta demanda no momento. Aguarde alguns minutos e tente novamente.";
+    if (m.includes("quota") || m.includes("limit: 0")) return "Sua chave do Gemini está no plano gratuito, que não libera este modelo. Ative o faturamento no Google AI Studio e tente novamente.";
+    return mensagem;
+  };
   for (const modelo of [MODELO_DIVISAO, MODELO_DIVISAO_RESERVA]) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } }),
-    });
-    const payload = (await res.json().catch(() => ({}))) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; error?: { message?: string } };
-    if (!res.ok) {
-      ultimoErro = payload.error?.message ?? ultimoErro;
-      if (res.status === 429 || res.status >= 500 || res.status === 404) continue;
-      throw new Error(ultimoErro);
-    }
-    const raw = payload.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
-    try {
-      return preservarComportamentoDivisao(JSON.parse(raw));
-    } catch {
-      ultimoErro = "A IA devolveu uma resposta inválida. Tente novamente.";
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; error?: { message?: string } };
+      if (!res.ok) {
+        ultimoErro = traduzirErro(payload.error?.message ?? ultimoErro);
+        if (res.status === 429 || res.status >= 500 || res.status === 404) {
+          // Espera curta antes de tentar de novo: picos de demanda são temporários.
+          await new Promise((r) => setTimeout(r, 4000));
+          continue;
+        }
+        throw new Error(ultimoErro);
+      }
+      const raw = payload.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
+      try {
+        return preservarComportamentoDivisao(JSON.parse(raw));
+      } catch {
+        ultimoErro = "A IA devolveu uma resposta inválida. Tente novamente.";
+        break;
+      }
     }
   }
   throw new Error(ultimoErro);
