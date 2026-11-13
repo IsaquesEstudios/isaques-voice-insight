@@ -7,6 +7,7 @@ import { avisosAgenda } from "@/lib/agenda.functions";
 import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
+import { somMensagensAtivo } from "@/lib/preferencias-notificacao";
 import type { LucideIcon } from "lucide-react";
 import {
   Contact,
@@ -103,7 +104,6 @@ const groups: NavGroup[] = [
       { title: "Equipe", url: "/equipe", icon: Users },
       { title: "Integrações", url: "/chaves-api", icon: KeyRound },
       { title: "Cobrança", url: "/cobranca", icon: CreditCard },
-      { title: "Configurações", url: "/configuracoes", icon: Settings },
       // Oculto temporariamente: { title: "Ganhe conosco", url: "/ganhe-conosco", icon: Gift },
     ],
   },
@@ -135,7 +135,7 @@ function useNaoLidasWhatsapp(ativo: boolean) {
       consulta.data?.ultimaEntradaConversa === conversaAbertaWhatsapp.id &&
       document.visibilityState === "visible" &&
       document.hasFocus();
-    if (anterior.current !== undefined && total && total !== anterior.current && !vendoAgora) {
+    if (anterior.current !== undefined && total && total !== anterior.current && !vendoAgora && somMensagensAtivo()) {
       const audio = new Audio(somNotificacao.url);
       audio.volume = 0.7;
       audio.play().catch(() => {});
@@ -297,6 +297,21 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="mt-auto border-t border-sidebar-border">
         <SidebarMenu>
+          {podeAcessar("/configuracoes", acesso.data) ? (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname === "/configuracoes"}
+                tooltip="Configurações"
+                className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary"
+              >
+                <Link to="/configuracoes" className="flex items-center gap-3">
+                  <Settings className="h-4 w-4" />
+                  <span className="group-data-[collapsible=icon]:hidden">Configurações</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ) : null}
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={toggleSidebar}

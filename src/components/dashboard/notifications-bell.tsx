@@ -1,116 +1,127 @@
-import { Bell, Check, ChevronRight, Bot, Video } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, ChevronRight, CheckCircle2, AlertTriangle, Settings2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { listLivekitAgents } from "@/lib/livekit.functions";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { listarTemplatesWhatsapp } from "@/lib/whatsapp-templates.functions";
+import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
+import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
+import { useMeuAcesso } from "@/hooks/use-meu-acesso";
+import { podeAcessar } from "@/lib/equipe";
 
-type Task = {
-  id: string;
-  title: string;
-  description: string;
-  to: string;
-  icon: typeof Bot;
-  done: boolean;
+type Tipo = "aprovado" | "atualizacao" | "configuracao";
+type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string };
+
+const CHAVE_VISTOS = "omniasyn:avisos-vistos";
+const icones = { aprovado: CheckCircle2, atualizacao: AlertTriangle, configuracao: Settings2 };
+const cores = {
+  aprovado: "bg-success/15 text-success",
+  atualizacao: "bg-warning/15 text-warning",
+  configuracao: "bg-primary/15 text-primary",
 };
 
 export function NotificationsBell() {
-  const agents = useQuery({
-    queryKey: ["livekit-agents"],
-    queryFn: () => listLivekitAgents().catch(() => []),
-    retry: false,
-  });
+  const acesso = useMeuAcesso();
+  const verWhats = !!acesso.data && podeAcessar("/whatsapp-numeros", acesso.data);
+  const verTemplates = !!acesso.data && podeAcessar("/whatsapp-templates", acesso.data);
+  const verIntegracoes = !!acesso.data && podeAcessar("/chaves-api", acesso.data);
 
-  const tasks: Task[] = [
-    {
-      id: "assistant",
-      title: "Construa seu atendente",
-      description: "Crie sua assistente virtual e defina como ela deve atender.",
-      to: "/assistentes",
-      icon: Bot,
-      done: (agents.data?.length ?? 0) > 0,
-    },
-    {
-      id: "meeting",
-      title: "Crie sua primeira reunião",
-      description: "Use as salas de vídeo com transcrição automática.",
-      to: "/reunioes",
-      icon: Video,
-      done: false,
-    },
-  ];
+  const templatesFn = useServerFn(listarTemplatesWhatsapp);
+  const numerosFn = useServerFn(listarNumerosWhatsapp);
+  const geminiFn = useServerFn(getGeminiCredentialStatus);
 
-  const pending = tasks.filter((t) => !t.done);
+  const templates = useQuery({ queryKey: ["avisos-templates"], queryFn: () => templatesFn({ data: {} }), enabled: verTemplates, retry: false, refetchInterval: 120_000 });
+  const numeros = useQuery({ queryKey: ["avisos-numeros"], queryFn: () => numerosFn(), enabled: verWhats, retry: false, refetchInterval: 120_000 });
+  const gemini = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => geminiFn(), enabled: verIntegracoes, staleTime: 60_000 });
+
+  const [vistos, setVistos] = useState<string[]>([]);
+  useEffect(() => {
+    try { setVistos(JSON.parse(localStorage.getItem(CHAVE_VISTOS) ?? "[]")); } catch { /* ignora */ }
+  }, []);
+
+  const avisos: Aviso[] = [];
+  if (gemini.data && !gemini.data.configured) {
+    avisos.push({ id: "gemini", tipo: "configuracao", title: "Configure a chave do Gemini", description: "Sem ela, os assistentes não conseguem responder.", to: "/chaves-api" });
+  }
+  if (verWhats && numeros.data && numeros.data.length === 0) {
+    avisos.push({ id: "sem-numero", tipo: "configuracao", title: "Conecte um número de WhatsApp", description: "Nenhum número conectado à conta.", to: "/whatsapp-numeros" });
+  }
+  for (const n of numeros.data ?? []) {
+    if (n.status === "conectado") continue;
+    const nome = n.nome || n.verified_name || n.display_phone_number || "Número";
+    avisos.push({
+      id: `numero-${n.id}-${n.status}`,
+      tipo: "atualizacao",
+      title: `${nome}: atualização necessária`,
+      description: n.activation_error || (n.status === "offline" ? "O número está desconectado da Meta." : "O número ainda não foi ativado."),
+      to: "/whatsapp-numeros",
+    });
+  }
+  if (templates.isError) {
+    avisos.push({ id: "templates-erro", tipo: "atualizacao", title: "Atualize a conexão do WhatsApp", description: "Não foi possível consultar seus modelos na Meta.", to: "/whatsapp-numeros" });
+  }
+  for (const t of templates.data ?? []) {
+    if (t.status === "APPROVED") {
+      avisos.push({ id: `tpl-ok-${t.id}`, tipo: "aprovado", title: "Template aprovado", description: `O modelo "${t.name}" foi aprovado pela Meta.`, to: "/whatsapp-templates" });
+    } else if (t.status === "REJECTED") {
+      avisos.push({ id: `tpl-rej-${t.id}`, tipo: "atualizacao", title: "Template recusado", description: `O modelo "${t.name}" foi recusado pela Meta e precisa ser revisto.`, to: "/whatsapp-templates" });
+    }
+  }
+
+  // Templates aprovados aparecem só até serem vistos; pendências ficam até serem resolvidas.
+  const lista = avisos.filter((a) => a.tipo !== "aprovado" || !vistos.includes(a.id));
+  const naoVistos = lista.filter((a) => !vistos.includes(a.id));
+
+  function marcarVistos() {
+    if (naoVistos.length === 0) return;
+    const novos = Array.from(new Set([...vistos, ...naoVistos.map((a) => a.id)])).slice(-500);
+    localStorage.setItem(CHAVE_VISTOS, JSON.stringify(novos));
+    setVistos(novos);
+  }
 
   return (
-    <Popover>
+    <Popover onOpenChange={(aberto) => { if (!aberto) marcarVistos(); }}>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Notificações"
-          className="relative rounded-xl text-muted-foreground hover:text-foreground"
-        >
+        <Button variant="ghost" size="icon" aria-label="Notificações" className="relative rounded-xl text-muted-foreground hover:text-foreground">
           <Bell className="h-4 w-4" />
-          {pending.length > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground shadow-glow">
-              {pending.length}
+          {naoVistos.length > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              {naoVistos.length > 99 ? "99+" : naoVistos.length}
             </span>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="border-b border-border/60 px-4 py-3">
-          <p className="text-sm font-semibold text-foreground">Primeiros passos</p>
+          <p className="text-sm font-semibold text-foreground">Notificações</p>
           <p className="text-xs text-muted-foreground">
-            {pending.length === 0
-              ? "Tudo pronto! Sua operação está configurada."
-              : `${pending.length} etapa(s) para concluir sua configuração.`}
+            {lista.length === 0 ? "Nenhuma notificação no momento." : `${lista.length} notificação(ões).`}
           </p>
         </div>
-        <ul className="max-h-[320px] overflow-y-auto p-2">
-          {tasks.map((task) => {
-            const Icon = task.icon;
-            return (
-              <li key={task.id}>
-                <Link
-                  to={task.to}
-                  className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/60"
-                >
-                  <span
-                    className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                      task.done
-                        ? "bg-muted text-muted-foreground"
-                        : "bg-gradient-to-br from-primary to-chart-3 text-primary-foreground"
-                    }`}
-                  >
-                    {task.done ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={`block text-sm font-medium ${
-                        task.done ? "text-muted-foreground line-through" : "text-foreground"
-                      }`}
-                    >
-                      {task.title}
+        {lista.length > 0 && (
+          <ul className="max-h-[320px] overflow-y-auto p-2">
+            {lista.map((a) => {
+              const Icon = icones[a.tipo];
+              return (
+                <li key={a.id}>
+                  <Link to={a.to} className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/60">
+                    <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${cores[a.tipo]}`}>
+                      <Icon className="h-4 w-4" />
                     </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {task.done ? "Concluído" : task.description}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-foreground">{a.title}</span>
+                      <span className="block text-xs text-muted-foreground">{a.description}</span>
                     </span>
-                  </span>
-                  {!task.done && (
                     <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </PopoverContent>
     </Popover>
   );
