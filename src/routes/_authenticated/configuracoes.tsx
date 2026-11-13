@@ -4,7 +4,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Key, CreditCard, Building2, Webhook, User, Check, Loader2, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Key, CreditCard, Building2, Webhook, User, Check, Loader2, Eye, EyeOff, Trash2, Bell } from "lucide-react";
+import { Switch } from "@/design-system/the-cozy-codex-533835";
+import { definirSomMensagens, somMensagensAtivo } from "@/lib/preferencias-notificacao";
+import { useEffect } from "react";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
@@ -29,11 +32,12 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
 });
 
-type SectionId = "perfil" | "empresa" | "webhooks";
+type SectionId = "perfil" | "empresa" | "notificacoes" | "webhooks";
 
 const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "perfil", label: "Perfil", icon: User },
   { id: "empresa", label: "Empresa", icon: Building2 },
+  { id: "notificacoes", label: "Notificações", icon: Bell },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
 ];
 
@@ -76,6 +80,7 @@ function ConfiguracoesPage() {
           <div className="space-y-6">
             {active === "perfil" && <PerfilSection />}
             {active === "empresa" && <PlaceholderSection title="Empresa" desc="Em breve." />}
+            {active === "notificacoes" && <NotificacoesSection />}
             {active === "webhooks" && <PlaceholderSection title="Webhooks" desc="Em breve." />}
           </div>
         </div>
@@ -229,6 +234,36 @@ function PlaceholderSection({ title, desc }: { title: string; desc: string }) {
       </CardHeader>
       <CardContent>
         <p className="text-sm text-muted-foreground">{desc}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function NotificacoesSection() {
+  const [som, setSom] = useState(true);
+  useEffect(() => setSom(somMensagensAtivo()), []);
+  return (
+    <Card className="border-border bg-card/20 backdrop-blur-2xl">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">Notificações</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm font-semibold text-foreground">WhatsApp</p>
+        <label htmlFor="som-mensagens" className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
+          <span>
+            <span className="block text-sm font-medium text-foreground">Som ao receber mensagens</span>
+            <span className="block text-xs text-muted-foreground">Toca um aviso sonoro quando chega uma nova mensagem. Vale para este navegador.</span>
+          </span>
+          <Switch
+            id="som-mensagens"
+            checked={som}
+            onChange={(e) => {
+              setSom(e.target.checked);
+              definirSomMensagens(e.target.checked);
+              toast.success(e.target.checked ? "Som ativado." : "Som desativado.");
+            }}
+          />
+        </label>
       </CardContent>
     </Card>
   );
