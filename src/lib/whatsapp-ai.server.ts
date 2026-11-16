@@ -99,6 +99,10 @@ function systemInstruction(agent: AiAgent, assunto: AssuntoIa | null = null) {
         : "",
       "- Para redirecionar, responda SOMENTE com: [[REDIRECIONAR: motivo curto em até 12 palavras]]",
       "- Não escreva mais nada junto do marcador.",
+      "",
+      "CONCLUSÃO DO ATENDIMENTO:",
+      "- Quando você enviar a mensagem final de encerramento prevista nas instruções do negócio (a que avisa que um consultor/atendente entrará em contato), escreva a mensagem normalmente e acrescente no final, em uma linha separada: [[CONCLUIDO]]",
+      "- Use [[CONCLUIDO]] somente quando o cliente tiver concluído todas as etapas obrigatórias do roteiro e confirmado que deseja seguir. Nunca use se o cliente parou no meio, recusou ou ainda tem perguntas pendentes.",
     ].join("\n"),
     
     agent.knowledge ? `INSTRUÇÕES DO NEGÓCIO:\n${agent.knowledge}` : "",

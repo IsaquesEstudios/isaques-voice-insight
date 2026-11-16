@@ -253,7 +253,10 @@ async function responderComIa(input: {
     }
     const marcador = respostaIa.match(/\[\[\s*REDIRECIONAR\s*:?([\s\S]*?)\]\]/i);
     const redirecionar = marcador ? marcador[1].trim() || "Precisa de atendimento humano" : null;
-    const reply = redirecionar ? "Vou te transferir para um atendente, só um momento." : respostaIa;
+    const concluido = !redirecionar && /\[\[\s*CONCLU[IÍ]DO\s*\]\]/i.test(respostaIa);
+    const reply = redirecionar
+      ? "Vou te transferir para um atendente, só um momento."
+      : respostaIa.replace(/\[\[\s*CONCLU[IÍ]DO\s*\]\]/gi, "").trim();
 
     // O nome do topo é lido no momento do envio: se o assistente for renomeado, a próxima mensagem já sai com o nome novo.
     const assinaturaRes = await chatDb
@@ -330,6 +333,26 @@ async function responderComIa(input: {
         motivo: redirecionar,
       });
       return;
+    }
+
+    if (concluido) {
+      // Lead concluiu o roteiro: a despedida já foi enviada; transfere e avisa a equipe.
+      await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .upsert({ user_id: input.userId, conversation_id: input.conversationId, manual_takeover: true });
+      const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
+      await notificarAtendimento(chatDb, {
+        tipo: "completo",
+        concluido: true,
+        userId: input.userId,
+        agentId: input.agentId,
+        conversationId: input.conversationId,
+        contactWaId: input.contactWaId,
+        phoneNumberId: input.phoneNumberId,
+        accessToken: account.access_token,
+        apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
+        historico: [...ordered, { direcao: "saida", texto: reply }],
+      });
     }
 
     // Captura dos dados configurados no assistente (falha aqui não afeta a resposta).
