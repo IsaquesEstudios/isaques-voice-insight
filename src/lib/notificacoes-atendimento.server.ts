@@ -5,7 +5,7 @@ type Msg = { direcao: string; texto: string | null };
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 
-async function resumirConversa(apiKey: string, historico: Msg[], motivo: string): Promise<string> {
+async function resumirConversa(apiKey: string, historico: Msg[], motivo: string, pedido?: string): Promise<string> {
   const transcript = historico
     .filter((m) => m.texto?.trim())
     .slice(-20)
@@ -16,7 +16,7 @@ async function resumirConversa(apiKey: string, historico: Msg[], motivo: string)
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: `Em até 4 frases, em português, explique para a equipe o que aconteceu nesta conversa e por que o cliente precisa de um atendente humano (motivo informado: ${motivo}). Não invente dados.\n\n${transcript}` }] }],
+        contents: [{ role: "user", parts: [{ text: `${pedido ?? `Em até 4 frases, em português, explique para a equipe o que aconteceu nesta conversa e por que o cliente precisa de um atendente humano (motivo informado: ${motivo}).`} Não invente dados.\n\n${transcript}` }] }],
         generationConfig: { maxOutputTokens: 300 },
       }),
     });
@@ -44,6 +44,8 @@ export async function notificarAtendimento(
     apiKey: string;
     historico: Msg[];
     motivo?: string;
+    /** Assistente confirmou o fim do roteiro: dispensa a checagem de campos de captura. */
+    concluido?: boolean;
   },
 ) {
   try {
@@ -63,7 +65,7 @@ export async function notificarAtendimento(
       .select("dados_capturados, contato_nome")
       .eq("id", input.conversationId)
       .maybeSingle<{ dados_capturados: Record<string, string> | null; contato_nome: string | null }>();
-    if (input.tipo === "completo" && !atendimentoCompleto(cfg.capture_fields ?? [], conv?.dados_capturados)) return;
+    if (input.tipo === "completo" && !input.concluido && !atendimentoCompleto(cfg.capture_fields ?? [], conv?.dados_capturados)) return;
 
     // Marca antes de enviar: só a primeira chamada para esta conversa segue.
     const coluna = input.tipo === "completo" ? "notificado_completo_em" : "notificado_transbordo_em";
@@ -84,7 +86,11 @@ export async function notificarAtendimento(
       if (ins.error) return;
     }
 
-    const resumo = input.tipo === "transbordo" ? await resumirConversa(input.apiKey, input.historico, input.motivo ?? "Precisa de atendimento humano") : undefined;
+    const resumo = input.tipo === "transbordo"
+      ? await resumirConversa(input.apiKey, input.historico, input.motivo ?? "Precisa de atendimento humano")
+      : input.concluido
+        ? await resumirConversa(input.apiKey, input.historico, "Lead concluiu o atendimento", "Em português, liste de forma curta, em uma única linha separada por \" | \", os dados que o cliente informou nesta conversa (ex.: objetivo, valor de crédito, nome limpo, estado civil, parcela, cidade, imóvel, simulação, visita).")
+        : undefined;
     const { assunto, texto } = montarMensagem({
       tipo: input.tipo,
       agente: cfg.name ?? "assistente",

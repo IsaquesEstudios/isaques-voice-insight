@@ -63,7 +63,8 @@ export function limparVariavel(texto: string): string {
 export function detalhesNotificacao(input: { tipo: TipoNotificacao; agente: string; dados?: Record<string, string>; resumo?: string }): string {
   if (input.tipo === "completo") {
     const itens = Object.entries(input.dados ?? {}).filter(([, v]) => v?.trim()).map(([k, v]) => `${k}: ${v.trim()}`);
-    return limparVariavel(`Atendimento concluído pelo ${input.agente}. ${itens.join(" | ")}`);
+    const extra = input.resumo?.trim() ? (itens.length ? ` | ${input.resumo.trim()}` : input.resumo.trim()) : "";
+    return limparVariavel(`Atendimento concluído pelo ${input.agente}. ${itens.join(" | ")}${extra}`);
   }
   return limparVariavel(`Precisa de atendimento humano (${input.agente}). ${input.resumo?.trim() || "O cliente pediu para falar com uma pessoa."}`);
 }
