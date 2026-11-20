@@ -113,6 +113,7 @@ const groups: NavGroup[] = [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Direct do Instagram", url: "/instagram-direct", icon: Instagram },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
+      { title: "Publicar", url: "/instagram-publicar", icon: Send },
       { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
     ],
   },

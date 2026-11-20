@@ -30,6 +30,7 @@ import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authentica
 import { Route as AuthenticatedInstagramComentariosRouteImport } from './routes/_authenticated/instagram-comentarios'
 import { Route as AuthenticatedInstagramDirectRouteImport } from './routes/_authenticated/instagram-direct'
 import { Route as AuthenticatedInstagramMetricasRouteImport } from './routes/_authenticated/instagram-metricas'
+import { Route as AuthenticatedInstagramPublicarRouteImport } from './routes/_authenticated/instagram-publicar'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
 import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
@@ -158,6 +159,12 @@ const AuthenticatedInstagramMetricasRoute =
     path: '/instagram-metricas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedInstagramPublicarRoute =
+  AuthenticatedInstagramPublicarRouteImport.update({
+    id: '/instagram-publicar',
+    path: '/instagram-publicar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLeadsRoute = AuthenticatedLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
@@ -268,6 +275,7 @@ export interface FileRoutesByFullPath {
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
   '/instagram-direct': typeof AuthenticatedInstagramDirectRoute
   '/instagram-metricas': typeof AuthenticatedInstagramMetricasRoute
+  '/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
@@ -306,6 +314,7 @@ export interface FileRoutesByTo {
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
   '/instagram-direct': typeof AuthenticatedInstagramDirectRoute
   '/instagram-metricas': typeof AuthenticatedInstagramMetricasRoute
+  '/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
@@ -346,6 +355,7 @@ export interface FileRoutesById {
   '/_authenticated/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
   '/_authenticated/instagram-direct': typeof AuthenticatedInstagramDirectRoute
   '/_authenticated/instagram-metricas': typeof AuthenticatedInstagramMetricasRoute
+  '/_authenticated/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
   '/_authenticated/reunioes': typeof AuthenticatedReunioesRoute
@@ -386,6 +396,7 @@ export interface FileRouteTypes {
     | '/instagram-comentarios'
     | '/instagram-direct'
     | '/instagram-metricas'
+    | '/instagram-publicar'
     | '/leads'
     | '/ligacao'
     | '/reunioes'
@@ -424,6 +435,7 @@ export interface FileRouteTypes {
     | '/instagram-comentarios'
     | '/instagram-direct'
     | '/instagram-metricas'
+    | '/instagram-publicar'
     | '/leads'
     | '/ligacao'
     | '/reunioes'
@@ -463,6 +475,7 @@ export interface FileRouteTypes {
     | '/_authenticated/instagram-comentarios'
     | '/_authenticated/instagram-direct'
     | '/_authenticated/instagram-metricas'
+    | '/_authenticated/instagram-publicar'
     | '/_authenticated/leads'
     | '/_authenticated/ligacao'
     | '/_authenticated/reunioes'
@@ -645,6 +658,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInstagramMetricasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/instagram-publicar': {
+      id: '/_authenticated/instagram-publicar'
+      path: '/instagram-publicar'
+      fullPath: '/instagram-publicar'
+      preLoaderRoute: typeof AuthenticatedInstagramPublicarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/leads': {
       id: '/_authenticated/leads'
       path: '/leads'
@@ -777,6 +797,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInstagramComentariosRoute: typeof AuthenticatedInstagramComentariosRoute
   AuthenticatedInstagramDirectRoute: typeof AuthenticatedInstagramDirectRoute
   AuthenticatedInstagramMetricasRoute: typeof AuthenticatedInstagramMetricasRoute
+  AuthenticatedInstagramPublicarRoute: typeof AuthenticatedInstagramPublicarRoute
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
   AuthenticatedReunioesRoute: typeof AuthenticatedReunioesRoute
@@ -806,6 +827,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedInstagramComentariosRoute,
   AuthenticatedInstagramDirectRoute: AuthenticatedInstagramDirectRoute,
   AuthenticatedInstagramMetricasRoute: AuthenticatedInstagramMetricasRoute,
+  AuthenticatedInstagramPublicarRoute: AuthenticatedInstagramPublicarRoute,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
   AuthenticatedReunioesRoute: AuthenticatedReunioesRoute,

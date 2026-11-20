@@ -188,3 +188,55 @@ export const metricasInstagram = createServerFn({ method: "POST" })
       posts,
     };
   });
+
+// Publicação de conteúdo (instagram_content_publish): cria o contêiner, aguarda o processamento e publica.
+export const criarPublicacaoInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Conn & { tipo: "IMAGE" | "REELS"; url: string; legenda?: string }) => {
+    validaConn(i);
+    if (!/^https:\/\/\S+$/i.test(i.url ?? "")) throw new Error("Informe um link público começando com https://.");
+    if ((i.legenda ?? "").length > 2200) throw new Error("A legenda pode ter até 2200 caracteres.");
+    if (i.tipo !== "IMAGE" && i.tipo !== "REELS") throw new Error("Tipo de publicação inválido.");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    const body: Record<string, string> = { caption: data.legenda?.trim() ?? "" };
+    if (data.tipo === "IMAGE") body["image_url"] = data.url;
+    else {
+      body["media_type"] = "REELS";
+      body["video_url"] = data.url;
+    }
+    const r = await graph<{ id: string }>(`/${data.igId}/media`, data.token, { method: "POST", body });
+    return { containerId: r.id };
+  });
+
+export const statusPublicacaoInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Conn & { containerId: string }) => {
+    validaConn(i);
+    if (!i.containerId) throw new Error("Publicação não encontrada.");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    const r = await graph<{ status_code?: string; status?: string }>(
+      `/${data.containerId}?fields=status_code,status`,
+      data.token,
+    );
+    return { status: r.status_code ?? "IN_PROGRESS", detalhe: r.status ?? "" };
+  });
+
+export const publicarInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Conn & { containerId: string }) => {
+    validaConn(i);
+    if (!i.containerId) throw new Error("Publicação não encontrada.");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    const r = await graph<{ id: string }>(`/${data.igId}/media_publish`, data.token, {
+      method: "POST",
+      body: { creation_id: data.containerId },
+    });
+    const m = await graph<{ permalink?: string }>(`/${r.id}?fields=permalink`, data.token).catch(() => ({}) as { permalink?: string });
+    return { mediaId: r.id, permalink: m.permalink ?? "" };
+  });

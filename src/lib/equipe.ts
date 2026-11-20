@@ -44,6 +44,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "embreve.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
       { id: "embreve.direct", nome: "Direct do Instagram", paths: ["/instagram-direct"] },
       { id: "embreve.comentarios", nome: "Comentários do Instagram", paths: ["/instagram-comentarios"] },
+      { id: "embreve.publicar", nome: "Publicar no Instagram", paths: ["/instagram-publicar"] },
       { id: "embreve.metricas", nome: "Métricas do Instagram", paths: ["/instagram-metricas"] },
     ],
   },
