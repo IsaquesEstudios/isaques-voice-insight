@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ImageIcon, Clapperboard, Send } from "lucide-react";
+import { ImageIcon, Clapperboard, Send, Upload, Link2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
 import {
   criarPublicacaoInstagram,
   statusPublicacaoInstagram,
   publicarInstagram,
+  prepararUploadInstagram,
+  removerMidiaInstagram,
 } from "@/lib/instagram.functions";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Card } from "@/components/ui/card";
@@ -39,6 +42,10 @@ function PublicarPage() {
   const criar = useServerFn(criarPublicacaoInstagram);
   const status = useServerFn(statusPublicacaoInstagram);
   const publicar = useServerFn(publicarInstagram);
+  const preparar = useServerFn(prepararUploadInstagram);
+  const remover = useServerFn(removerMidiaInstagram);
+  const [origem, setOrigem] = useState<"upload" | "link">("upload");
+  const [arquivo, setArquivo] = useState<File | null>(null);
   const [tipo, setTipo] = useState<Tipo>("IMAGE");
   const [url, setUrl] = useState("");
   const [legenda, setLegenda] = useState("");
@@ -48,9 +55,22 @@ function PublicarPage() {
   async function enviar() {
     if (!ig.conexao) return toast.error("Conecte o Instagram antes de publicar.");
     setLink("");
+    let caminho = "";
     try {
+      if (origem === "upload") {
+        if (!arquivo) throw new Error("Escolha um arquivo.");
+        setEtapa("Enviando arquivo…");
+        const p = await preparar({ data: { nome: arquivo.name, tipo } });
+        caminho = p.caminho;
+        const { error } = await supabase.storage
+          .from("instagram-midia")
+          .uploadToSignedUrl(p.caminho, p.token, arquivo, { contentType: arquivo.type || undefined });
+        if (error) throw new Error("Falha ao enviar o arquivo. Verifique o tamanho (até 100 MB).");
+      }
       setEtapa("Enviando mídia para o Instagram…");
-      const { containerId } = await criar({ data: { ...ig.conexao, tipo, url: url.trim(), legenda } });
+      const { containerId } = await criar({
+        data: { ...ig.conexao, tipo, legenda, ...(caminho ? { arquivo: caminho } : { url: url.trim() }) },
+      });
       setEtapa(tipo === "REELS" ? "Processando o vídeo no Instagram…" : "Preparando a publicação…");
       for (let i = 0; i < 60; i++) {
         const s = await status({ data: { ...ig.conexao, containerId } });
@@ -66,10 +86,13 @@ function PublicarPage() {
       setLink(r.permalink);
       setLegenda("");
       setUrl("");
+      setArquivo(null);
       toast.success("Publicado no Instagram.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao publicar.");
     } finally {
+      // O arquivo só existia para o Instagram baixar: apaga logo após publicar (ou falhar).
+      if (caminho) await remover({ data: { caminho } }).catch(() => undefined);
       setEtapa("");
     }
   }
@@ -98,7 +121,7 @@ function PublicarPage() {
               <Button
                 type="button"
                 variant={tipo === "IMAGE" ? "default" : "outline"}
-                onClick={() => setTipo("IMAGE")}
+                onClick={() => { setTipo("IMAGE"); setArquivo(null); }}
                 disabled={ocupado}
               >
                 <ImageIcon className="h-4 w-4" /> Foto
@@ -106,7 +129,7 @@ function PublicarPage() {
               <Button
                 type="button"
                 variant={tipo === "REELS" ? "default" : "outline"}
-                onClick={() => setTipo("REELS")}
+                onClick={() => { setTipo("REELS"); setArquivo(null); }}
                 disabled={ocupado}
               >
                 <Clapperboard className="h-4 w-4" /> Reels (vídeo)
@@ -115,18 +138,57 @@ function PublicarPage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ig-url">{tipo === "IMAGE" ? "Link da foto (JPEG)" : "Link do vídeo (MP4)"}</Label>
-            <Input
-              id="ig-url"
-              placeholder="https://"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={ocupado}
-            />
-            <p className="text-xs text-muted-foreground">
-              O arquivo precisa estar em um link público para o Instagram conseguir baixar.
-            </p>
+            <Label>Origem do arquivo</Label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant={origem === "upload" ? "default" : "outline"}
+                onClick={() => setOrigem("upload")}
+                disabled={ocupado}
+              >
+                <Upload className="h-4 w-4" /> Enviar do computador
+              </Button>
+              <Button
+                type="button"
+                variant={origem === "link" ? "default" : "outline"}
+                onClick={() => setOrigem("link")}
+                disabled={ocupado}
+              >
+                <Link2 className="h-4 w-4" /> Usar link
+              </Button>
+            </div>
           </div>
+
+          {origem === "upload" ? (
+            <div className="space-y-2">
+              <Label htmlFor="ig-arquivo">{tipo === "IMAGE" ? "Foto (JPEG)" : "Vídeo (MP4 ou MOV)"}</Label>
+              <Input
+                key={`${tipo}-${link}`}
+                id="ig-arquivo"
+                type="file"
+                accept={tipo === "IMAGE" ? "image/jpeg" : "video/mp4,video/quicktime"}
+                onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
+                disabled={ocupado}
+              />
+              <p className="text-xs text-muted-foreground">
+                Até 100 MB. O arquivo é apagado dos nossos servidores assim que for publicado.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="ig-url">{tipo === "IMAGE" ? "Link da foto (JPEG)" : "Link do vídeo (MP4)"}</Label>
+              <Input
+                id="ig-url"
+                placeholder="https://"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                disabled={ocupado}
+              />
+              <p className="text-xs text-muted-foreground">
+                O arquivo precisa estar em um link público para o Instagram conseguir baixar.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="ig-legenda">Legenda</Label>
@@ -141,7 +203,7 @@ function PublicarPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={enviar} disabled={ocupado || !url.trim() || !ig.conexao}>
+            <Button onClick={enviar} disabled={ocupado || !ig.conexao || (origem === "upload" ? !arquivo : !url.trim())}>
               <Send className="h-4 w-4" /> {ocupado ? "Publicando…" : "Publicar agora"}
             </Button>
             <p role="status" aria-live="polite" className="text-sm text-muted-foreground">

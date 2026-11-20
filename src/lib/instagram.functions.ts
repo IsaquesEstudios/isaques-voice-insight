@@ -192,19 +192,27 @@ export const metricasInstagram = createServerFn({ method: "POST" })
 // Publicação de conteúdo (instagram_content_publish): cria o contêiner, aguarda o processamento e publica.
 export const criarPublicacaoInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Conn & { tipo: "IMAGE" | "REELS"; url: string; legenda?: string }) => {
+  .inputValidator((i: Conn & { tipo: "IMAGE" | "REELS"; url?: string; arquivo?: string; legenda?: string }) => {
     validaConn(i);
-    if (!/^https:\/\/\S+$/i.test(i.url ?? "")) throw new Error("Informe um link público começando com https://.");
+    if (!i.arquivo && !/^https:\/\/\S+$/i.test(i.url ?? "")) throw new Error("Informe um link público começando com https://.");
     if ((i.legenda ?? "").length > 2200) throw new Error("A legenda pode ter até 2200 caracteres.");
     if (i.tipo !== "IMAGE" && i.tipo !== "REELS") throw new Error("Tipo de publicação inválido.");
     return i;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    let url = data.url ?? "";
+    if (data.arquivo) {
+      if (!data.arquivo.startsWith(`${context.userId}/`)) throw new Error("Arquivo inválido.");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: s, error } = await supabaseAdmin.storage.from(BUCKET_MIDIA).createSignedUrl(data.arquivo, 3600);
+      if (error || !s) throw new Error("Não foi possível preparar o arquivo enviado.");
+      url = s.signedUrl;
+    }
     const body: Record<string, string> = { caption: data.legenda?.trim() ?? "" };
-    if (data.tipo === "IMAGE") body["image_url"] = data.url;
+    if (data.tipo === "IMAGE") body["image_url"] = url;
     else {
       body["media_type"] = "REELS";
-      body["video_url"] = data.url;
+      body["video_url"] = url;
     }
     const r = await graph<{ id: string }>(`/${data.igId}/media`, data.token, { method: "POST", body });
     return { containerId: r.id };
@@ -239,4 +247,39 @@ export const publicarInstagram = createServerFn({ method: "POST" })
     });
     const m = await graph<{ permalink?: string }>(`/${r.id}?fields=permalink`, data.token).catch(() => ({}) as { permalink?: string });
     return { mediaId: r.id, permalink: m.permalink ?? "" };
+  });
+
+// Arquivos enviados pela tela ficam só até a publicação (bucket privado, link assinado temporário).
+const BUCKET_MIDIA = "instagram-midia";
+
+export const prepararUploadInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { nome: string; tipo: "IMAGE" | "REELS" }) => {
+    const ext = (i?.nome ?? "").split(".").pop()?.toLowerCase() ?? "";
+    const ok = i?.tipo === "IMAGE" ? ["jpg", "jpeg"].includes(ext) : ["mp4", "mov"].includes(ext);
+    if (!ok) throw new Error(i?.tipo === "IMAGE" ? "Envie uma foto em JPEG." : "Envie um vídeo em MP4 ou MOV.");
+    return { ...i, ext };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const pasta = String(context.userId);
+    // Limpa sobras de envios antigos que não chegaram a ser publicados.
+    const { data: antigos } = await supabaseAdmin.storage.from(BUCKET_MIDIA).list(pasta, { limit: 100 });
+    const limite = Date.now() - 6 * 3600 * 1000;
+    const velhos = (antigos ?? []).filter((f) => f.created_at && Date.parse(f.created_at) < limite).map((f) => `${pasta}/${f.name}`);
+    if (velhos.length) await supabaseAdmin.storage.from(BUCKET_MIDIA).remove(velhos);
+    const caminho = `${pasta}/${crypto.randomUUID()}.${data.ext}`;
+    const { data: s, error } = await supabaseAdmin.storage.from(BUCKET_MIDIA).createSignedUploadUrl(caminho);
+    if (error || !s) throw new Error("Não foi possível iniciar o envio do arquivo.");
+    return { caminho, token: s.token };
+  });
+
+export const removerMidiaInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { caminho: string }) => i)
+  .handler(async ({ data, context }) => {
+    if (!data.caminho?.startsWith(`${context.userId}/`)) return { ok: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.storage.from(BUCKET_MIDIA).remove([data.caminho]);
+    return { ok: true };
   });
