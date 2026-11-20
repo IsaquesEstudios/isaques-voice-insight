@@ -108,7 +108,7 @@ export function FaturamentoSection() {
               </div>
               <StripeEmbeddedCheckout
                 priceId={PLANO_PADRAO}
-                returnUrl={`${window.location.origin}/configuracoes?checkout=ok`}
+                returnUrl={`${window.location.origin}/cobranca?checkout=ok`}
               />
             </div>
           </div>,

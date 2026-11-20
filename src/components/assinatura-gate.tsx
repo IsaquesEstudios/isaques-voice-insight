@@ -59,7 +59,7 @@ export function AssinaturaGate({ children }: { children: ReactNode }) {
             <p className="mt-1 text-sm text-muted-foreground">Assine para liberar conversas, números, assistentes, modelos e disparos.</p>
           </div>
           <Button asChild>
-            <Link to="/configuracoes">Assinar agora</Link>
+            <Link to="/cobranca">Assinar agora</Link>
           </Button>
         </CardContent>
       </Card>
@@ -71,7 +71,7 @@ export function AssinaturaGate({ children }: { children: ReactNode }) {
       {q.data?.status === "past_due" ? (
         <div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
           Não conseguimos cobrar sua assinatura. Atualize o cartão em{" "}
-          <Link to="/configuracoes" className="font-medium underline">Configurações → Faturamento</Link>{" "}
+          <Link to="/cobranca" className="font-medium underline">Cobrança</Link>{" "}
           para não perder o acesso.
         </div>
       ) : null}

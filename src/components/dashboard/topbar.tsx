@@ -104,7 +104,7 @@ export function Topbar() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/configuracoes" className="cursor-pointer">
+              <Link to="/cobranca" className="cursor-pointer">
                 <CreditCard className="mr-2 h-4 w-4" /> Faturamento
               </Link>
             </DropdownMenuItem>
