@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -51,6 +51,7 @@ function PublicarPage() {
   const [legenda, setLegenda] = useState("");
   const [etapa, setEtapa] = useState("");
   const [link, setLink] = useState("");
+  const seletorArquivo = useRef<HTMLInputElement>(null);
 
   async function enviar() {
     if (!ig.conexao) return toast.error("Conecte o Instagram antes de publicar.");
@@ -143,7 +144,11 @@ function PublicarPage() {
               <Button
                 type="button"
                 variant={origem === "upload" ? "default" : "outline"}
-                onClick={() => setOrigem("upload")}
+                onClick={() => {
+                  setOrigem("upload");
+                  // Abre a seleção de arquivos no mesmo clique (exigido pelo navegador).
+                  seletorArquivo.current?.click();
+                }}
                 disabled={ocupado}
               >
                 <Upload className="h-4 w-4" /> Enviar do computador
@@ -159,17 +164,37 @@ function PublicarPage() {
             </div>
           </div>
 
+          <input
+            ref={seletorArquivo}
+            key={`${tipo}-${link}`}
+            id="ig-arquivo"
+            type="file"
+            className="sr-only"
+            tabIndex={-1}
+            accept={tipo === "IMAGE" ? "image/jpeg,image/jpg" : "video/mp4,video/quicktime"}
+            onChange={(e) => {
+              setArquivo(e.target.files?.[0] ?? null);
+              setOrigem("upload");
+            }}
+            disabled={ocupado}
+          />
+
           {origem === "upload" ? (
             <div className="space-y-2">
               <Label htmlFor="ig-arquivo">{tipo === "IMAGE" ? "Foto (JPEG)" : "Vídeo (MP4 ou MOV)"}</Label>
-              <Input
-                key={`${tipo}-${link}`}
-                id="ig-arquivo"
-                type="file"
-                accept={tipo === "IMAGE" ? "image/jpeg" : "video/mp4,video/quicktime"}
-                onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-                disabled={ocupado}
-              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => seletorArquivo.current?.click()}
+                  disabled={ocupado}
+                >
+                  <Upload className="h-4 w-4" /> {arquivo ? "Trocar arquivo" : "Escolher arquivo"}
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  {arquivo ? arquivo.name : "Nenhum arquivo escolhido"}
+                </span>
+              </div>
               <p className="text-xs text-muted-foreground">
                 Até 100 MB. O arquivo é apagado dos nossos servidores assim que for publicado.
               </p>
