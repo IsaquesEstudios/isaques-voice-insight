@@ -251,12 +251,16 @@ async function responderComIa(input: {
         .eq("inbound_message_id", input.inboundMessageId);
       if (r.error) console.warn("whatsapp ai tokens", r.error.message);
     }
-    const marcador = respostaIa.match(/\[\[\s*REDIRECIONAR\s*:?([\s\S]*?)\]\]/i);
-    const redirecionar = marcador ? marcador[1].trim() || "Precisa de atendimento humano" : null;
-    const concluido = !redirecionar && /\[\[\s*CONCLU[IÍ]DO\s*\]\]/i.test(respostaIa);
+    const { lerMarcadores, pediuHumano } = await import("@/lib/marcadores-ia");
+    const marc = lerMarcadores(respostaIa);
+    const ultimaEntrada = [...ordered].reverse().find((m) => m.direcao === "entrada")?.texto ?? "";
+    // Pedido explícito de humano sempre transfere, mesmo que a IA não tenha marcado.
+    const redirecionar =
+      marc.redirecionar ?? (pediuHumano(ultimaEntrada) ? "Cliente pediu para falar com um atendente" : null);
+    const concluido = !redirecionar && marc.concluido;
     const reply = redirecionar
       ? "Vou te transferir para um atendente, só um momento."
-      : respostaIa.replace(/\[\[\s*CONCLU[IÍ]DO\s*\]\]/gi, "").trim();
+      : marc.limpo || "Certo! Um momento, por favor.";
 
     // O nome do topo é lido no momento do envio: se o assistente for renomeado, a próxima mensagem já sai com o nome novo.
     const assinaturaRes = await chatDb
@@ -339,7 +343,13 @@ async function responderComIa(input: {
       // Lead concluiu o roteiro: a despedida já foi enviada; transfere e avisa a equipe.
       await chatDb
         .from("whatsapp_ai_conversation_controls")
-        .upsert({ user_id: input.userId, conversation_id: input.conversationId, manual_takeover: true });
+        .upsert({
+          user_id: input.userId,
+          conversation_id: input.conversationId,
+          manual_takeover: true,
+          redirecionado_em: now,
+          redirecionado_motivo: "Atendimento concluído (lead qualificado)",
+        });
       const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
       await notificarAtendimento(chatDb, {
         tipo: "completo",

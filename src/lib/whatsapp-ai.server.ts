@@ -102,7 +102,10 @@ function systemInstruction(agent: AiAgent, assunto: AssuntoIa | null = null) {
       "",
       "CONCLUSÃO DO ATENDIMENTO:",
       "- Quando você enviar a mensagem final de encerramento prevista nas instruções do negócio (a que avisa que um consultor/atendente entrará em contato), escreva a mensagem normalmente e acrescente no final, em uma linha separada: [[CONCLUIDO]]",
-      "- Use [[CONCLUIDO]] somente quando o cliente tiver concluído todas as etapas obrigatórias do roteiro e confirmado que deseja seguir. Nunca use se o cliente parou no meio, recusou ou ainda tem perguntas pendentes.",
+      "- Use [[CONCLUIDO]] quando o cliente já tiver respondido pelo menos 80% das perguntas do roteiro, incluindo as essenciais (o que deseja, valores e como contatá-lo). Não fique insistindo em detalhes secundários: com 80% respondido, envie a despedida oficial e o marcador.",
+      "- Nunca use [[CONCLUIDO]] se o cliente recusou seguir, desistiu ou respondeu menos de 80% do roteiro. Não presuma respostas que o cliente não deu: espere a resposta da pergunta que você acabou de fazer.",
+      "- Se o cliente pedir para falar com um humano, atendente ou pessoa, redirecione imediatamente, sem tentar retê-lo.",
+      "- Os marcadores devem ter SEMPRE colchetes duplos, exatamente como [[REDIRECIONAR: ...]] e [[CONCLUIDO]].",
     ].join("\n"),
     
     agent.knowledge ? `INSTRUÇÕES DO NEGÓCIO:\n${agent.knowledge}` : "",
@@ -276,8 +279,9 @@ export async function generateGeminiReply(input: {
     .join("")
     .trim();
   if (!text) throw new Error("O Gemini não retornou uma resposta.");
-  const redir = text.match(/\[\[\s*REDIRECIONAR\s*:?\s*([^\]]*)\]\]/i);
-  if (redir) return `[[REDIRECIONAR:${(redir[1] ?? "").trim().slice(0, 200) || "Precisa de atendimento humano"}]]`;
+  const { lerMarcadores } = await import("./marcadores-ia");
+  const marc = lerMarcadores(text);
+  if (marc.redirecionar) return `[[REDIRECIONAR:${marc.redirecionar}]]`;
   if (!input.jaCumprimentou || clienteSaudou) return text;
   // Conversa em andamento: remove saudação inicial que o modelo insiste em repetir.
   const saudacao =
