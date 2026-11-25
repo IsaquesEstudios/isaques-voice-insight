@@ -1,33 +1,37 @@
-# Verificação automática de conversas sem resposta (a cada 5 minutos)
+# Verificação automática de conversas sem resposta (rede de segurança)
 
 ## O que muda para você
-A cada 5 minutos, o sistema procura conversas **de hoje** em que a última mensagem é do cliente e a IA ainda não respondeu há pelo menos 2 minutos. Só responde quando tem certeza de que o atendimento ainda está com a IA.
+A cada 5 minutos, o sistema procura conversas das **últimas 24 horas** em que a última mensagem é do cliente, há pelo menos 2 minutos, sem resposta da IA. Responde usando **o mesmo prompt, o mesmo histórico e as mesmas regras** do atendimento normal. Nada no prompt do cliente nem no sistema muda.
 
 ## Quando a verificação NUNCA responde
-- A conversa foi **redirecionada para humano** (transbordo ou pedido de atendente).
-- O atendimento foi **concluído** (lead qualificado, despedida enviada).
-- A conversa foi **encerrada** ("Atendimento encerrado").
-- A IA foi **pausada manualmente** na tela da conversa.
-- Alguém da equipe falou **pelo celular** nas últimas 6 horas.
-- O número não tem assistente ligado, ou falta a chave do Gemini.
-- A mensagem do cliente passou da **janela de 24h** do WhatsApp.
-- A conversa já foi tratada por um **Fluxo** do WhatsApp.
-- A IA já respondeu ou já está respondendo aquela mensagem (sem respostas duplicadas).
+- Conversa **redirecionada para humano** (transbordo ou pedido de atendente).
+- IA **pausada manualmente** na tela da conversa.
+- Equipe falou **pelo celular** nas últimas 6 horas.
+- Conversa tratada por um **Fluxo** do WhatsApp.
+- Mensagem fora da **janela de 24h** do WhatsApp.
+- Número sem assistente ou sem chave do Gemini.
+- Mensagem já **respondida** (`completed`) ou em resposta iniciada há menos de 5 minutos.
 
-## Leveza para o banco
-- Olha só as conversas com movimento **hoje** (horário de Brasília).
-- No máximo 10 conversas por rodada; o resto fica para os 5 minutos seguintes.
-- Se uma rodada ainda estiver rodando, a próxima não começa ao mesmo tempo.
-- Cada mensagem do cliente só é recuperada **uma vez** pela verificação. Se falhar de novo, fica registrada como falha e não entra em repetição.
-- Se o Gemini estiver sem crédito ou sem permissão, a verificação pausa e não insiste.
+Runs `skipped`, `failed` ou `processing` há mais de 5 minutos contam como **não respondidos**. Os `processing` travados são marcados `failed` (timeout) antes da decisão.
 
-## O que sai
-- A recuperação que hoje roda junto com cada mensagem nova sai, para tudo ficar num só lugar e com as mesmas travas.
+## Situação do atendimento (novo campo na conversa)
+`status_atendimento`: ativo, concluido, encerrado ou humano. É gravado quando a IA conclui, encerra ou transfere, e não depende mais de procurar texto na mensagem.
+- **humano**: nunca reabre sozinho.
+- **encerrado**: nova mensagem do cliente reabre como ativo.
+- **concluido**: depende da sua resposta à pergunta enviada (reabrir ou só avisar a equipe).
+
+## Caminho principal (antes da rede de segurança)
+Já aplicados: leitura de respostas com citação, status da Meta separados, todos os itens de `messages[]`, deduplicação pelo id da mensagem.
+Falta: **fila por telefone** com agrupamento de 8 a 15 segundos. Mensagens que chegam durante uma resposta são reprocessadas no fim, e nenhuma vira `skipped`.
+A recuperação que já roda a cada mensagem nova **continua** por enquanto.
+
+## Alertas e acompanhamento
+- Segunda falha na mesma mensagem, ou Gemini sem crédito ou permissão: aviso no sino do painel e mensagem ao número do gestor, com nome e telefone do cliente.
+- As conversas mais antigas são atendidas primeiro, até 10 por rodada.
+- Cada rodada registra quantas conversas recuperou. O painel mostra o total do dia, que deve cair para perto de zero.
 
 ## Detalhes técnicos
-- Nova rota pública `src/routes/api/public/whatsapp/recuperar-conversas.ts`, protegida por segredo, chamada por agendamento de 5 em 5 minutos.
-- Consulta: `whatsapp_conversas` com `ultima_em >= início do dia (America/Sao_Paulo)`, última mensagem `direcao = 'entrada'` com mais de 2 min.
-- Travas lidas antes de chamar a IA: `whatsapp_ai_conversation_controls` (`manual_takeover`, `redirecionado_em`, motivo "celular" dentro das 6h), última saída contendo "Atendimento encerrado", fluxo ativo em `whatsapp_fluxo_execucoes`, run existente em `whatsapp_ai_runs` (`completed`/`processing`/`skipped`).
-- Marca de recuperação única por mensagem (run com status `recovering`), lease em tabela de trava com expiração, e pausa em 402/403.
-- Remove `recuperarFalhas()` do webhook; o pedaço reaproveita `responderComIa`, que já respeita as mesmas travas.
-- Teste unitário para a regra "deve responder?" com cada caso acima.
+- Rota `src/routes/api/public/whatsapp/recuperar-conversas.ts` com segredo no cabeçalho e agendamento a cada 5 min (288 execuções por dia).
+- Banco externo: coluna `whatsapp_conversas.status_atendimento` (padrão `ativo`). Tabela `whatsapp_recuperacao_rodadas` (início, fim, recuperadas, erros) com trava de rodada única por expiração. Contador de tentativas em `whatsapp_ai_runs`.
+- Fila por telefone: `responderComIa` reprocessa no fim se houver entrada mais nova. A espera passa a ser de 10s.
+- Regra "deve recuperar?" em função pura com um teste para cada caso acima.
