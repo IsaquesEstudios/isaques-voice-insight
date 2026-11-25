@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
+import { deveRecuperar, podeReabrir, segundaFalha, erroBloqueante, TAG_RECUPERACAO } from "@/lib/recuperacao-regras";
 import { textoDaEntrada, iaDeveResponder, manualExpirado, type MensagemEntrada } from "@/lib/entrada-whatsapp";
 
 type WhatsappChange = {
@@ -39,6 +40,9 @@ async function responderComIa(input: {
   contactWaId: string;
   inboundMessageId: string;
   agentId: string;
+  /** Verificação automática: a rajada já terminou, não precisa esperar. */
+  semEspera?: boolean;
+  profundidade?: number;
 }) {
   const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -59,7 +63,7 @@ async function responderComIa(input: {
       body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: input.inboundMessageId, typing_indicator: { type: "text" } }),
     });
   })().catch((e) => console.error("whatsapp typing", e instanceof Error ? e.message : e));
-  await new Promise((resolve) => setTimeout(resolve, 6_000));
+  if (!input.semEspera) await new Promise((resolve) => setTimeout(resolve, 10_000));
   const { data: ultima } = await chatDb
     .from("whatsapp_mensagens")
     .select("wa_message_id")
@@ -116,6 +120,26 @@ async function responderComIa(input: {
     const credential = credentialRes.data;
     const number = numberRes.data;
     let manual = Boolean(control?.manual_takeover);
+    // Finalizado ou com humano: só reabre para a IA 6h depois e sem mensagem da equipe nesse tempo.
+    if (manual && control?.redirecionado_em) {
+      const { data: saida } = await chatDb
+        .from("whatsapp_mensagens")
+        .select("criado_em")
+        .eq("conversa_id", input.conversationId)
+        .eq("direcao", "saida")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ criado_em: string }>();
+      if (podeReabrir(control.redirecionado_em, saida?.criado_em, Date.now())) {
+        manual = false;
+        await chatDb
+          .from("whatsapp_ai_conversation_controls")
+          .update({ manual_takeover: false, redirecionado_em: null, redirecionado_motivo: null })
+          .eq("user_id", input.userId)
+          .eq("conversation_id", input.conversationId);
+        await marcarSituacao(input.conversationId, "ativo");
+      }
+    }
     // Modo manual vindo do celular expira em 6h sem nova mensagem humana.
     if (manual && !control?.redirecionado_em && control?.redirecionado_motivo === "celular") {
       const { data: humana } = await chatDb
@@ -355,6 +379,28 @@ async function responderComIa(input: {
       .from("whatsapp_ai_runs")
       .update({ status: "completed", error_message: null })
       .eq("inbound_message_id", input.inboundMessageId);
+    // Fila por telefone: mensagem que chegou durante esta resposta é atendida em seguida.
+    if (!redirecionar && !concluido && (input.profundidade ?? 0) < 2) {
+      const { data: nova } = await chatDb
+        .from("whatsapp_mensagens")
+        .select("wa_message_id, criado_em")
+        .eq("conversa_id", input.conversationId)
+        .eq("direcao", "entrada")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ wa_message_id: string | null; criado_em: string }>();
+      if (nova?.wa_message_id && nova.wa_message_id !== input.inboundMessageId && nova.criado_em > (ordered[ordered.length - 1]?.criado_em ?? "")) {
+        const { data: jaTem } = await chatDb
+          .from("whatsapp_ai_runs")
+          .select("status")
+          .eq("inbound_message_id", nova.wa_message_id)
+          .maybeSingle<{ status: string }>();
+        if (!jaTem || jaTem.status === "skipped") {
+          if (jaTem) await chatDb.from("whatsapp_ai_runs").delete().eq("inbound_message_id", nova.wa_message_id).eq("status", "skipped");
+          await responderComIa({ ...input, inboundMessageId: nova.wa_message_id, semEspera: true, profundidade: (input.profundidade ?? 0) + 1 });
+        }
+      }
+    }
 
     if (redirecionar) {
       const base = { user_id: input.userId, conversation_id: input.conversationId, manual_takeover: true };
@@ -364,6 +410,7 @@ async function responderComIa(input: {
       if (r.error) {
         await chatDb.from("whatsapp_ai_conversation_controls").upsert(base);
       }
+      await marcarSituacao(input.conversationId, "humano");
       const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
       await notificarAtendimento(chatDb, {
         tipo: "transbordo",
@@ -391,6 +438,7 @@ async function responderComIa(input: {
           redirecionado_em: now,
           redirecionado_motivo: "Atendimento concluído (lead qualificado)",
         });
+      await marcarSituacao(input.conversationId, "concluido");
       const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
       await notificarAtendimento(chatDb, {
         tipo: "completo",
@@ -469,6 +517,196 @@ async function responderComIa(input: {
       .update({ status: "failed", error_message: message })
       .eq("inbound_message_id", input.inboundMessageId);
     console.error("whatsapp ai reply", message);
+  }
+}
+
+/** Grava a situação do atendimento (coluna opcional: falha não afeta o atendimento). */
+async function marcarSituacao(conversaId: string, situacao: "ativo" | "concluido" | "encerrado" | "humano") {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const { error } = await chatDb
+    .from("whatsapp_conversas")
+    .update({ status_atendimento: situacao, status_atendimento_em: new Date().toISOString() })
+    .eq("id", conversaId);
+  if (error && error.code !== "42703" && error.code !== "PGRST204") console.warn("situacao atendimento", error.message);
+}
+
+const tabelaAusente = (code?: string) => code === "42P01" || code === "PGRST205";
+
+/** Rede de segurança: a cada 5 min, responde conversas das últimas 24h que ficaram sem resposta. */
+async function rodadaRecuperacao(): Promise<Record<string, unknown>> {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const agora = Date.now();
+  const iso = (d: number) => new Date(d).toISOString();
+
+  // No máximo uma rodada a cada 5 minutos, mesmo que o agendamento chame mais vezes.
+  const ultimaRodada = await chatDb
+    .from("whatsapp_recuperacao_rodadas")
+    .select("iniciada_em")
+    .order("iniciada_em", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ iniciada_em: string }>();
+  if (ultimaRodada.data && agora - Date.parse(ultimaRodada.data.iniciada_em) < 4.5 * 60 * 1000) {
+    return { ok: true, pulada: "rodada recente" };
+  }
+  // Trava de rodada única (expira sozinha em 4 minutos).
+  await chatDb.from("whatsapp_recuperacao_trava").delete().eq("id", "global").lt("expira_em", iso(agora));
+  const trava = await chatDb.from("whatsapp_recuperacao_trava").insert({ id: "global", expira_em: iso(agora + 4 * 60 * 1000) });
+  if (trava.error && !tabelaAusente(trava.error.code)) return { ok: true, pulada: "outra rodada em andamento" };
+  const rodada = await chatDb.from("whatsapp_recuperacao_rodadas").insert({}).select("id").maybeSingle<{ id: string }>();
+
+  let recuperadas = 0;
+  let erros = 0;
+  let observacao: string | null = null;
+  try {
+    // Respostas travadas há mais de 5 minutos viram falha (timeout).
+    await chatDb
+      .from("whatsapp_ai_runs")
+      .update({ status: "failed", error_message: "timeout" })
+      .eq("status", "processing")
+      .lt("updated_at", iso(agora - 5 * 60 * 1000));
+
+    const { data: conversas, error } = await chatDb
+      .from("whatsapp_conversas")
+      .select("id, user_id, phone_number_id, contato_wa_id, contato_nome, ultima_em")
+      .gte("ultima_em", iso(agora - 24 * 60 * 60 * 1000))
+      .lte("ultima_em", iso(agora - 2 * 60 * 1000))
+      .order("ultima_em", { ascending: true })
+      .limit(60);
+    if (error) throw new Error(error.message);
+
+    const alvos: Parameters<typeof responderComIa>[0][] = [];
+    for (const conv of (conversas ?? []) as { id: string; user_id: string; phone_number_id: string; contato_wa_id: string; contato_nome: string | null }[]) {
+      if (alvos.length >= 10) break;
+      const { data: ultima } = await chatDb
+        .from("whatsapp_mensagens")
+        .select("wa_message_id, direcao, tipo, criado_em")
+        .eq("conversa_id", conv.id)
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ wa_message_id: string | null; direcao: string; tipo: string | null; criado_em: string }>();
+      if (!ultima?.wa_message_id || ultima.direcao !== "entrada" || !iaDeveResponder(ultima.tipo ?? undefined)) continue;
+
+      const [numeroRes, chaveRes, runRes, ctrlRes, fluxoRes, humanaRes] = await Promise.all([
+        chatDb.from("whatsapp_numeros").select("whatsapp_ai_agent_id").eq("phone_number_id", conv.phone_number_id).eq("user_id", conv.user_id).maybeSingle<{ whatsapp_ai_agent_id: string | null }>(),
+        chatDb.from("whatsapp_ai_credentials").select("user_id").eq("user_id", conv.user_id).maybeSingle(),
+        chatDb.from("whatsapp_ai_runs").select("status, updated_at, error_message").eq("inbound_message_id", ultima.wa_message_id).maybeSingle<{ status: string; updated_at: string | null; error_message: string | null }>(),
+        chatDb.from("whatsapp_ai_conversation_controls").select("*").eq("user_id", conv.user_id).eq("conversation_id", conv.id).maybeSingle(),
+        chatDb.from("whatsapp_fluxo_execucoes").select("status, ultimo_wa_message_id").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(1).maybeSingle<{ status: string; ultimo_wa_message_id: string | null }>(),
+        chatDb.from("whatsapp_mensagens").select("criado_em").eq("conversa_id", conv.id).eq("direcao", "saida").eq("status", "sent").order("criado_em", { ascending: false }).limit(1).maybeSingle<{ criado_em: string }>(),
+      ]);
+      // Qualquer leitura com erro: na dúvida, não responde nesta rodada.
+      if (numeroRes.error || chaveRes.error || runRes.error || ctrlRes.error) continue;
+      const ctrl = ctrlRes.data as { manual_takeover?: boolean; redirecionado_em?: string | null; redirecionado_motivo?: string | null } | null;
+      const fluxo = fluxoRes.error ? null : fluxoRes.data;
+      const fluxoAtivo = Boolean(
+        fluxo && (fluxo.ultimo_wa_message_id === ultima.wa_message_id || !["finalizado", "encerrado"].includes(fluxo.status)),
+      );
+      const run = runRes.data ? { status: runRes.data.status, updatedAt: runRes.data.updated_at, errorMessage: runRes.data.error_message } : null;
+      const agentId = numeroRes.data?.whatsapp_ai_agent_id ?? null;
+      const decisao = deveRecuperar({
+        agora,
+        entradaEm: ultima.criado_em,
+        tipo: ultima.tipo,
+        run,
+        controle: ctrl ? { manual: ctrl.manual_takeover, redirecionadoEm: ctrl.redirecionado_em ?? null, motivo: ctrl.redirecionado_motivo ?? null } : null,
+        ultimaHumanaEm: humanaRes.data?.criado_em ?? null,
+        fluxoAtivo,
+        temAgente: Boolean(agentId),
+        temChave: Boolean(chaveRes.data),
+      });
+      if (!decisao.ok || !agentId) continue;
+
+      if (segundaFalha(run)) {
+        // Já tentou recuperar e falhou de novo: avisa a equipe em vez de insistir.
+        await chatDb.from("whatsapp_ai_runs").update({ status: "alerta_enviado" }).eq("inbound_message_id", ultima.wa_message_id);
+        await alertarEquipe(conv, agentId, `A IA não conseguiu responder ${conv.contato_nome ?? "o cliente"} (${conv.contato_wa_id}) após nova tentativa.`);
+        erros += 1;
+        continue;
+      }
+      await chatDb.from("whatsapp_ai_runs").delete().eq("inbound_message_id", ultima.wa_message_id).neq("status", "completed");
+      alvos.push({
+        userId: conv.user_id,
+        conversationId: conv.id,
+        phoneNumberId: conv.phone_number_id,
+        contactWaId: conv.contato_wa_id,
+        inboundMessageId: ultima.wa_message_id,
+        agentId,
+        semEspera: true,
+      });
+    }
+
+    await Promise.allSettled(alvos.map((a) => responderComIa(a)));
+
+    for (const a of alvos) {
+      const { data: r } = await chatDb
+        .from("whatsapp_ai_runs")
+        .select("status, error_message")
+        .eq("inbound_message_id", a.inboundMessageId)
+        .maybeSingle<{ status: string; error_message: string | null }>();
+      if (r?.status === "completed") {
+        recuperadas += 1;
+        const m = await chatDb.from("whatsapp_ai_runs").update({ recuperada_em: new Date().toISOString() }).eq("inbound_message_id", a.inboundMessageId);
+        if (m.error && m.error.code !== "42703" && m.error.code !== "PGRST204") console.warn("recuperada_em", m.error.message);
+      } else if (r?.status === "failed") {
+        erros += 1;
+        const msg = r.error_message ?? "";
+        await chatDb
+          .from("whatsapp_ai_runs")
+          .update({ error_message: `${TAG_RECUPERACAO} ${msg}`.slice(0, 500) })
+          .eq("inbound_message_id", a.inboundMessageId);
+        if (erroBloqueante(msg)) {
+          // Gemini sem crédito ou permissão: avisa e para esta rodada.
+          await alertarEquipe({ id: a.conversationId, user_id: a.userId, phone_number_id: a.phoneNumberId, contato_wa_id: a.contactWaId, contato_nome: null }, a.agentId, `A IA está sem crédito ou sem permissão no Gemini: ${msg.slice(0, 160)}`);
+          observacao = "Gemini bloqueado";
+          break;
+        }
+      }
+    }
+  } catch (e) {
+    observacao = e instanceof Error ? e.message.slice(0, 300) : "falha";
+    console.error("whatsapp rodada recuperacao", observacao);
+  } finally {
+    if (rodada.data?.id) {
+      await chatDb
+        .from("whatsapp_recuperacao_rodadas")
+        .update({ finalizada_em: new Date().toISOString(), recuperadas, erros, observacao })
+        .eq("id", rodada.data.id);
+    }
+    await chatDb.from("whatsapp_recuperacao_trava").delete().eq("id", "global");
+  }
+  return { ok: true, recuperadas, erros, observacao };
+}
+
+/** Avisa a equipe pelo WhatsApp configurado no assistente (mesmo canal do transbordo). */
+async function alertarEquipe(
+  conv: { id: string; user_id: string; phone_number_id: string; contato_wa_id: string; contato_nome: string | null },
+  agentId: string,
+  motivo: string,
+) {
+  try {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: numero } = await chatDb.from("whatsapp_numeros").select("waba_id").eq("phone_number_id", conv.phone_number_id).eq("user_id", conv.user_id).maybeSingle<{ waba_id: string }>();
+    if (!numero) return;
+    const { data: conta } = await chatDb.from("whatsapp_accounts").select("access_token").eq("user_id", conv.user_id).eq("waba_id", numero.waba_id).maybeSingle<{ access_token: string }>();
+    if (!conta?.access_token) return;
+    const { data: cred } = await chatDb.from("whatsapp_ai_credentials").select("gemini_api_key_ciphertext").eq("user_id", conv.user_id).maybeSingle<{ gemini_api_key_ciphertext: string }>();
+    const { decryptApiKey } = await import("@/lib/whatsapp-ai.server");
+    const apiKey = cred ? await decryptApiKey(cred.gemini_api_key_ciphertext).catch(() => "") : "";
+    const { notificarAtendimento } = await import("@/lib/notificacoes-atendimento.server");
+    await notificarAtendimento(chatDb, {
+      tipo: "transbordo",
+      userId: conv.user_id,
+      agentId,
+      conversationId: conv.id,
+      contactWaId: conv.contato_wa_id,
+      phoneNumberId: conv.phone_number_id,
+      accessToken: conta.access_token,
+      apiKey,
+      historico: [],
+      motivo,
+    });
+  } catch (e) {
+    console.error("alerta equipe", e instanceof Error ? e.message : e);
   }
 }
 
@@ -957,6 +1195,15 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         return new Response("Forbidden", { status: 403 });
       },
       POST: async ({ request }) => {
+        // Agendamento da verificação automática (a cada 5 minutos).
+        if (new URL(request.url).searchParams.get("recuperar") === "1") {
+          const segredo = process.env["DISPAROS_CRON_SECRET"];
+          if (!segredo || request.headers.get("x-cron-secret") !== segredo) {
+            return new Response("Não autorizado", { status: 401 });
+          }
+          const resultado = await rodadaRecuperacao();
+          return Response.json(resultado, { headers: { "Cache-Control": "no-store" } });
+        }
         const appSecret = process.env["META_APP_SECRET"];
         const signature = request.headers.get("x-hub-signature-256");
         const body = await request.text();

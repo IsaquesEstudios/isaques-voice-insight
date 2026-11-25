@@ -12,7 +12,14 @@ async function executar(request: Request) {
 
   const { processarPendentes } = await import("@/lib/whatsapp-disparos.server");
   const { processarRetornos } = await import("@/lib/whatsapp-retorno.server");
-  const resultado = { ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))) };
+  // Verificação de conversas sem resposta (a própria rodada limita a uma a cada 5 min).
+  const recuperacao = await fetch(`${url.origin}/api/public/webhooks/whatsapp?recuperar=1`, {
+    method: "POST",
+    headers: { "x-cron-secret": segredo },
+  })
+    .then((r) => r.json())
+    .catch((e) => ({ erro: e instanceof Error ? e.message : "falha" }));
+  const resultado = { ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

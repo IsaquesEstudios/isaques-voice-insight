@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { listarTemplatesWhatsapp } from "@/lib/whatsapp-templates.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
 import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
+import { avisosRecuperacao } from "@/lib/recuperacao.functions";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 
@@ -32,11 +33,13 @@ export function NotificationsBell() {
   const templatesFn = useServerFn(listarTemplatesWhatsapp);
   const numerosFn = useServerFn(listarNumerosWhatsapp);
   const geminiFn = useServerFn(getGeminiCredentialStatus);
+  const recuperacaoFn = useServerFn(avisosRecuperacao);
 
   const templates = useQuery({ queryKey: ["avisos-templates"], queryFn: () => templatesFn({ data: {} }), enabled: verTemplates, retry: false, refetchInterval: 120_000 });
   const numeros = useQuery({ queryKey: ["avisos-numeros"], queryFn: () => numerosFn(), enabled: verWhats, retry: false, refetchInterval: 120_000 });
   const gemini = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => geminiFn(), enabled: verIntegracoes, staleTime: 60_000 });
 
+  const recuperacao = useQuery({ queryKey: ["avisos-recuperacao"], queryFn: () => recuperacaoFn(), enabled: verWhats, retry: false, refetchInterval: 120_000 });
   const [vistos, setVistos] = useState<string[]>([]);
   useEffect(() => {
     try { setVistos(JSON.parse(localStorage.getItem(CHAVE_VISTOS) ?? "[]")); } catch { /* ignora */ }
@@ -69,6 +72,14 @@ export function NotificationsBell() {
     } else if (t.status === "REJECTED") {
       avisos.push({ id: `tpl-rej-${t.id}`, tipo: "atualizacao", title: "Template recusado", description: `O modelo "${t.name}" foi recusado pela Meta e precisa ser revisto.`, to: "/whatsapp-templates" });
     }
+  }
+
+  for (const f of recuperacao.data?.falhas ?? []) {
+    avisos.push({ id: `ia-falha-${f.id}`, tipo: "atualizacao", title: "IA não conseguiu responder", description: `${f.nome} (+${f.telefone}) está sem resposta. Atenda pela conversa.`, to: "/whatsapp" });
+  }
+  if (recuperacao.data?.recuperadasHoje) {
+    const n = recuperacao.data.recuperadasHoje;
+    avisos.push({ id: `recuperadas-${new Date().toDateString()}-${n}`, tipo: "configuracao", title: "Conversas recuperadas hoje", description: `${n} ${n === 1 ? "conversa ficou" : "conversas ficaram"} sem resposta e ${n === 1 ? "foi atendida" : "foram atendidas"} pela verificação automática.`, to: "/whatsapp" });
   }
 
   // Templates aprovados aparecem só até serem vistos; pendências ficam até serem resolvidas.
