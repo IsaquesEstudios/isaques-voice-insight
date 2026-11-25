@@ -16,9 +16,8 @@ Runs `skipped`, `failed` ou `processing` há mais de 5 minutos contam como **nã
 
 ## Situação do atendimento (novo campo na conversa)
 `status_atendimento`: ativo, concluido, encerrado ou humano. É gravado quando a IA conclui, encerra ou transfere, e não depende mais de procurar texto na mensagem.
-- **humano**: nunca reabre sozinho.
-- **encerrado**: nova mensagem do cliente reabre como ativo.
-- **concluido**: depende da sua resposta à pergunta enviada (reabrir ou só avisar a equipe).
+- **concluido**, **humano** ou **encerrado**: a IA não responde mensagens novas, para a conversa não se estender sem contexto.
+- **Reabertura**: 6 horas depois da finalização ou do redirecionamento, a próxima mensagem do cliente reabre a conversa como ativa, e a IA começa um atendimento novo.
 
 ## Caminho principal (antes da rede de segurança)
 Já aplicados: leitura de respostas com citação, status da Meta separados, todos os itens de `messages[]`, deduplicação pelo id da mensagem.
