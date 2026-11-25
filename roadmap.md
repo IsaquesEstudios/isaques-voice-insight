@@ -3,7 +3,8 @@
 ## TikTok
 - [x] Preparar login oficial direto e retorno nas três telas do TikTok.
 - [x] Garantir portabilidade usando aplicativo próprio, credenciais de ambiente e banco externo, sem conectores Lovable; 3 testes aprovados.
-- [ ] Ativar e validar autorização real — falta segredo do aplicativo, chave de criptografia, migração externa e publicação/configuração do retorno no TikTok.
+- [x] Configurar credenciais TikTok e chave de criptografia protegidas.
+- [ ] Ativar e validar autorização real — falta aplicar a migração externa e publicar/configurar o retorno no TikTok; sessão externa indisponível para teste completo.
 
 - [x] Ajustar o destinatário do Direct e solicitar a permissão de envio ao reconectar o Instagram.
 - [x] Renomear Modelos para Templates e dividir a criação em configurações e corpo da mensagem, com botões e prévia.
