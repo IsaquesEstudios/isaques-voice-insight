@@ -49,6 +49,7 @@ import { Route as ApiPublicTranscriptRouteImport } from './routes/api/public/tra
 import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
 import { Route as ApiPublicGoogleCallbackRouteImport } from './routes/api/public/google/callback'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicTiktokCallbackRouteImport } from './routes/api/public/tiktok/callback'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 
 const IndexRoute = IndexRouteImport.update({
@@ -268,6 +269,11 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTiktokCallbackRoute = ApiPublicTiktokCallbackRouteImport.update({
+  id: '/api/public/tiktok/callback',
+  path: '/api/public/tiktok/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksWhatsappRoute =
   ApiPublicWebhooksWhatsappRouteImport.update({
     id: '/api/public/webhooks/whatsapp',
@@ -315,6 +321,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesByTo {
@@ -357,6 +364,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesById {
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRouteTypes {
@@ -445,6 +454,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
+    | '/api/public/tiktok/callback'
     | '/api/public/webhooks/whatsapp'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -487,6 +497,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
+    | '/api/public/tiktok/callback'
     | '/api/public/webhooks/whatsapp'
   id:
     | '__root__'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
+    | '/api/public/tiktok/callback'
     | '/api/public/webhooks/whatsapp'
   fileRoutesById: FileRoutesById
 }
@@ -545,6 +557,7 @@ export interface RootRouteChildren {
   ApiPublicCronWhatsappDisparosRoute: typeof ApiPublicCronWhatsappDisparosRoute
   ApiPublicGoogleCallbackRoute: typeof ApiPublicGoogleCallbackRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicTiktokCallbackRoute: typeof ApiPublicTiktokCallbackRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
 }
 
@@ -830,6 +843,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tiktok/callback': {
+      id: '/api/public/tiktok/callback'
+      path: '/api/public/tiktok/callback'
+      fullPath: '/api/public/tiktok/callback'
+      preLoaderRoute: typeof ApiPublicTiktokCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/whatsapp': {
       id: '/api/public/webhooks/whatsapp'
       path: '/api/public/webhooks/whatsapp'
@@ -920,6 +940,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronWhatsappDisparosRoute: ApiPublicCronWhatsappDisparosRoute,
   ApiPublicGoogleCallbackRoute: ApiPublicGoogleCallbackRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicTiktokCallbackRoute: ApiPublicTiktokCallbackRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
 }
 export const routeTree = rootRouteImport

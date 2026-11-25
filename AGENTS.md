@@ -9,6 +9,8 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
+- TikTok uses direct provider OAuth, environment credentials, encrypted tokens and the external owner-scoped database, without Lovable connectors. Why: the integration must remain portable to another host.
+
 - Subscriptions (`assinaturas`) and affiliate tables live in the external DB (chatDb); the Stripe webhook writes them server-side. Why: login and all app data are external.
 - Collaborators: the external auth middleware maps a member login to the owner account (context.userId = owner), so all data stays scoped to the owner; module visibility uses src/lib/equipe.ts. Why: one account, many staff logins.
 - WhatsApp flows run in the webhook before the AI (src/lib/whatsapp-fluxos.server.ts); per-conversation state lives in whatsapp_fluxo_execucoes and restarts only after "Encerrar atendimento". Why: deterministic routing first, AI as fallback.

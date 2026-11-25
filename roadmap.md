@@ -1,8 +1,9 @@
 # Ajustes WhatsApp e atendimento
 
 ## TikTok
-- [ ] Preparar login oficial e retorno nas três telas do TikTok — aguardando definição da independência desejada.
-- [ ] Garantir que a integração possa ser transferida sem perda — esclarecer se a independência é da Lovable ou dos fluxos de atendimento antes de vincular o serviço.
+- [x] Preparar login oficial direto e retorno nas três telas do TikTok.
+- [x] Garantir portabilidade usando aplicativo próprio, credenciais de ambiente e banco externo, sem conectores Lovable; 3 testes aprovados.
+- [ ] Ativar e validar autorização real — falta segredo do aplicativo, chave de criptografia, migração externa e publicação/configuração do retorno no TikTok.
 
 - [x] Ajustar o destinatário do Direct e solicitar a permissão de envio ao reconectar o Instagram.
 - [x] Renomear Modelos para Templates e dividir a criação em configurações e corpo da mensagem, com botões e prévia.

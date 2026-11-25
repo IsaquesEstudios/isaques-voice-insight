@@ -1,48 +1,106 @@
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Music2 } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Music2, LogIn, Unplug } from "lucide-react";
+import { Alert, Badge, Button } from "@/design-system/the-cozy-codex-533835";
+import { concluirTikTok, desconectarTikTok, iniciarTikTok, statusTikTok } from "@/lib/tiktok.functions";
+import "./conexao-tiktok.css";
 
-/** Barra de conexão demonstrativa: mostra quais permissões do TikTok a página usa. */
+function aguardarTikTok(popup: Window, state: string, origin: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      window.removeEventListener("message", receive);
+      window.clearInterval(poll);
+      window.clearTimeout(timeout);
+    };
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== origin || event.source !== popup || event.data?.type !== "omniasyn-tiktok-oauth" || event.data?.state !== state) return;
+      cleanup();
+      if (event.data.success && typeof event.data.code === "string") resolve(event.data.code);
+      else reject(new Error("Autorização cancelada ou recusada pelo TikTok."));
+    };
+    const poll = window.setInterval(() => {
+      if (!popup.closed) return;
+      cleanup();
+      reject(new Error("A janela foi fechada antes de concluir a autorização."));
+    }, 1000);
+    const timeout = window.setTimeout(() => { cleanup(); popup.close(); reject(new Error("A autorização expirou. Tente novamente.")); }, 10 * 60 * 1000);
+    window.addEventListener("message", receive);
+  });
+}
+
 export function BarraConexaoTikTok({ escopos }: { escopos: { id: string; uso: string }[] }) {
-  const [conectado, setConectado] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const start = useServerFn(iniciarTikTok);
+  const complete = useServerFn(concluirTikTok);
+  const disconnect = useServerFn(desconectarTikTok);
+  const getStatus = useServerFn(statusTikTok);
+  const queryClient = useQueryClient();
+  const { data, error } = useQuery({ queryKey: ["tiktok-conexao"], queryFn: () => getStatus(), retry: false });
+  const conectado = data?.connected === true;
+  const faltamPermissoes = escopos.some((scope) => !data?.scopes.includes(scope.id));
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["tiktok-conexao"] });
+
+  async function conectar() {
+    setAviso(null);
+    const popup = window.open("about:blank", "omniasyn-tiktok", "popup,width=600,height=720");
+    if (!popup) { setAviso("Permita janelas pop-up para conectar ao TikTok."); return; }
+    setOcupado(true);
+    try {
+      const result = await start({ data: { scopes: escopos.map((scope) => scope.id), origin: window.location.origin } });
+      const completion = aguardarTikTok(popup, result.state, result.callbackOrigin);
+      popup.location.href = result.url;
+      const code = await completion;
+      await complete({ data: { state: result.state, code } });
+      await refresh();
+      toast.success("Autorização do TikTok concluída e salva.");
+    } catch (cause) {
+      popup.close();
+      setAviso(cause instanceof Error ? cause.message : "Não foi possível conectar ao TikTok.");
+    } finally { setOcupado(false); }
+  }
+
+  async function desconectar() {
+    setOcupado(true); setAviso(null);
+    try { await disconnect(); await refresh(); toast.success("Conta do TikTok desconectada."); }
+    catch (cause) { setAviso(cause instanceof Error ? cause.message : "Não foi possível desconectar."); }
+    finally { setOcupado(false); }
+  }
+
   return (
-    <Card className="space-y-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/15 text-primary">
-            <Music2 className="h-5 w-5" />
-          </div>
+    <section className="tiktok-conexao" aria-label="Conexão TikTok">
+      <div className="tiktok-conexao-topo">
+        <div className="tiktok-conexao-identidade">
+          <Music2 aria-hidden="true" />
           <div>
-            <p className="font-semibold text-foreground">{conectado ? "@omniasyn conectado" : "Conta do TikTok"}</p>
-            <p className="text-sm text-muted-foreground">
-              {conectado ? "Autorizado com Login Kit do TikTok." : "Conecte sua conta para carregar os dados."}
+            <p className="tiktok-conexao-titulo">{conectado ? `${data.displayName} conectado` : "Conta do TikTok"}</p>
+            <p className="tiktok-conexao-detalhe" role="status">
+              {!data ? "Verificando conexão…" : conectado ? data.expired ? "Autorização precisa ser renovada." : "Autorizado pelo TikTok." : "Não conectado."}
             </p>
           </div>
         </div>
-        <Button
-          variant={conectado ? "outline" : "default"}
-          onClick={() => {
-            setConectado(!conectado);
-            toast.success(conectado ? "Conta do TikTok desconectada." : "Conta do TikTok conectada.");
-          }}
-        >
-          {conectado ? "Desconectar" : "Conectar TikTok"}
-        </Button>
+        <div className="tiktok-conexao-topo">
+          <Button disabled={ocupado} onClick={conectar}><LogIn />{ocupado ? "Aguarde…" : conectado ? faltamPermissoes || data.expired ? "Autorizar permissões" : "Reconectar TikTok" : "Conectar TikTok"}</Button>
+          {conectado && <Button variant="outline" disabled={ocupado} onClick={desconectar}><Unplug />Desconectar</Button>}
+        </div>
       </div>
-      <div className="space-y-2 border-t border-border/60 pt-3">
-        <p className="text-sm font-medium text-foreground">Permissões usadas nesta página</p>
-        <ul className="space-y-1">
+      {(aviso || error) && <Alert variant="destructive"><span role="alert">{aviso || "Não foi possível verificar a conexão TikTok."}</span></Alert>}
+      {data && !data.configured && <Alert variant="warning">Credenciais TikTok pendentes.</Alert>}
+      {data && !data.storageReady && <Alert variant="warning">Configuração do TikTok pendente no banco externo.</Alert>}
+      <Alert variant="warning">Os dados e ações abaixo são de demonstração; não representam a conta autorizada.</Alert>
+      <div className="tiktok-conexao-permissoes">
+        <p className="tiktok-conexao-titulo">Permissões desta página</p>
+        <ul>
           {escopos.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Badge variant="secondary">{e.id}</Badge>
-              <span>{e.uso}</span>
+            <li key={e.id}>
+              <Badge variant={data?.scopes.includes(e.id) ? "success" : "neutral"}>{e.id}</Badge>
+              <span className="tiktok-conexao-detalhe">{e.uso}</span>
             </li>
           ))}
         </ul>
       </div>
-    </Card>
+    </section>
   );
 }
