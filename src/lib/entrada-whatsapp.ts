@@ -1,0 +1,37 @@
+export type MensagemEntrada = {
+  type?: string;
+  text?: { body?: string };
+  button?: { text?: string; payload?: string };
+  interactive?: {
+    type?: string;
+    button_reply?: { id?: string; title?: string };
+    list_reply?: { id?: string; title?: string; description?: string };
+    nfm_reply?: { body?: string; response_json?: string };
+  };
+  context?: { id?: string; from?: string };
+};
+
+/** Texto real digitado ou escolhido pelo cliente, com ou sem citação (context). */
+export function textoDaEntrada(m: MensagemEntrada): string | null {
+  if (m.type === "text") return m.text?.body ?? "";
+  if (m.type === "button") return m.button?.text ?? m.button?.payload ?? "";
+  if (m.type === "interactive") {
+    const i = m.interactive;
+    return i?.button_reply?.title ?? i?.list_reply?.title ?? i?.nfm_reply?.body ?? "";
+  }
+  return null;
+}
+
+/** Tipos que a IA deve responder. */
+export function iaDeveResponder(tipo: string | undefined): boolean {
+  return ["text", "button", "interactive", "audio", "image", "sticker", "unsupported", "video", "document"].includes(tipo ?? "");
+}
+
+/** Modo manual vindo do celular expira depois deste tempo sem nova mensagem humana. */
+export const MANUAL_CELULAR_MS = 6 * 60 * 60 * 1000;
+
+export function manualExpirado(ultimaHumanaIso: string | null | undefined, agora: number): boolean {
+  const t = Date.parse(ultimaHumanaIso ?? "");
+  if (Number.isNaN(t)) return true;
+  return agora - t > MANUAL_CELULAR_MS;
+}

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
+import { textoDaEntrada, iaDeveResponder, manualExpirado, type MensagemEntrada } from "@/lib/entrada-whatsapp";
 
 type WhatsappChange = {
   field?: string;
@@ -17,6 +18,9 @@ type WhatsappChange = {
       video?: { id?: string; mime_type?: string; caption?: string };
       document?: { id?: string; mime_type?: string; caption?: string; filename?: string };
       sticker?: { id?: string; mime_type?: string };
+      button?: { text?: string; payload?: string };
+      interactive?: MensagemEntrada["interactive"];
+      context?: { id?: string; from?: string };
     }[];
     statuses?: {
       id?: string;
@@ -41,7 +45,21 @@ async function responderComIa(input: {
 
   // Agrupa rajadas: espera 8s e só responde se esta ainda for a última mensagem do cliente.
   // A resposta usa todo o histórico recente, incluindo todas as mensagens desde a última da IA.
-  await new Promise((resolve) => setTimeout(resolve, 4_000));
+  // "Digitando..." imediato: o cliente vê a resposta chegando enquanto agrupamos a rajada.
+  void (async () => {
+    const { data: n } = await chatDb.from("whatsapp_numeros").select("waba_id")
+      .eq("phone_number_id", input.phoneNumberId).eq("user_id", input.userId).maybeSingle<{ waba_id: string }>();
+    if (!n) return;
+    const { data: a } = await chatDb.from("whatsapp_accounts").select("access_token")
+      .eq("user_id", input.userId).eq("waba_id", n.waba_id).maybeSingle<{ access_token: string }>();
+    if (!a?.access_token) return;
+    await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${a.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: input.inboundMessageId, typing_indicator: { type: "text" } }),
+    });
+  })().catch((e) => console.error("whatsapp typing", e instanceof Error ? e.message : e));
+  await new Promise((resolve) => setTimeout(resolve, 6_000));
   const { data: ultima } = await chatDb
     .from("whatsapp_mensagens")
     .select("wa_message_id")
@@ -64,11 +82,11 @@ async function responderComIa(input: {
   if (claimError) throw new Error(claimError.message);
 
   try {
-    const [{ data: control }, { data: agent }, { data: credential }, { data: number }] =
+    const [controlRes, agentRes, credentialRes, numberRes] =
       await Promise.all([
         chatDb
           .from("whatsapp_ai_conversation_controls")
-          .select("manual_takeover")
+          .select("*")
           .eq("user_id", input.userId)
           .eq("conversation_id", input.conversationId)
           .maybeSingle(),
@@ -90,7 +108,35 @@ async function responderComIa(input: {
           .eq("user_id", input.userId)
           .maybeSingle(),
       ]);
-    if (control?.manual_takeover || !agent || !credential || !number) {
+    // Falha de leitura no banco nunca vira "ignorada": vai para nova tentativa.
+    const erroLeitura = controlRes.error ?? agentRes.error ?? credentialRes.error ?? numberRes.error;
+    if (erroLeitura) throw new Error(`Leitura temporária falhou: ${erroLeitura.message}`);
+    const control = controlRes.data as { manual_takeover?: boolean; redirecionado_em?: string | null; redirecionado_motivo?: string | null } | null;
+    const agent = agentRes.data;
+    const credential = credentialRes.data;
+    const number = numberRes.data;
+    let manual = Boolean(control?.manual_takeover);
+    // Modo manual vindo do celular expira em 6h sem nova mensagem humana.
+    if (manual && !control?.redirecionado_em && control?.redirecionado_motivo === "celular") {
+      const { data: humana } = await chatDb
+        .from("whatsapp_mensagens")
+        .select("criado_em")
+        .eq("conversa_id", input.conversationId)
+        .eq("direcao", "saida")
+        .eq("status", "sent")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ criado_em: string }>();
+      if (manualExpirado(humana?.criado_em, Date.now())) {
+        manual = false;
+        await chatDb
+          .from("whatsapp_ai_conversation_controls")
+          .update({ manual_takeover: false, redirecionado_motivo: null })
+          .eq("user_id", input.userId)
+          .eq("conversation_id", input.conversationId);
+      }
+    }
+    if (manual || !agent || !credential || !number) {
       await chatDb
         .from("whatsapp_ai_runs")
         .update({ status: "skipped" })
@@ -105,21 +151,6 @@ async function responderComIa(input: {
       .eq("waba_id", number.waba_id)
       .maybeSingle();
     if (!account?.access_token) throw new Error("Autorização da Meta indisponível.");
-
-    // Marca como lida e mostra "digitando..." no WhatsApp do cliente (até 25s ou até a resposta).
-    await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${account.access_token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        status: "read",
-        message_id: input.inboundMessageId,
-        typing_indicator: { type: "text" },
-      }),
-    }).catch((e) => console.error("whatsapp typing", e instanceof Error ? e.message : e));
 
     let { data: history, error: historyError }: { data: unknown[] | null; error: { message: string } | null } = await chatDb
       .from("whatsapp_mensagens")
@@ -218,8 +249,9 @@ async function responderComIa(input: {
       .maybeSingle<{ assuntos: unknown }>();
     const { normalizarAssuntos } = await import("@/lib/assuntos-ia");
     let uso: { prompt: number; output: number; cached: number; total: number } | null = null;
-    const respostaIa = await generateGeminiReply({
-      apiKey: await decryptApiKey(credential.gemini_api_key_ciphertext),
+    const chaveGemini = await decryptApiKey(credential.gemini_api_key_ciphertext);
+    const gerar = () => generateGeminiReply({
+      apiKey: chaveGemini,
       agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
       // Contexto: somente as 20 últimas mensagens da conversa atual.
       // Mensagem que a Meta não entregou (ex.: clique em anúncio): a IA inicia o atendimento.
@@ -237,6 +269,15 @@ async function responderComIa(input: {
         uso = u;
       },
     });
+    let respostaIa: string;
+    try {
+      respostaIa = await gerar();
+    } catch (e) {
+      // Instabilidade momentânea (ex.: 503): uma nova tentativa antes de falhar.
+      console.warn("whatsapp ai nova tentativa", e instanceof Error ? e.message : e);
+      await new Promise((r) => setTimeout(r, 3_000));
+      respostaIa = await gerar();
+    }
     if (uso) {
       const u = uso as { prompt: number; output: number; cached: number; total: number };
       // Falha aqui (ex.: migração pendente) não afeta o atendimento.
@@ -553,12 +594,27 @@ async function salvarMensagemCoexistencia(
         .update({ manual_takeover: true })
         .eq("user_id", numero.user_id)
         .eq("conversation_id", conversaId);
+      // Só marca como "celular" quando não é um redirecionamento/conclusão da IA.
+      await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .update({ redirecionado_motivo: "celular" })
+        .eq("user_id", numero.user_id)
+        .eq("conversation_id", conversaId)
+        .is("redirecionado_em", null);
     } else {
-      await chatDb.from("whatsapp_ai_conversation_controls").insert({
+      const r = await chatDb.from("whatsapp_ai_conversation_controls").insert({
         user_id: numero.user_id,
         conversation_id: conversaId,
         manual_takeover: true,
+        redirecionado_motivo: "celular",
       });
+      if (r.error) {
+        await chatDb.from("whatsapp_ai_conversation_controls").insert({
+          user_id: numero.user_id,
+          conversation_id: conversaId,
+          manual_takeover: true,
+        });
+      }
     }
   }
 }
@@ -607,12 +663,51 @@ async function aplicarCicloIa(input: { userId: string; conversaId: string; agent
   }
 }
 
+/** Recupera respostas que falharam (ex.: instabilidade da IA) nos últimos 30 minutos. */
+async function recuperarFalhas() {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const limite = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { data: runs, error } = await chatDb
+    .from("whatsapp_ai_runs")
+    .select("inbound_message_id, user_id, conversation_id, agent_id, updated_at")
+    .eq("status", "failed")
+    .gte("created_at", limite)
+    .lte("updated_at", new Date(Date.now() - 60 * 1000).toISOString())
+    .order("updated_at", { ascending: true })
+    .limit(3);
+  if (error || !runs?.length) return;
+  for (const run of runs as { inbound_message_id: string; user_id: string; conversation_id: string; agent_id: string | null }[]) {
+    if (!run.agent_id) continue;
+    const { data: conv } = await chatDb
+      .from("whatsapp_conversas")
+      .select("phone_number_id, contato_wa_id")
+      .eq("id", run.conversation_id)
+      .maybeSingle<{ phone_number_id: string; contato_wa_id: string }>();
+    if (!conv) continue;
+    const { error: delErr } = await chatDb
+      .from("whatsapp_ai_runs")
+      .delete()
+      .eq("inbound_message_id", run.inbound_message_id)
+      .eq("status", "failed");
+    if (delErr) continue;
+    await responderComIa({
+      userId: run.user_id,
+      conversationId: run.conversation_id,
+      phoneNumberId: conv.phone_number_id,
+      contactWaId: conv.contato_wa_id,
+      inboundMessageId: run.inbound_message_id,
+      agentId: run.agent_id,
+    });
+  }
+}
+
 async function processarEvento(body: string) {
   const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const payload = JSON.parse(body) as {
     entry?: { changes?: WhatsappChange[] }[];
   };
+  const tarefasIa: Promise<unknown>[] = [];
 
   for (const entry of payload.entry ?? []) {
     for (const change of entry.changes ?? []) {
@@ -721,9 +816,8 @@ async function processarEvento(body: string) {
           console.warn("whatsapp mensagem unsupported", JSON.stringify(mensagem).slice(0, 1000));
         }
         const texto =
-          mensagem.type === "text"
-            ? (mensagem.text?.body ?? "")
-            : (mensagem.image?.caption ??
+          textoDaEntrada(mensagem) ??
+            (mensagem.image?.caption ??
                mensagem.video?.caption ??
                mensagem.document?.caption ??
                rotuloMidia);
@@ -829,22 +923,23 @@ async function processarEvento(body: string) {
 
         if (
           !tratadoPeloFluxo &&
-          (mensagem.type === "text" || mensagem.type === "audio" || mensagem.type === "image" || mensagem.type === "sticker" || mensagem.type === "unsupported") &&
+          iaDeveResponder(mensagem.type) &&
           mensagem.id &&
           numero.whatsapp_ai_agent_id
         ) {
-          await responderComIa({
+          tarefasIa.push(responderComIa({
             userId: numero.user_id,
             conversationId: conversa.id,
             phoneNumberId,
             contactWaId: waId,
             inboundMessageId: mensagem.id,
             agentId: numero.whatsapp_ai_agent_id,
-          });
+          }));
         }
       }
     }
   }
+  await Promise.allSettled(tarefasIa);
 }
 
 export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
@@ -878,11 +973,22 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           return new Response("Invalid signature", { status: 401 });
         }
 
-        try {
-          await processarEvento(body);
-        } catch (erro) {
-          console.error("whatsapp webhook", erro);
-        }
+        // A Meta exige resposta rápida: confirma na hora e processa em segundo plano.
+        const { emSegundoPlano } = await import("@/lib/segundo-plano.server");
+        await emSegundoPlano(
+          (async () => {
+            try {
+              await processarEvento(body);
+            } catch (erro) {
+              console.error("whatsapp webhook", erro);
+            }
+            try {
+              await recuperarFalhas();
+            } catch (erro) {
+              console.error("whatsapp recuperacao", erro);
+            }
+          })(),
+        );
         return new Response("ok", { status: 200 });
       },
     },
