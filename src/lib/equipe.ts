@@ -46,6 +46,9 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "embreve.comentarios", nome: "Comentários do Instagram", paths: ["/instagram-comentarios"] },
       { id: "embreve.publicar", nome: "Publicar no Instagram", paths: ["/instagram-publicar"] },
       { id: "embreve.metricas", nome: "Métricas do Instagram", paths: ["/instagram-metricas"] },
+      { id: "embreve.tiktok_perfil", nome: "Perfil do TikTok", paths: ["/tiktok-perfil"] },
+      { id: "embreve.tiktok_videos", nome: "Vídeos do TikTok", paths: ["/tiktok-videos"] },
+      { id: "embreve.tiktok_parceiros", nome: "Parceiros do TikTok", paths: ["/tiktok-parceiros"] },
     ],
   },
 ];

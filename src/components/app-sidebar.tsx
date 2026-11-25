@@ -31,6 +31,9 @@ import {
   Instagram,
   MessageSquare,
   BarChart3,
+  Music2,
+  Clapperboard,
+  Handshake,
 } from "lucide-react";
 
 import {
@@ -115,6 +118,9 @@ const groups: NavGroup[] = [
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
       { title: "Publicar", url: "/instagram-publicar", icon: Send },
       { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
+      { title: "Perfil do TikTok", url: "/tiktok-perfil", icon: Music2 },
+      { title: "Vídeos do TikTok", url: "/tiktok-videos", icon: Clapperboard },
+      { title: "Parceiros do TikTok", url: "/tiktok-parceiros", icon: Handshake },
     ],
   },
 ];

@@ -34,6 +34,9 @@ import { Route as AuthenticatedInstagramPublicarRouteImport } from './routes/_au
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
 import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
+import { Route as AuthenticatedTiktokParceirosRouteImport } from './routes/_authenticated/tiktok-parceiros'
+import { Route as AuthenticatedTiktokPerfilRouteImport } from './routes/_authenticated/tiktok-perfil'
+import { Route as AuthenticatedTiktokVideosRouteImport } from './routes/_authenticated/tiktok-videos'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
 import { Route as AuthenticatedWhatsappAssistentesRouteImport } from './routes/_authenticated/whatsapp-assistentes'
 import { Route as AuthenticatedWhatsappDisparosRouteImport } from './routes/_authenticated/whatsapp-disparos'
@@ -180,6 +183,24 @@ const AuthenticatedReunioesRoute = AuthenticatedReunioesRouteImport.update({
   path: '/reunioes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTiktokParceirosRoute =
+  AuthenticatedTiktokParceirosRouteImport.update({
+    id: '/tiktok-parceiros',
+    path: '/tiktok-parceiros',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedTiktokPerfilRoute =
+  AuthenticatedTiktokPerfilRouteImport.update({
+    id: '/tiktok-perfil',
+    path: '/tiktok-perfil',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedTiktokVideosRoute =
+  AuthenticatedTiktokVideosRouteImport.update({
+    id: '/tiktok-videos',
+    path: '/tiktok-videos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
   id: '/whatsapp',
   path: '/whatsapp',
@@ -279,6 +300,9 @@ export interface FileRoutesByFullPath {
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
+  '/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
+  '/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
+  '/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
@@ -318,6 +342,9 @@ export interface FileRoutesByTo {
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
+  '/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
+  '/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
+  '/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
@@ -359,6 +386,9 @@ export interface FileRoutesById {
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
   '/_authenticated/reunioes': typeof AuthenticatedReunioesRoute
+  '/_authenticated/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
+  '/_authenticated/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
+  '/_authenticated/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/_authenticated/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/_authenticated/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
@@ -400,6 +430,9 @@ export interface FileRouteTypes {
     | '/leads'
     | '/ligacao'
     | '/reunioes'
+    | '/tiktok-parceiros'
+    | '/tiktok-perfil'
+    | '/tiktok-videos'
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
@@ -439,6 +472,9 @@ export interface FileRouteTypes {
     | '/leads'
     | '/ligacao'
     | '/reunioes'
+    | '/tiktok-parceiros'
+    | '/tiktok-perfil'
+    | '/tiktok-videos'
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
@@ -479,6 +515,9 @@ export interface FileRouteTypes {
     | '/_authenticated/leads'
     | '/_authenticated/ligacao'
     | '/_authenticated/reunioes'
+    | '/_authenticated/tiktok-parceiros'
+    | '/_authenticated/tiktok-perfil'
+    | '/_authenticated/tiktok-videos'
     | '/_authenticated/whatsapp'
     | '/_authenticated/whatsapp-assistentes'
     | '/_authenticated/whatsapp-disparos'
@@ -686,6 +725,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReunioesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/tiktok-parceiros': {
+      id: '/_authenticated/tiktok-parceiros'
+      path: '/tiktok-parceiros'
+      fullPath: '/tiktok-parceiros'
+      preLoaderRoute: typeof AuthenticatedTiktokParceirosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tiktok-perfil': {
+      id: '/_authenticated/tiktok-perfil'
+      path: '/tiktok-perfil'
+      fullPath: '/tiktok-perfil'
+      preLoaderRoute: typeof AuthenticatedTiktokPerfilRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tiktok-videos': {
+      id: '/_authenticated/tiktok-videos'
+      path: '/tiktok-videos'
+      fullPath: '/tiktok-videos'
+      preLoaderRoute: typeof AuthenticatedTiktokVideosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/whatsapp': {
       id: '/_authenticated/whatsapp'
       path: '/whatsapp'
@@ -801,6 +861,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
   AuthenticatedReunioesRoute: typeof AuthenticatedReunioesRoute
+  AuthenticatedTiktokParceirosRoute: typeof AuthenticatedTiktokParceirosRoute
+  AuthenticatedTiktokPerfilRoute: typeof AuthenticatedTiktokPerfilRoute
+  AuthenticatedTiktokVideosRoute: typeof AuthenticatedTiktokVideosRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedWhatsappAssistentesRoute: typeof AuthenticatedWhatsappAssistentesRoute
   AuthenticatedWhatsappDisparosRoute: typeof AuthenticatedWhatsappDisparosRoute
@@ -831,6 +894,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
   AuthenticatedReunioesRoute: AuthenticatedReunioesRoute,
+  AuthenticatedTiktokParceirosRoute: AuthenticatedTiktokParceirosRoute,
+  AuthenticatedTiktokPerfilRoute: AuthenticatedTiktokPerfilRoute,
+  AuthenticatedTiktokVideosRoute: AuthenticatedTiktokVideosRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
   AuthenticatedWhatsappAssistentesRoute: AuthenticatedWhatsappAssistentesRoute,
   AuthenticatedWhatsappDisparosRoute: AuthenticatedWhatsappDisparosRoute,
