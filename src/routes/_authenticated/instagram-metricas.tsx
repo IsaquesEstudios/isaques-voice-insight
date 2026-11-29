@@ -6,7 +6,7 @@ import { metricasInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Heart, Users, MessageCircle, Instagram } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { Card } from "@/components/ui/card";
+import { Card, Avatar } from "@/design-system/the-cozy-codex-533835";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/instagram-metricas")({
@@ -65,8 +65,8 @@ function MetricasPage() {
 
   return (
     <DashboardShell>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-[var(--space-6)]">
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
           <div>
             <h1 className="flex items-center gap-[var(--space-3)] text-[length:var(--text-2xl)] font-[number:var(--weight-bold)] text-foreground"><Instagram className="h-[var(--space-6)] w-[var(--space-6)]" aria-hidden="true" />Configurações</h1>
             <p className="mt-[var(--space-1)] text-[length:var(--text-sm)] text-muted-foreground">
@@ -77,22 +77,22 @@ function MetricasPage() {
 
         <BarraConexaoInstagram ig={ig} />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-[var(--space-4)] sm:grid-cols-2 xl:grid-cols-4">
           {resumo.map((r) => (
-            <Card key={r.nome} className="flex items-center gap-4 p-5">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/15 text-primary">
-                <r.icon className="h-5 w-5" />
-              </div>
+            <Card key={r.nome}>
+            <div className="flex items-center gap-[var(--space-4)]">
+              <Avatar size="lg" aria-hidden="true"><r.icon className="h-[var(--space-5)] w-[var(--space-5)]" /></Avatar>
               <div>
-                <p className="text-sm text-muted-foreground">{r.nome}</p>
-                <p className="text-2xl font-bold text-foreground">{r.valor}</p>
+                <p className="text-[length:var(--text-sm)] text-muted-foreground">{r.nome}</p>
+                <p className="text-[length:var(--text-2xl)] font-[number:var(--weight-bold)] text-foreground">{r.valor}</p>
               </div>
+            </div>
             </Card>
           ))}
         </div>
 
-        <Card className="p-4">
-          <h2 className="mb-3 font-semibold text-foreground">Publicações</h2>
+        <section>
+          <h2 className="mb-[var(--space-3)] font-[number:var(--weight-semibold)] text-foreground">Publicações</h2>
           <Table>
             <TableHeader>
               <TableRow>
@@ -114,7 +114,7 @@ function MetricasPage() {
               ))}
             </TableBody>
           </Table>
-        </Card>
+        </section>
       </div>
     </DashboardShell>
   );
