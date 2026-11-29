@@ -1,5 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Button } from "@/design-system/the-cozy-codex-533835";
+import type { ReactNode } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import "./redes-sociais-navegacao.css";
+
+export function RedesSociaisFaixa({ children, navegacao }: { children: ReactNode; navegacao: ReactNode }) {
+  const mobile = useIsMobile();
+  return <div className={`redes-sociais-faixa ${mobile ? "is-mobile" : ""}`}><div>{children}</div><div>{navegacao}</div></div>;
+}
 
 /** Marca do WhatsApp em traço, herdando a cor do texto. */
 export function WhatsappIcon({ className }: { className?: string }) {
@@ -21,7 +29,7 @@ const paginas = [
 export function WhatsappNavegacao() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   return (
-    <nav aria-label="Páginas do WhatsApp" className="flex flex-wrap justify-end gap-2">
+    <nav aria-label="Páginas do WhatsApp" className="redes-sociais-paginas">
       {paginas.map((p) => (
         <Link key={p.url} to={p.url} aria-current={pathname === p.url ? "page" : undefined}>
           <Button type="button" tabIndex={-1} size="sm" variant={pathname === p.url ? "primary" : "outline"}>

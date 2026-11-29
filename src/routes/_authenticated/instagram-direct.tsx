@@ -11,6 +11,8 @@ import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.fu
 import { configuracaoIaDirect, salvarIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
 import { PerfilContatoDirect } from "@/components/instagram/perfil-contato";
+import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
+import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { useIsMobile } from "@/hooks/use-mobile";
 import "@/components/instagram-direct.css";
 
@@ -111,9 +113,11 @@ function DirectPage() {
   }
 
   return <DashboardShell><div className={`instagram-direct-page ${mobile ? "is-mobile" : ""}`}>
-    <div className="instagram-direct-toolbar"><h1 className="instagram-direct-title"><MessageCircle aria-hidden="true" />Direct</h1>
+    <RedesSociaisFaixa navegacao={<InstagramNavegacao />}>
+    <div className="redes-sociais-identidade"><h1 className="instagram-direct-title"><MessageCircle aria-hidden="true" />Direct</h1>
       <Button variant="outline" size="sm" disabled={!ig.conexao || config.isPending} onClick={() => { setAutomatico(config.data?.automatico ?? false); setAgente(config.data?.agentId ?? ""); setConfigAberta(true); }}><Settings2 aria-hidden="true" />Configurar IA</Button>
     </div>
+    </RedesSociaisFaixa>
     <div className="instagram-direct-chat">
       <aside aria-label="Conversas do Instagram" className={`instagram-direct-list ${ativaId ? "is-hidden" : ""}`}>
         <div className="instagram-direct-list-controls">

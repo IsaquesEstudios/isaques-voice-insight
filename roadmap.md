@@ -1,5 +1,11 @@
 # Ajustes WhatsApp e atendimento
 
+## Redes sociais — menu e faixa superior
+- [x] Reunir WhatsApp e Instagram em Redes sociais, com um item por rede e atalhos internos do Instagram.
+- [x] Colocar os atalhos ao lado da seleção de números ou título, dividindo a faixa igualmente no computador e empilhando no celular.
+- [x] Conferir faixa compartilhada e atalhos em computador/celular com apresentação isolada; 11 testes existentes passaram e build OK.
+- [ ] Conferir as seis páginas com conta real — sessão externa do proprietário indisponível.
+
 ## Direct — resumo do perfil
 - [x] Mostrar identidade, relacionamento e seguidores disponíveis; complementar com seguindo, publicações, bio e site quando a Meta retornar.
 - [x] Remover engajamento e grade de posts; preservar dados básicos quando campos opcionais ou cache falharem.

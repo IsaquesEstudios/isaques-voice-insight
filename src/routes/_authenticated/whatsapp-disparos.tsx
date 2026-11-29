@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WhatsappNavegacao } from "@/components/whatsapp/whatsapp-navegacao";
+import { WhatsappNavegacao, RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
@@ -465,14 +465,14 @@ function DisparosPage() {
   return (
     <DashboardShell>
       <div className="space-y-6">
-        <WhatsappNavegacao />
+        <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
         <div>
           <h1 className="text-2xl font-semibold">Disparos</h1>
           <p className="text-sm text-muted-foreground">
             Campanhas em massa e lembretes agendados usando seus modelos aprovados.
           </p>
         </div>
-
+        </RedesSociaisFaixa>
         <Tabs defaultValue="campanhas">
           <TabsList>
             <TabsTrigger value="campanhas">Campanhas</TabsTrigger>

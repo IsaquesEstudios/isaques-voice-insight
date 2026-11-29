@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WhatsappNavegacao } from "@/components/whatsapp/whatsapp-navegacao";
+import { WhatsappNavegacao, RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, FileText, Info, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
@@ -224,7 +224,6 @@ function TemplatesPage() {
   return (
     <DashboardShell>
       <div className="space-y-6">
-        <WhatsappNavegacao />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">Templates</h1>
@@ -260,13 +259,15 @@ function TemplatesPage() {
           </div>
         </div>
 
-        <div className="max-w-md space-y-1.5">
+        <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
+        <div className="space-y-1.5">
           <Label>Número de WhatsApp</Label>
           <Select value={numeroId} onValueChange={setNumeroId}>
             <SelectTrigger aria-label="Número de WhatsApp"><SelectValue placeholder="Escolha um número" /></SelectTrigger>
             <SelectContent>{listaNumeros.map((n) => <SelectItem key={n.id} value={n.phone_number_id}>{rotulo(n)}</SelectItem>)}</SelectContent>
           </Select>
         </div>
+        </RedesSociaisFaixa>
         {templates.isError ? <p role="alert" className="text-sm text-destructive">{templates.error.message}</p> : null}
         {listaNumeros.length === 0 && !numeros.isLoading ? (
           <Card>

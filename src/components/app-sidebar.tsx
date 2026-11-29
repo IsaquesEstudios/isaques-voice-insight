@@ -91,7 +91,7 @@ const groups: NavGroup[] = [
   //   ],
   // },
   {
-    label: "WhatsApp",
+    label: "Redes sociais",
     items: [
       {
         title: "WhatsApp",
@@ -99,13 +99,7 @@ const groups: NavGroup[] = [
         icon: WhatsappIcon,
         activePaths: ["/whatsapp", "/whatsapp-numeros", "/whatsapp-templates", "/whatsapp-disparos"],
       },
-    ],
-  },
-  {
-    label: "Instagram",
-    items: [
-      { title: "Direct", url: "/instagram-direct", icon: MessageCircle },
-      { title: "Configurações", url: "/instagram-metricas", icon: Instagram },
+      { title: "Instagram", url: "/instagram-direct", icon: Instagram, activePaths: ["/instagram-direct", "/instagram-metricas"] },
     ],
   },
   {

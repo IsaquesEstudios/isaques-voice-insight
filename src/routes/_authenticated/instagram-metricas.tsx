@@ -6,6 +6,8 @@ import { metricasInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Heart, Users, MessageCircle, Instagram } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
+import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
+import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { Card, Avatar } from "@/design-system/the-cozy-codex-533835";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -66,14 +68,14 @@ function MetricasPage() {
   return (
     <DashboardShell>
       <div className="flex flex-col gap-[var(--space-6)]">
-        <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
+        <RedesSociaisFaixa navegacao={<InstagramNavegacao />}>
           <div>
             <h1 className="flex items-center gap-[var(--space-3)] text-[length:var(--text-2xl)] font-[number:var(--weight-bold)] text-foreground"><Instagram className="h-[var(--space-6)] w-[var(--space-6)]" aria-hidden="true" />Configurações</h1>
             <p className="mt-[var(--space-1)] text-[length:var(--text-sm)] text-muted-foreground">
               Instagram
             </p>
           </div>
-        </div>
+        </RedesSociaisFaixa>
 
         <BarraConexaoInstagram ig={ig} />
 

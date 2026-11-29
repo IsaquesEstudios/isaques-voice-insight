@@ -1,5 +1,5 @@
 import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
-import { WhatsappNavegacao } from "@/components/whatsapp/whatsapp-navegacao";
+import { WhatsappNavegacao, RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { validarArquivoWhatsapp, motivoErroArquivoWhatsapp, mimeArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
 import { Button as ActionButton } from "@/design-system/the-cozy-codex-533835";
 import "@/components/whatsapp/conversa-controles.css";
@@ -1124,7 +1124,7 @@ function WhatsappPage() {
   return (
     <DashboardShell>
       <div className="-mt-2 flex flex-col gap-2 md:-mt-4 lg:-mt-5">
-        <WhatsappNavegacao />
+        <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
         {listaNumeros.length > 0 ? (
           <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/60 pt-2.5 pb-1.5">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pt-3 pr-2 pb-1">
@@ -1175,6 +1175,7 @@ function WhatsappPage() {
             </div>
           </div>
         ) : null}
+        </RedesSociaisFaixa>
         <div className="grid flex-1 gap-4 lg:grid-cols-[320px_1fr]">
           <Card className="border-border/60 bg-card/70">
             <CardContent className="flex h-[calc(100dvh-12.5rem)] min-h-[360px] flex-col gap-3 p-3">

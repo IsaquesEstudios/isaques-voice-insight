@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WhatsappNavegacao } from "@/components/whatsapp/whatsapp-navegacao";
+import { WhatsappNavegacao, RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -420,7 +420,7 @@ function WhatsappNumerosPage() {
   return (
     <DashboardShell>
       <div className="flex w-full min-w-0 flex-col gap-6">
-        <WhatsappNavegacao />
+        <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 sm:flex sm:justify-between">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -442,7 +442,7 @@ function WhatsappNumerosPage() {
             </Button>
           </div>
         </div>
-
+        </RedesSociaisFaixa>
         <Alert className="border-primary text-primary [&>svg]:text-primary">
           <ShieldCheck className="h-4 w-4" />
           <AlertDescription className="text-primary">
