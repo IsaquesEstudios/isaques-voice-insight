@@ -56,6 +56,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "embreve.tiktok_perfil", nome: "Perfil do TikTok", paths: ["/tiktok-perfil"] },
       { id: "embreve.tiktok_videos", nome: "Vídeos do TikTok", paths: ["/tiktok-videos"] },
       { id: "embreve.tiktok_parceiros", nome: "Parceiros do TikTok", paths: ["/tiktok-parceiros"] },
+      { id: "embreve.tiktok_direct", nome: "Direct do TikTok", paths: ["/tiktok-direct"] },
     ],
   },
 ];

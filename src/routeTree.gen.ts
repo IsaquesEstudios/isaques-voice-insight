@@ -35,6 +35,7 @@ import { Route as AuthenticatedInstagramPublicarRouteImport } from './routes/_au
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
 import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
+import { Route as AuthenticatedTiktokDirectRouteImport } from './routes/_authenticated/tiktok-direct'
 import { Route as AuthenticatedTiktokParceirosRouteImport } from './routes/_authenticated/tiktok-parceiros'
 import { Route as AuthenticatedTiktokPerfilRouteImport } from './routes/_authenticated/tiktok-perfil'
 import { Route as AuthenticatedTiktokVideosRouteImport } from './routes/_authenticated/tiktok-videos'
@@ -192,6 +193,12 @@ const AuthenticatedReunioesRoute = AuthenticatedReunioesRouteImport.update({
   path: '/reunioes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTiktokDirectRoute =
+  AuthenticatedTiktokDirectRouteImport.update({
+    id: '/tiktok-direct',
+    path: '/tiktok-direct',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTiktokParceirosRoute =
   AuthenticatedTiktokParceirosRouteImport.update({
     id: '/tiktok-parceiros',
@@ -321,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
+  '/tiktok-direct': typeof AuthenticatedTiktokDirectRoute
   '/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
   '/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
   '/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
@@ -366,6 +374,7 @@ export interface FileRoutesByTo {
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
+  '/tiktok-direct': typeof AuthenticatedTiktokDirectRoute
   '/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
   '/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
   '/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
@@ -413,6 +422,7 @@ export interface FileRoutesById {
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
   '/_authenticated/reunioes': typeof AuthenticatedReunioesRoute
+  '/_authenticated/tiktok-direct': typeof AuthenticatedTiktokDirectRoute
   '/_authenticated/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
   '/_authenticated/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
   '/_authenticated/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/ligacao'
     | '/reunioes'
+    | '/tiktok-direct'
     | '/tiktok-parceiros'
     | '/tiktok-perfil'
     | '/tiktok-videos'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/ligacao'
     | '/reunioes'
+    | '/tiktok-direct'
     | '/tiktok-parceiros'
     | '/tiktok-perfil'
     | '/tiktok-videos'
@@ -551,6 +563,7 @@ export interface FileRouteTypes {
     | '/_authenticated/leads'
     | '/_authenticated/ligacao'
     | '/_authenticated/reunioes'
+    | '/_authenticated/tiktok-direct'
     | '/_authenticated/tiktok-parceiros'
     | '/_authenticated/tiktok-perfil'
     | '/_authenticated/tiktok-videos'
@@ -772,6 +785,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReunioesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/tiktok-direct': {
+      id: '/_authenticated/tiktok-direct'
+      path: '/tiktok-direct'
+      fullPath: '/tiktok-direct'
+      preLoaderRoute: typeof AuthenticatedTiktokDirectRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/tiktok-parceiros': {
       id: '/_authenticated/tiktok-parceiros'
       path: '/tiktok-parceiros'
@@ -923,6 +943,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
   AuthenticatedReunioesRoute: typeof AuthenticatedReunioesRoute
+  AuthenticatedTiktokDirectRoute: typeof AuthenticatedTiktokDirectRoute
   AuthenticatedTiktokParceirosRoute: typeof AuthenticatedTiktokParceirosRoute
   AuthenticatedTiktokPerfilRoute: typeof AuthenticatedTiktokPerfilRoute
   AuthenticatedTiktokVideosRoute: typeof AuthenticatedTiktokVideosRoute
@@ -958,6 +979,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
   AuthenticatedReunioesRoute: AuthenticatedReunioesRoute,
+  AuthenticatedTiktokDirectRoute: AuthenticatedTiktokDirectRoute,
   AuthenticatedTiktokParceirosRoute: AuthenticatedTiktokParceirosRoute,
   AuthenticatedTiktokPerfilRoute: AuthenticatedTiktokPerfilRoute,
   AuthenticatedTiktokVideosRoute: AuthenticatedTiktokVideosRoute,

@@ -1,6 +1,6 @@
 export const TIKTOK_SCOPES = [
   "user.info.basic", "user.info.profile", "user.info.stats", "video.list",
-  "video.manage", "video.collaboration", "smb.creator_data.read", "smb.partner_event.write",
+  "video.manage", "video.collaboration", "smb.creator_data.read", "smb.partner_event.write", "im.direct_messages",
 ] as const;
 
 export function validarEscoposTikTok(scopes: string[]): string[] {
