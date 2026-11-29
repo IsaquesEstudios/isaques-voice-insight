@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Bot, Send, MessageCircle, ArrowLeft, Pin, PinOff, Settings2, X } from "lucide-react";
+import { Bot, Send, MessageCircle, ArrowLeft, Pin, PinOff, Settings2 } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { Alert, Avatar, Button, Input, Select, Switch } from "@/design-system/the-cozy-codex-533835";
+import { Alert, Avatar, Button, Input, Switch } from "@/design-system/the-cozy-codex-533835";
 import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
-import { configuracaoIaDirect, salvarIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
+import { configuracaoIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
 import { PerfilContatoDirect } from "@/components/instagram/perfil-contato";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
@@ -33,7 +33,7 @@ function DirectPage() {
   const mobile = useIsMobile();
   const queryClient = useQueryClient();
   const listar = useServerFn(listarDirectInstagram), enviarFn = useServerFn(enviarDirectInstagram);
-  const configFn = useServerFn(configuracaoIaDirect), salvarFn = useServerFn(salvarIaDirect), alternarFn = useServerFn(alternarIaContatoDirect);
+  const configFn = useServerFn(configuracaoIaDirect), alternarFn = useServerFn(alternarIaContatoDirect);
   const [ativaId, setAtivaId] = useState("");
   const [texto, setTexto] = useState("");
   const [busca, setBusca] = useState("");
@@ -42,19 +42,17 @@ function DirectPage() {
   const [fixadas, setFixadas] = useState<string[]>([]);
   const [menu, setMenu] = useState<string | null>(null);
   const [perfil, setPerfil] = useState<Conversa | null>(null);
-  const [configAberta, setConfigAberta] = useState(false);
-  const [automatico, setAutomatico] = useState(false);
-  const [agente, setAgente] = useState("");
-  const [salvando, setSalvando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [alterando, setAlterando] = useState(false);
-  const settingsDialog = useRef<HTMLDialogElement>(null), mensagens = useRef<HTMLDivElement>(null);
-  const config = useQuery({ queryKey: ["instagram-direct-config", ig.conexao?.igId], enabled: Boolean(ig.conexao),
+  const mensagens = useRef<HTMLDivElement>(null);
+  const config = useQuery({ queryKey: ["instagram-direct-config", ig.conexao?.igId], enabled: Boolean(ig.conexao), staleTime: 60_000,
     queryFn: () => { if (!ig.conexao) throw new Error("Instagram não conectado."); return configFn({ data: ig.conexao }); },
   });
-  const consulta = useQuery({ queryKey: ["instagram-direct", ig.conexao?.igId, filtro, buscaAplicada], enabled: Boolean(ig.conexao), refetchInterval: 15000,
+  const consulta = useQuery({ queryKey: ["instagram-direct", ig.conexao?.igId, filtro, buscaAplicada], enabled: Boolean(ig.conexao), refetchInterval: 15000, staleTime: 10_000, placeholderData: keepPreviousData,
     queryFn: () => { if (!ig.conexao) return []; return listar({ data: { ...ig.conexao, filtro, busca: buscaAplicada } }); },
   });
+  // Só mostra o aviso depois de verificar a conexão, para não piscar a tela errada.
+  const semConta = !ig.verificando && !ig.conexao;
   const conversas = (consulta.data ?? []).slice().sort((a, b) => Number(fixadas.includes(b.id)) - Number(fixadas.includes(a.id)));
   const ativa = conversas.find((c) => c.id === ativaId);
   const chaveFixadas = config.data?.usuarioId && ig.conexao ? `omniasyn:instagram-fixadas:${config.data.usuarioId}:${ig.conexao.igId}` : null;
@@ -74,7 +72,6 @@ function DirectPage() {
     document.addEventListener("click", fechar); document.addEventListener("keydown", tecla);
     return () => { document.removeEventListener("click", fechar); document.removeEventListener("keydown", tecla); };
   }, [menu]);
-  useEffect(() => { if (configAberta) settingsDialog.current?.showModal(); else settingsDialog.current?.close(); }, [configAberta]);
 
   function fixar(id: string) {
     const novas = fixadas.includes(id) ? fixadas.filter((x) => x !== id) : [...fixadas, id];
@@ -88,16 +85,6 @@ function DirectPage() {
     try { await alternarFn({ data: { ...ig.conexao, igsid: ativa.clienteId, manual } }); await atualizarConversas(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível alterar a IA."); }
     finally { setAlterando(false); }
-  }
-  async function salvarConfiguracao() {
-    if (!ig.conexao) return;
-    setSalvando(true);
-    try {
-      await salvarFn({ data: { ...ig.conexao, automatico, agentId: agente || null } });
-      await Promise.all([config.refetch(), atualizarConversas()]);
-      setConfigAberta(false); toast.success("Configuração de IA salva.");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar a IA."); }
-    finally { setSalvando(false); }
   }
   async function enviar() {
     const t = texto.trim();
@@ -115,10 +102,10 @@ function DirectPage() {
   return <DashboardShell><div className={`instagram-direct-page ${mobile ? "is-mobile" : ""}`}>
     <RedesSociaisFaixa navegacao={<InstagramNavegacao />}>
     <div className="redes-sociais-identidade"><h1 className="instagram-direct-title"><MessageCircle aria-hidden="true" />Direct</h1>
-      <Button variant="outline" size="sm" disabled={!ig.conexao || config.isPending} onClick={() => { setAutomatico(config.data?.automatico ?? false); setAgente(config.data?.agentId ?? ""); setConfigAberta(true); }}><Settings2 aria-hidden="true" />Configurar IA</Button>
+      <Link to="/instagram-configuracoes" preload="intent" className="ds-button ds-button--sm ds-button--outline"><Settings2 aria-hidden="true" />Configurar IA</Link>
     </div>
     </RedesSociaisFaixa>
-    <div className="instagram-direct-chat">
+    {semConta ? <div className="instagram-direct-empty" role="status"><p>Conecte seu Instagram primeiro para ver e responder as conversas do Direct.</p><Link to="/instagram-configuracoes" className="ds-button ds-button--md ds-button--primary">Conectar Instagram</Link></div> : <div className="instagram-direct-chat">
       <aside aria-label="Conversas do Instagram" className={`instagram-direct-list ${ativaId ? "is-hidden" : ""}`}>
         <div className="instagram-direct-list-controls">
           <div className="instagram-direct-filters" role="group" aria-label="Filtro de conversas">{(["todos", "ia", "pendente"] as const).map((f) => <Button key={f} size="sm" variant={filtro === f ? "primary" : "outline"} aria-pressed={filtro === f} onClick={() => { setFiltro(f); setMenu(null); }}>{f === "todos" ? "Todos" : f === "ia" ? "IA" : "Responder"}</Button>)}</div>
@@ -145,15 +132,7 @@ function DirectPage() {
         </> : <div className="instagram-direct-empty">{ig.conexao ? "Selecione uma conversa" : "Instagram não conectado."}</div>}
         <form className="instagram-direct-compose" onSubmit={(e) => { e.preventDefault(); enviar(); }}><div className="instagram-direct-field"><label htmlFor="msg-direct">Mensagem</label><Input id="msg-direct" value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" disabled={!ativa?.clienteId || !ig.conexao || enviando} /></div><Button type="submit" size="icon" disabled={!texto.trim() || !ig.conexao || !ativa?.clienteId || enviando} aria-label="Enviar mensagem" title="Enviar mensagem"><Send /></Button></form>
       </section>
-    </div>
-    <dialog ref={settingsDialog} className="instagram-direct-dialog" aria-labelledby="config-ia-direct-titulo" onCancel={() => setConfigAberta(false)} onClose={() => setConfigAberta(false)}><div className="instagram-direct-dialog-heading"><h2 id="config-ia-direct-titulo">IA do Direct</h2><Button size="icon" variant="ghost" onClick={() => setConfigAberta(false)} aria-label="Fechar configuração" title="Fechar configuração"><X /></Button></div>
-      <form className="instagram-direct-settings" onSubmit={(e) => { e.preventDefault(); salvarConfiguracao(); }}>
-        {config.data?.aviso || config.isError ? <Alert variant="warning">{config.data?.aviso ?? "Não foi possível carregar a configuração da IA."}</Alert> : null}
-        <div className="instagram-direct-settings-field"><label htmlFor="assistente-direct">Assistente</label><Select id="assistente-direct" value={agente} onChange={(e) => setAgente(e.target.value)} disabled={salvando}><option value="">Selecione um assistente</option>{config.data?.agentes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></div>
-        <label htmlFor="automatico-direct">Responder automaticamente<Switch id="automatico-direct" checked={automatico} disabled={salvando} onChange={(e) => setAutomatico(e.target.checked)} /></label>
-        <Button type="submit" disabled={salvando || Boolean(config.data?.aviso) || config.isError || (automatico && !agente)}>{salvando ? "Salvando…" : "Salvar"}</Button>
-      </form>
-    </dialog>
+    </div>}
     <PerfilContatoDirect contato={perfil} conexao={ig.conexao} fechar={() => setPerfil(null)} />
   </div></DashboardShell>;
 }

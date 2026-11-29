@@ -1,3 +1,4 @@
+import { descreverMensagemGraph, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS, type MensagemGraphDirect } from "./instagram-eventos";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 import { correspondeDirect, type FiltroDirect } from "./instagram-direct-regras";
@@ -92,16 +93,19 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
     const perfil = await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token);
     const meuUser = perfil.username?.toLowerCase();
     if (!meuUser) throw new Error("Não foi possível identificar sua conta do Instagram. Conecte novamente.");
-    const r = await graph<{
+    type Resposta = {
       data: {
         id: string;
         participants?: { data: { id: string; username?: string }[] };
-        messages?: { data: { id?: string; message?: string; created_time: string; from?: { id: string; username?: string } }[] };
+        messages?: { data: (MensagemGraphDirect & { id?: string; created_time: string; from?: { id: string; username?: string } })[] };
       }[];
-    }>(
-      `/${data.pageId}/conversations?platform=instagram&fields=participants{id,username},messages.limit(20){id,message,created_time,from{id,username}}&limit=100`,
+    };
+    const buscar = (campos: string) => graph<Resposta>(
+      `/${data.pageId}/conversations?platform=instagram&fields=participants{id,username},messages.limit(20){${campos}}&limit=100`,
       data.token,
     );
+    // Stories, mídias e compartilhamentos são opcionais: se a Meta recusar esses campos, lista só o texto.
+    const r = await buscar(CAMPOS_MENSAGEM_COMPLETOS).catch(() => buscar(CAMPOS_MENSAGEM_BASICOS));
     const conversas = r.data.map((c) => {
       const minhas = new Set<string>([data.igId, data.pageId]);
       for (const p of c.participants?.data ?? []) {
@@ -130,7 +134,7 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
           .map((m) => ({
             id: m.id ?? "",
             de: (ehMinha(m.from?.id, m.from?.username) ? "humano" : "cliente") as "cliente" | "humano",
-            texto: m.message ?? "(mídia)",
+            texto: descreverMensagemGraph(m) || "(mídia)",
             hora: new Date(m.created_time).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
           })),
       };

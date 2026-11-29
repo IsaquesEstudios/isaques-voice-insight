@@ -6,7 +6,14 @@ const id = z.string().regex(/^\d+$/).max(100);
 const payload = z.object({ object: z.literal("instagram"), entry: z.array(z.object({ id,
   messaging: z.array(z.object({ sender: z.object({ id }).optional(), recipient: z.object({ id }).optional(), timestamp: z.number().optional(),
     message: z.object({ mid: z.string().min(1).max(500), text: z.string().max(10000).optional(), is_echo: z.boolean().optional(),
-      is_deleted: z.boolean().optional(), app_id: z.union([z.string(), z.number()]).optional() }).optional(),
+      is_deleted: z.boolean().optional(), is_unsupported: z.boolean().optional(), app_id: z.union([z.string(), z.number()]).optional(),
+      attachments: z.array(z.object({ type: z.string().max(50).optional(),
+        payload: z.object({ url: z.string().max(4000).optional(), title: z.string().max(1000).optional() }).nullable().optional() })).max(20).optional(),
+      reply_to: z.object({ mid: z.string().max(500).optional(), story: z.object({ url: z.string().max(4000).optional(), id: z.string().max(100).optional() }).optional() }).optional(),
+      quick_reply: z.object({ payload: z.string().max(1000).optional() }).optional(),
+      referral: z.object({ source: z.string().max(100).optional(), type: z.string().max(100).optional(), ref: z.string().max(1000).optional() }).optional(),
+    }).optional(),
+    postback: z.object({ mid: z.string().max(500).optional(), title: z.string().max(1000).optional(), payload: z.string().max(1000).optional() }).optional(),
   })).max(100).optional(),
 })).max(100) });
 

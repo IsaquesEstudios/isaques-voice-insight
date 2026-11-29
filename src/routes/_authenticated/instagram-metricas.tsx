@@ -1,23 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
+import { useInstagram } from "@/lib/instagram-conexao";
 import { metricasInstagram } from "@/lib/instagram.functions";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Eye, Heart, Users, MessageCircle, Instagram } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
 import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
-import { Card, Avatar } from "@/design-system/the-cozy-codex-533835";
+import { Alert, Card, Avatar } from "@/design-system/the-cozy-codex-533835";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/instagram-metricas")({
   head: () => ({
     meta: [
-      { title: "Configurações do Instagram — Omniasyn" },
-      { name: "description", content: "Conecte sua conta do Instagram e acompanhe alcance, interações e seguidores." },
-      { property: "og:title", content: "Configurações do Instagram — Omniasyn" },
-      { property: "og:description", content: "Conexão da conta e métricas do Instagram na Omniasyn." },
+      { title: "Métricas do Instagram — Omniasyn" },
+      { name: "description", content: "Acompanhe alcance, interações, seguidores e publicações do Instagram." },
+      { property: "og:title", content: "Métricas do Instagram — Omniasyn" },
+      { property: "og:description", content: "Métricas do Instagram na Omniasyn." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -38,32 +39,21 @@ const fmt = (n: number) => n.toLocaleString("pt-BR");
 function MetricasPage() {
   const ig = useInstagram();
   const carregar = useServerFn(metricasInstagram);
-  const [resumo, setResumo] = useState(RESUMO);
-  const [posts, setPosts] = useState(POSTS);
-
-  useEffect(() => {
-    if (!ig.conexao) {
-      setResumo(RESUMO);
-      setPosts(POSTS);
-      return;
-    }
-    let ativo = true;
-    setResumo(RESUMO);
-    setPosts([]);
-    carregar({ data: ig.conexao })
-      .then((m) => {
-        if (!ativo) return;
-        setResumo([
-          { ...RESUMO[0], valor: m.alcance === null ? "—" : fmt(m.alcance) },
-          { ...RESUMO[1], nome: "Interações (últimos posts)", valor: fmt(m.interacoes) },
-          { ...RESUMO[2], valor: fmt(m.seguidores) },
-          { ...RESUMO[3], valor: fmt(m.comentarios) },
-        ]);
-        setPosts(m.posts.map((p) => ({ titulo: p.titulo, tipo: p.tipo, alcance: fmt(p.likes), interacoes: fmt(p.likes + p.comentarios) })));
-      })
-      .catch((e) => { if (ativo) toast.error(e instanceof Error ? e.message : "Falha ao carregar métricas."); });
-    return () => { ativo = false; };
-  }, [ig.conexao]);
+  // Cache por conta: ao voltar à página os números aparecem na hora e só interações/publicações são buscadas de novo.
+  const metricas = useQuery({
+    queryKey: ["instagram-metricas", ig.conexao?.igId], enabled: Boolean(ig.conexao), staleTime: 60_000, placeholderData: keepPreviousData,
+    queryFn: () => { if (!ig.conexao) throw new Error("Instagram não conectado."); return carregar({ data: ig.conexao }); },
+  });
+  useEffect(() => { if (metricas.isError) toast.error(metricas.error instanceof Error ? metricas.error.message : "Falha ao carregar métricas."); }, [metricas.isError, metricas.error]);
+  const m = metricas.data;
+  const resumo = m ? [
+    { ...RESUMO[0], valor: m.alcance === null ? "—" : fmt(m.alcance) },
+    { ...RESUMO[1], nome: "Interações (últimos posts)", valor: fmt(m.interacoes) },
+    { ...RESUMO[2], valor: fmt(m.seguidores) },
+    { ...RESUMO[3], valor: fmt(m.comentarios) },
+  ] : RESUMO;
+  const posts = m ? m.posts.map((p) => ({ titulo: p.titulo, tipo: p.tipo, alcance: fmt(p.likes), interacoes: fmt(p.likes + p.comentarios) })) : POSTS;
+  const semConta = !ig.verificando && !ig.conexao;
 
   return (
     <DashboardShell>
@@ -77,7 +67,7 @@ function MetricasPage() {
           </div>
         </RedesSociaisFaixa>
 
-        <BarraConexaoInstagram ig={ig} />
+        {semConta ? <Alert variant="warning"><span>Conecte seu Instagram primeiro para ver as métricas. <Link to="/instagram-configuracoes" className="font-[number:var(--weight-semibold)] underline">Ir para Configurações</Link></span></Alert> : null}
 
         <div className="grid gap-[var(--space-4)] sm:grid-cols-2 xl:grid-cols-4">
           {resumo.map((r) => (
@@ -94,7 +84,7 @@ function MetricasPage() {
         </div>
 
         <section>
-          <h2 className="mb-[var(--space-3)] font-[number:var(--weight-semibold)] text-foreground">Publicações</h2>
+          <h2 className="mb-[var(--space-3)] font-[number:var(--weight-semibold)] text-foreground">Publicações {metricas.isFetching && m ? <span className="text-[length:var(--text-sm)] font-[number:var(--weight-normal)] text-muted-foreground" role="status">Atualizando…</span> : null}</h2>
           <Table>
             <TableHeader>
               <TableRow>
@@ -105,7 +95,7 @@ function MetricasPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {posts.length === 0 ? <TableRow><TableCell colSpan={4}>{ig.conexao ? "Nenhuma publicação carregada." : "Instagram não conectado."}</TableCell></TableRow> : null}
+              {posts.length === 0 ? <TableRow><TableCell colSpan={4}>{ig.verificando || metricas.isPending && ig.conexao ? "Carregando publicações…" : ig.conexao ? "Nenhuma publicação encontrada." : "Instagram não conectado."}</TableCell></TableRow> : null}
               {posts.map((p, i) => (
                 <TableRow key={`${p.titulo}-${i}`}>
                   <TableCell>{p.titulo}</TableCell>

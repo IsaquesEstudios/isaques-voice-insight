@@ -99,7 +99,7 @@ const groups: NavGroup[] = [
         icon: WhatsappIcon,
         activePaths: ["/whatsapp", "/whatsapp-numeros", "/whatsapp-templates", "/whatsapp-disparos"],
       },
-      { title: "Instagram", url: "/instagram-direct", icon: Instagram, activePaths: ["/instagram-direct", "/instagram-metricas"] },
+      { title: "Instagram", url: "/instagram-direct", icon: Instagram, activePaths: ["/instagram-direct", "/instagram-metricas", "/instagram-configuracoes"] },
     ],
   },
   {

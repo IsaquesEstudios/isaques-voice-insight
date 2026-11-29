@@ -31,7 +31,7 @@ export function WhatsappNavegacao() {
   return (
     <nav aria-label="Páginas do WhatsApp" className="redes-sociais-paginas">
       {paginas.map((p) => (
-        <Link key={p.url} to={p.url} aria-current={pathname === p.url ? "page" : undefined}>
+        <Link key={p.url} to={p.url} preload="intent" aria-current={pathname === p.url ? "page" : undefined}>
           <Button type="button" tabIndex={-1} size="sm" variant={pathname === p.url ? "primary" : "outline"}>
             {p.titulo}
           </Button>

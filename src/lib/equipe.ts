@@ -29,6 +29,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     paginas: [
       { id: "instagram.direct", nome: "Direct do Instagram", paths: ["/instagram-direct"] },
       { id: "instagram.metricas", nome: "Métricas do Instagram", paths: ["/instagram-metricas"] },
+      { id: "instagram.configuracoes", nome: "Configurações do Instagram", paths: ["/instagram-configuracoes"] },
     ],
   },
   {
@@ -64,7 +65,7 @@ export const PAGINAS_EQUIPE: PaginaEquipe[] = SECOES_EQUIPE.flatMap((s) => [...s
 /** Conversão das permissões antigas (por grupo) para páginas. */
 const LEGADO: Record<string, string[]> = {
   "embreve.direct": ["instagram.direct"],
-  "embreve.metricas": ["instagram.metricas"],
+  "embreve.metricas": ["instagram.metricas", "instagram.configuracoes"],
   whatsapp: ["whatsapp.conversas", "whatsapp.numeros"],
   disparos: ["ligacao.campanhas", "whatsapp.disparos", "whatsapp.modelos"],
   atendente_ia: ["outros.assistentes", "ligacao.recepcionista"],
