@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, MessageCircle, Send } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, Avatar } from "@/design-system/the-cozy-codex-533835";
 import type { DashboardOverview } from "@/lib/dashboard.functions";
 
 const icons = {
@@ -24,16 +23,16 @@ function relativeTime(value: string) {
 
 export function RecentActivity({ items, loading }: { items: DashboardOverview["activity"]; loading?: boolean }) {
   return (
-    <Card className="flex h-full min-h-[480px] flex-col rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Atividade recente</CardTitle>
-        <p className="text-xs text-muted-foreground">Últimas movimentações da operação</p>
-      </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+    <Card className="flex h-full flex-col">
+      <header className="mb-[var(--space-3)]">
+        <h2 className="text-[length:var(--text-md)] font-[number:var(--weight-semibold)]">Atividade recente</h2>
+        <p className="text-[length:var(--text-xs)] text-muted-foreground">Últimas movimentações da operação</p>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-1)] overflow-y-auto">
         {loading ? (
-          Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-14 w-full" />)
+          <p role="status" className="text-[length:var(--text-sm)] text-muted-foreground">Carregando atividades…</p>
         ) : items.length === 0 ? (
-          <div className="grid h-full min-h-[420px] place-items-center text-sm text-muted-foreground">Nenhuma atividade recente.</div>
+          <div className="grid flex-1 place-items-center text-[length:var(--text-sm)] text-muted-foreground">Nenhuma atividade recente.</div>
         ) : (
           items.map((item) => {
             const Icon = icons[item.kind];
@@ -41,24 +40,22 @@ export function RecentActivity({ items, loading }: { items: DashboardOverview["a
               <Link
                 key={item.id}
                 to={item.href}
-                className="flex flex-1 items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-muted/70"
+                className="flex flex-1 items-center gap-[var(--space-3)] rounded-[var(--radius-md)] px-[var(--space-2)] py-[var(--space-3)] hover:bg-muted"
               >
-                <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                  <Icon className="h-4 w-4" />
-                </div>
+                <Avatar size="sm" aria-hidden="true"><Icon className="h-[var(--space-4)] w-[var(--space-4)]" /></Avatar>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-medium text-foreground break-words">{item.title}</p>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{relativeTime(item.occurredAt)}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
+                    <p className="text-[length:var(--text-sm)] font-[number:var(--weight-medium)] text-foreground break-words">{item.title}</p>
+                    <span className="shrink-0 text-[length:var(--text-xs)] text-muted-foreground">{relativeTime(item.occurredAt)}</span>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground break-words">{item.detail}</p>
-                  <p className="mt-1 text-[11px] font-medium text-primary">{item.status}</p>
+                  <p className="mt-[var(--space-1)] text-[length:var(--text-xs)] text-muted-foreground break-words">{item.detail}</p>
+                  <p className="mt-[var(--space-1)] text-[length:var(--text-xs)] font-[number:var(--weight-medium)] text-primary">{item.status}</p>
                 </div>
               </Link>
             );
           })
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }

@@ -5,6 +5,7 @@ main:has(.instagram-direct-page) {
 }
 .instagram-direct-page { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--space-4); }
 .instagram-direct-title { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-xl); font-weight: var(--weight-bold); }
+.instagram-direct-title svg { width: var(--space-6); height: var(--space-6); }
 .instagram-direct-chat { flex: 1; min-height: 0; border-width: var(--border-width); border-style: solid; border-color: var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--card); }
 .instagram-direct-list { min-width: 0; overflow-y: auto; padding: var(--space-2); border-inline-end-width: var(--border-width); border-inline-end-style: solid; border-inline-end-color: var(--border); }
 .instagram-direct-list-item { margin-bottom: var(--space-2); }

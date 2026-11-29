@@ -68,8 +68,8 @@ function MetricasPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground"><Instagram aria-hidden="true" />Configurações</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h1 className="flex items-center gap-[var(--space-3)] text-[length:var(--text-2xl)] font-[number:var(--weight-bold)] text-foreground"><Instagram className="h-[var(--space-6)] w-[var(--space-6)]" aria-hidden="true" />Configurações</h1>
+            <p className="mt-[var(--space-1)] text-[length:var(--text-sm)] text-muted-foreground">
               Instagram
             </p>
           </div>
