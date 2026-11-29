@@ -260,7 +260,7 @@ function TemplatesPage() {
         </div>
 
         <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
-        <div className="grid gap-[var(--space-2)]">
+        <div className="redes-sociais-seletor">
           <Label>Número de WhatsApp</Label>
           <Select value={numeroId} onValueChange={setNumeroId}>
             <SelectTrigger aria-label="Número de WhatsApp"><SelectValue placeholder="Escolha um número" /></SelectTrigger>
