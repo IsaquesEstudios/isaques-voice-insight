@@ -69,18 +69,14 @@ main:has(.instagram-direct-page) {
 .instagram-contact-identity img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-full); }
 .instagram-contact-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .instagram-contact-bio { white-space: pre-wrap; }
-.instagram-contact-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.instagram-contact-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--space-12), 1fr)); gap: var(--space-2); }
+.instagram-contact-panel.is-mobile .instagram-contact-metrics { grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-12) * 3), 1fr)); }
+.instagram-contact-metrics:empty, .instagram-contact-badges:empty { display: none; }
+.instagram-contact-content > a > svg { width: var(--space-4); height: var(--space-4); }
+.instagram-contact-open { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.instagram-contact-open svg { width: var(--space-4); height: var(--space-4); }
 .instagram-contact-metric { display: grid; gap: var(--space-1); text-align: center; }
 .instagram-contact-metric strong { font-size: var(--text-lg); }
 .instagram-contact-metric span { font-size: var(--text-xs); }
-.instagram-contact-engagement { display: grid; gap: var(--space-2); justify-items: start; }
-.instagram-contact-engagement strong { font-size: var(--text-2xl); font-weight: var(--weight-bold); }
-.instagram-contact-stats { display: grid; gap: var(--space-2); font-size: var(--text-sm); }
-.instagram-contact-stats > div { display: flex; justify-content: space-between; gap: var(--space-3); }
-.instagram-contact-posts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.instagram-contact-posts a { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-sm); background: var(--muted); }
-.instagram-contact-posts img { width: 100%; height: 100%; object-fit: cover; }
-.instagram-contact-post-count { position: absolute; inset-inline: 0; inset-block-end: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-1); background: var(--popover); color: var(--popover-foreground); font-size: var(--text-xs); padding: var(--space-1); }
-.instagram-contact-post-count svg { width: var(--space-3); height: var(--space-3); }
 .instagram-contact-loading { display: grid; gap: var(--space-4); }
 .instagram-contact-skeleton { height: var(--control-lg); background: var(--muted); border-radius: var(--radius-sm); }

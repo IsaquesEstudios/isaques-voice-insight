@@ -1,5 +1,11 @@
 # Ajustes WhatsApp e atendimento
 
+## Direct — resumo do perfil
+- [x] Mostrar identidade, relacionamento e seguidores disponíveis; complementar com seguindo, publicações, bio e site quando a Meta retornar.
+- [x] Remover engajamento e grade de posts; preservar dados básicos quando campos opcionais ou cache falharem.
+- [x] 15 testes aprovados; resumo, atualizar e fechar conferidos em computador e celular com dados temporários, sem erros.
+- [ ] Validar leitura de perfil real — sessão externa do proprietário indisponível nesta conferência.
+
 ## Padronização Direct e WhatsApp
 - [x] Ampliar filtros para toda a largura e renomear Pendente para Responder nas duas telas.
 - [x] Igualar largura, alinhamento e espaçamento dos contatos do Direct ao WhatsApp e reservar o campo de mensagem.

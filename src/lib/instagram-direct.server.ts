@@ -1,6 +1,6 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { obterCredencialInstagram } from "@/lib/instagram-conexao.server";
-import { cachePerfilValido, calcularMetricasContato, type PerfilContatoInstagram, type PostContatoInstagram } from "./instagram-direct-regras";
+import { cachePerfilValido, type PerfilContatoInstagram } from "./instagram-direct-regras";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 export async function graphDirect<T>(path: string, token: string, body?: unknown): Promise<T> {
@@ -53,30 +53,36 @@ export async function perfilContatoDirect(userId: string, referencia: { pageId: 
   const cred = await validarContatoDirect(userId, referencia, igsid);
   const cache = await chatDb.from("instagram_contact_profiles").select("dados, avatar_path, updated_at")
     .eq("user_id", userId).eq("ig_id", referencia.igId).eq("igsid", igsid).maybeSingle();
-  if (!force && cache.data && cachePerfilValido(String(cache.data.updated_at))) {
+  const dadosCache = cache.data?.dados as (PerfilContatoInstagram & { resumo_version?: number }) | undefined;
+  if (!force && cache.data && dadosCache?.resumo_version === 1 && cachePerfilValido(String(cache.data.updated_at))) {
     return { ...(cache.data.dados as PerfilContatoInstagram), profile_pic: await avatarAssinado(cache.data.avatar_path ? String(cache.data.avatar_path) : null) };
   }
   let basico: PerfilContatoInstagram;
   try {
     basico = await graphDirect<PerfilContatoInstagram>(`/${igsid}?fields=name,username,profile_pic,follower_count,is_verified_user,is_user_follow_business,is_business_follow_user`, cred.token);
-  } catch (error) {
-    // Uma falha temporária não é confundida com perfil bloqueado; confirmação vem da API.
-    const r = await fetch(`${GRAPH}/${igsid}?fields=name`, { headers: { Authorization: `Bearer ${cred.token}` } });
-    const json = await r.json() as { error?: { code?: number } };
-    if ([10, 100, 200, 551].includes(json.error?.code ?? 0)) return { status: "unavailable" };
-    throw error;
+  } catch {
+    // Um campo opcional recusado não deve ocultar os dados básicos disponíveis.
+    basico = await graphDirect<PerfilContatoInstagram>(`/${igsid}?fields=name,username,profile_pic`, cred.token);
+    const campos = ["follower_count", "is_verified_user", "is_user_follow_business", "is_business_follow_user"] as const;
+    const extras = await Promise.all(campos.map(async (campo) => {
+      try { return await graphDirect<Partial<PerfilContatoInstagram>>(`/${igsid}?fields=${campo}`, cred.token); }
+      catch { return {}; }
+    }));
+    basico = Object.assign(basico, ...extras);
   }
-  let perfil: PerfilContatoInstagram = { ...basico, status: "available", is_professional: false, posts: [] };
+  let perfil: PerfilContatoInstagram = { ...basico, status: "available" };
   if (basico.username && /^[a-zA-Z0-9._]+$/.test(basico.username)) {
     try {
-      const r = await graphDirect<{ business_discovery?: { followers_count?: number; follows_count?: number; media_count?: number; biography?: string; website?: string; media?: { data: PostContatoInstagram[] } } }>(
-        `/${cred.igId}?fields=business_discovery.username(${basico.username}){followers_count,follows_count,media_count,biography,website,media.limit(12){id,caption,like_count,comments_count,timestamp,media_type,permalink,media_url,thumbnail_url}}`, cred.token);
+      const r = await graphDirect<{ business_discovery?: { followers_count?: number; follows_count?: number; media_count?: number; biography?: string; website?: string } }>(
+        `/${cred.igId}?fields=business_discovery.username(${basico.username}){followers_count,follows_count,media_count,biography,website}`, cred.token);
       const d = r.business_discovery;
       if (d) {
-        const posts = d.media?.data ?? [];
-        perfil = { ...perfil, is_professional: true, follower_count: d.followers_count ?? basico.follower_count,
-          follows_count: d.follows_count, media_count: d.media_count, biography: d.biography, website: d.website,
-          posts, metricas: calcularMetricasContato(posts, d.followers_count ?? null) };
+        perfil = { ...perfil, is_professional: true,
+          ...(d.followers_count != null ? { follower_count: d.followers_count } : {}),
+          ...(d.follows_count != null ? { follows_count: d.follows_count } : {}),
+          ...(d.media_count != null ? { media_count: d.media_count } : {}),
+          ...(d.biography ? { biography: d.biography } : {}),
+          ...(d.website ? { website: d.website } : {}) };
       }
     } catch { /* Business Discovery não está disponível para todas as contas. */ }
   }
@@ -100,8 +106,8 @@ export async function perfilContatoDirect(userId: string, referencia: { pageId: 
     } catch { /* Ausência de foto não impede a consulta do perfil. */ }
   }
   const semFoto = { ...perfil, profile_pic: null };
-  const salvar = await chatDb.from("instagram_contact_profiles").upsert({ user_id: userId, ig_id: cred.igId, igsid,
-    dados: semFoto, avatar_path: avatarPath, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
-  if (salvar.error) throw new Error("O perfil ainda precisa ser habilitado no banco externo. Não foi possível guardar a consulta.");
+  await chatDb.from("instagram_contact_profiles").upsert({ user_id: userId, ig_id: cred.igId, igsid,
+    dados: { ...semFoto, resumo_version: 1 }, avatar_path: avatarPath, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
+  // A indisponibilidade do cache não impede mostrar a consulta autorizada pela Meta.
   return { ...semFoto, profile_pic: await avatarAssinado(avatarPath) };
 }
