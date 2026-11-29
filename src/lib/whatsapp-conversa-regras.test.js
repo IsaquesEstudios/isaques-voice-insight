@@ -20,6 +20,12 @@ test("Pendente inclui atendimento humano, não IA ativa", () => {
   expect(correspondeFiltroConversa("pendente", false, false)).toBe(true);
   expect(correspondeFiltroConversa("pendente", true, false)).toBe(false);
 });
+test("Responder exclui conversas finalizadas mesmo sem IA atendendo", () => {
+  expect(correspondeFiltroConversa("pendente", false, false, true)).toBe(false);
+  expect(correspondeFiltroConversa("pendente", true, true, true)).toBe(false);
+  expect(correspondeFiltroConversa("pendente", false, true, false)).toBe(true);
+  expect(correspondeFiltroConversa("todos", false, true, true)).toBe(true);
+});
 test("imagem respeita o limite de 5 MB", () => {
   expect(() => validarArquivoWhatsapp("image", "image/jpeg", 5 * 1024 * 1024)).not.toThrow();
   expect(() => validarArquivoWhatsapp("image", "image/jpeg", 5 * 1024 * 1024 + 1)).toThrow("5 MB");

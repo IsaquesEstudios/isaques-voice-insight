@@ -4,10 +4,10 @@ export type PostContatoInstagram = {
   timestamp?: string; media_type?: string; permalink?: string; media_url?: string; thumbnail_url?: string;
 };
 
-export function correspondeDirect(filtro: FiltroDirect, automatico: boolean, manual: boolean, busca: string, nome: string) {
+export function correspondeDirect(filtro: FiltroDirect, automatico: boolean, manual: boolean, busca: string, nome: string, finalizada = false) {
   const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const ia = automatico && !manual;
-  return (filtro === "todos" || (filtro === "ia" ? ia : !ia)) && normalizar(nome).includes(normalizar(busca.trim()));
+  return (filtro === "todos" || (filtro === "ia" ? ia : !ia && !finalizada)) && normalizar(nome).includes(normalizar(busca.trim()));
 }
 
 export function cachePerfilValido(atualizado: string, agora = Date.now()) {

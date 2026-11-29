@@ -405,6 +405,11 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
       .eq("id", conversa.id)
       .then(({ error }) => error && console.error("limpar dados capturados", error.message));
     void pediuAvaliacao;
+    // O filtro Responder precisa distinguir encerramento de uma pausa manual da IA.
+    await chatDb.from("whatsapp_conversas")
+      .update({ status_atendimento: "encerrado", status_atendimento_em: agora })
+      .eq("id", conversa.id).eq("user_id", context.userId)
+      .then(({ error }) => error && error.code !== "42703" && error.code !== "PGRST204" && console.error("encerrar situacao", error.message));
     return { ok: true as const };
   });
 

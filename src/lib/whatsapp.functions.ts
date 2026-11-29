@@ -1025,6 +1025,7 @@ type ConversaLista = {
   atendente_nome: string | null;
   ultima_direcao?: string | null;
   ultima_tipo?: string | null;
+  status_atendimento?: string | null;
 };
 
 export const listarConversasWhatsapp = createServerFn({ method: "POST" })
@@ -1046,9 +1047,7 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
     // Paginação por cursor: usa o índice (user_id, ultima_em desc) sem OFFSET.
     let consulta = chatDb
       .from("whatsapp_conversas")
-      .select(
-        "id, phone_number_id, contato_wa_id, contato_nome, ultima_mensagem, ultima_em, nao_lidas"
-      )
+      .select("*")
       .eq("user_id", context.userId);
     if (data.numero) consulta = consulta.eq("phone_number_id", data.numero);
     if (data.antes) consulta = consulta.lt("ultima_em", data.antes);
@@ -1107,12 +1106,14 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
         const lote = (linhas ?? []) as Linha[];
         if (!lote.length) { proximo = null; break; }
         const { data: controles, error: erroControles } = await chatDb.from("whatsapp_ai_conversation_controls")
-          .select("conversation_id, manual_takeover").eq("user_id", context.userId).in("conversation_id", lote.map((c) => c.id));
+          .select("*").eq("user_id", context.userId).in("conversation_id", lote.map((c) => c.id));
         if (erroControles) throw new Error("Não foi possível consultar o atendimento das conversas.");
         const manuais = new Map((controles ?? []).map((c) => [c.conversation_id, Boolean(c.manual_takeover)]));
+        const concluidas = new Set((controles ?? []).filter((c) => c.redirecionado_em && c.redirecionado_motivo === "Atendimento concluído (lead qualificado)").map((c) => c.conversation_id));
         for (const c of lote) {
           proximo = c.ultima_em;
-          if (correspondeFiltroConversa(data.filtro as FiltroConversa, comIa.has(c.phone_number_id), manuais.get(c.id) ?? false)) encontrados.push(c);
+          const finalizada = c.status_atendimento === "concluido" || c.status_atendimento === "encerrado" || concluidas.has(c.id);
+          if (correspondeFiltroConversa(data.filtro as FiltroConversa, comIa.has(c.phone_number_id), manuais.get(c.id) ?? false, finalizada)) encontrados.push(c);
           if (encontrados.length === LIMITE_CONVERSAS) break;
         }
         if (encontrados.length === LIMITE_CONVERSAS) break;
@@ -1158,7 +1159,10 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
     );
     return {
       itens: conversations.map((conversation) => ({
-        ...conversation,
+        id: conversation.id, phone_number_id: conversation.phone_number_id,
+        contato_wa_id: conversation.contato_wa_id, contato_nome: conversation.contato_nome,
+        ultima_mensagem: conversation.ultima_mensagem, ultima_em: conversation.ultima_em,
+        nao_lidas: conversation.nao_lidas,
         ultima_direcao: ultimas.get(conversation.id)?.direcao ?? null,
         ultima_tipo: ultimas.get(conversation.id)?.tipo ?? null,
         manual_takeover: manualById.get(conversation.id) ?? false,

@@ -8,6 +8,13 @@ test("busca respeita o filtro exclusivo: IA automática versus atendimento pende
   expect(correspondeDirect("pendente", true, true, "joao", "João Silva")).toBe(true);
   expect(correspondeDirect("todos", false, false, "maria", "João Silva")).toBe(false);
 });
+test("Responder no Direct exclui finalizadas e mantém busca nas conversas abertas sem IA", () => {
+  expect(correspondeDirect("pendente", true, true, "joao", "João Silva", true)).toBe(false);
+  expect(correspondeDirect("pendente", false, false, "joao", "João Silva", true)).toBe(false);
+  expect(correspondeDirect("pendente", true, true, "joao", "João Silva", false)).toBe(true);
+  expect(correspondeDirect("pendente", true, true, "maria", "João Silva", false)).toBe(false);
+  expect(correspondeDirect("todos", false, true, "joao", "João Silva", true)).toBe(true);
+});
 test("cache expira exatamente em 24 horas", () => {
   const t = Date.parse("2026-11-29T12:00:00Z");
   expect(cachePerfilValido("2026-11-28T12:00:01Z", t)).toBe(true);

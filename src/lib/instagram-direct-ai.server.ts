@@ -76,7 +76,7 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           const enviado = await graphDirect<{ message_id: string }>(`/${conta.page_id}/messages`, token, {
             recipient: { id: igsid }, messaging_type: "RESPONSE", message: { text: resposta },
           });
-          await finalizar("sent", enviado.message_id);
+          await finalizar(marc.concluido && !transferir ? "concluded" : "sent", enviado.message_id);
           if (transferir || marc.concluido) await chatDb.from("instagram_direct_controles").upsert({ user_id: userId, ig_id: igId, igsid,
             manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
         } catch { await finalizar("failed"); console.error("instagram direct: falha na resposta automática"); }

@@ -5,7 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Bot, Send, MessageCircle, ArrowLeft, Pin, PinOff, Settings2 } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { Alert, Avatar, Button, Input, Switch } from "@/design-system/the-cozy-codex-533835";
+import { Alert, Avatar, Button, Input } from "@/design-system/the-cozy-codex-533835";
 import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { configuracaoIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
@@ -126,7 +126,7 @@ function DirectPage() {
           <header className="instagram-direct-header">
             {mobile ? <Button variant="ghost" size="icon" onClick={() => setAtivaId("")} aria-label="Voltar às conversas" title="Voltar às conversas"><ArrowLeft /></Button> : null}
             <Button variant="ghost" size="lg" disabled={!ativa.clienteId} onClick={() => setPerfil(ativa)} title="Ver perfil do contato" aria-label={`Ver perfil de ${ativa.nome}`}><span className="instagram-direct-header-person"><Avatar size="sm">{ativa.nome.slice(0, 2).toUpperCase()}</Avatar><span><strong>{ativa.usuario || ativa.nome}</strong></span></span></Button>
-            {config.data?.automatico ? <div className="instagram-direct-header-actions"><label htmlFor="ia-contato-direct">IA automática</label><Switch id="ia-contato-direct" checked={!ativa.manual} disabled={alterando || enviando || !ativa.clienteId} onChange={(e) => alterarAtendimento(!e.target.checked)} /></div> : null}
+            <div className="instagram-direct-header-actions"><Button size="sm" variant={ativa.iaAtiva ? "destructive" : "primary"} disabled={alterando || enviando || !ativa.clienteId || !config.data?.automatico} onClick={() => alterarAtendimento(ativa.iaAtiva)} aria-label={ativa.iaAtiva ? "Desativar atendimento por IA" : "Ativar atendimento por IA"} title={!config.data?.automatico ? "Ative o atendimento automático e selecione uma IA em Configurações." : ativa.iaAtiva ? "Desativar atendimento por IA nesta conversa" : "Ativar atendimento por IA nesta conversa"}><Bot aria-hidden="true" />{alterando ? "Aguarde…" : ativa.iaAtiva ? "IA: OFF" : "IA: ON"}</Button></div>
           </header>
           <div ref={mensagens} className="instagram-direct-messages">{ativa.msgs.map((m, i) => <div key={m.id || i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}><div className="instagram-direct-bubble">{m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}<p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p></div></div>)}</div>
         </> : <div className="instagram-direct-empty">{ig.conexao ? "Selecione uma conversa" : "Instagram não conectado."}</div>}

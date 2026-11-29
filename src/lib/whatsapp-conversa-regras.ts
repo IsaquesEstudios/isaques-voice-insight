@@ -12,9 +12,9 @@ export function mimeArquivoWhatsapp(nome: string, mime: string) {
   return porExtensao[nome.split(".").pop()?.toLowerCase() ?? ""] ?? mime;
 }
 
-export function correspondeFiltroConversa(filtro: FiltroConversa, temIa: boolean, manual: boolean) {
+export function correspondeFiltroConversa(filtro: FiltroConversa, temIa: boolean, manual: boolean, finalizada = false) {
   const iaAtiva = temIa && !manual;
-  return filtro === "todos" || (filtro === "ia" ? iaAtiva : !iaAtiva);
+  return filtro === "todos" || (filtro === "ia" ? iaAtiva : !iaAtiva && !finalizada);
 }
 
 export function validarArquivoWhatsapp(tipo: "image" | "audio" | "document", mime: string, tamanho: number) {

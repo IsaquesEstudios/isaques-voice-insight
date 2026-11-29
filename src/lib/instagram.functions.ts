@@ -126,6 +126,7 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
       return {
         id: c.id,
         clienteId,
+        ultimaClienteEm: ultimaDoCliente?.created_time ?? null,
         nome: clienteUser ?? "Contato",
         usuario: clienteUser ? `@${clienteUser}` : "",
         msgs: (c.messages?.data ?? [])
@@ -142,9 +143,10 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
     const { estadosDirect } = await import("./instagram-direct.server");
     const estado = await estadosDirect(context.userId, data.igId, conversas.map((c) => c.clienteId).filter(Boolean));
     return conversas.map((c) => ({ ...c, manual: estado.manuais.has(c.clienteId),
+      finalizada: Boolean(estado.finalizadas.get(c.clienteId)) && (!c.ultimaClienteEm || Date.parse(c.ultimaClienteEm) <= Date.parse(estado.finalizadas.get(c.clienteId) ?? "")),
       iaAtiva: estado.config.automatico && !estado.manuais.has(c.clienteId),
       msgs: c.msgs.map((m) => ({ ...m, de: estado.respostasIa.has(m.id) ? "ia" as const : m.de })),
-    })).filter((c) => correspondeDirect(entrada.filtro, estado.config.automatico, c.manual, entrada.busca, `${c.nome} ${c.usuario}`));
+    })).filter((c) => correspondeDirect(entrada.filtro, estado.config.automatico, c.manual, entrada.busca, `${c.nome} ${c.usuario}`, c.finalizada));
   });
 
 export const enviarDirectInstagram = createServerFn({ method: "POST" })

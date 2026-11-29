@@ -20,13 +20,17 @@ export async function lerConfiguracaoDirect(userId: string, igId: string) {
 
 export async function estadosDirect(userId: string, igId: string, ids: string[]) {
   const config = await lerConfiguracaoDirect(userId, igId);
-  if (!ids.length) return { config, manuais: new Set<string>(), respostasIa: new Set<string>() };
+  if (!ids.length) return { config, manuais: new Set<string>(), respostasIa: new Set<string>(), finalizadas: new Map<string, string>() };
   const [controles, runs] = await Promise.all([
     chatDb.from("instagram_direct_controles").select("igsid, manual").eq("user_id", userId).eq("ig_id", igId).in("igsid", ids).limit(100),
-    chatDb.from("instagram_direct_ai_runs").select("reply_id").eq("user_id", userId).eq("ig_id", igId).eq("status", "sent").order("created_at", { ascending: false }).limit(200),
+    chatDb.from("instagram_direct_ai_runs").select("igsid, reply_id, status, created_at").eq("user_id", userId).eq("ig_id", igId).in("status", ["sent", "concluded"]).order("created_at", { ascending: false }).limit(200),
   ]);
+  const finalizadas = new Map<string, string>();
+  for (const run of runs.data ?? []) {
+    if (run.status === "concluded" && !finalizadas.has(String(run.igsid))) finalizadas.set(String(run.igsid), String(run.created_at));
+  }
   return { config, manuais: new Set<string>((controles.data ?? []).filter((c) => c.manual).map((c) => String(c.igsid))),
-    respostasIa: new Set<string>((runs.data ?? []).flatMap((r) => r.reply_id ? [String(r.reply_id)] : [])) };
+    finalizadas, respostasIa: new Set<string>((runs.data ?? []).flatMap((r) => r.reply_id ? [String(r.reply_id)] : [])) };
 }
 
 export async function validarContatoDirect(userId: string, referencia: { pageId: string; igId: string }, igsid: string) {

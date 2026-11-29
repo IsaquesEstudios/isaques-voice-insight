@@ -1,5 +1,11 @@
 # Ajustes WhatsApp e atendimento
 
+## Responder e controle de IA no Direct
+- [x] Responder inclui apenas conversas não finalizadas e sem IA atendendo, nas duas redes.
+- [x] Manter o controle de IA visível no Direct, com a configuração global respeitada.
+- [x] 27 testes aprovados e build OK; abertura sem sessão redireciona à entrada sem erros.
+- [ ] Validar filtro e botão em conversas reais — sessão da conta externa indisponível; estado de encerramento do WhatsApp depende da coluna status_atendimento já prevista na migração de recuperação.
+
 ## Redes sociais — menu e faixa superior
 - [x] Reunir WhatsApp e Instagram em Redes sociais, com um item por rede e atalhos internos do Instagram.
 - [x] Colocar os atalhos ao lado da seleção de números ou título, dividindo a faixa igualmente no computador e empilhando no celular.
