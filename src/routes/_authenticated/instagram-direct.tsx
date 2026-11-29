@@ -1,22 +1,20 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
+import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, Send, Instagram, Menu } from "lucide-react";
+import { Bot, Send, MessageCircle, ArrowLeft } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/design-system/the-cozy-codex-533835";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Alert, Avatar, Button, Input } from "@/design-system/the-cozy-codex-533835";
+import "@/components/instagram-direct.css";
 
 export const Route = createFileRoute("/_authenticated/instagram-direct")({
   head: () => ({
     meta: [
-      { title: "Direct do Instagram — Omniasyn" },
+      { title: "Direct — Omniasyn" },
       { name: "description", content: "Atendimento no Direct do Instagram com IA e atendente humano." },
-      { property: "og:title", content: "Direct do Instagram — Omniasyn" },
+      { property: "og:title", content: "Direct — Omniasyn" },
       { property: "og:description", content: "Mensagens do Instagram com IA na Omniasyn." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -91,110 +89,52 @@ function DirectPage() {
 
   return (
     <DashboardShell>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Direct do Instagram</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Responda às mensagens da sua conta do Instagram.
-            </p>
-          </div>
-        </div>
-
-        <BarraConexaoInstagram ig={ig} />
-
-        {ig.conexao && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">As conversas são atualizadas automaticamente a cada 15 segundos.</p>
-            <Button variant="outline" onClick={() => carregar()} disabled={atualizando}>
-              {atualizando ? "Atualizando..." : "Atualizar agora"}
-            </Button>
-          </div>
-        )}
-
-        {ig.conexao && erro && (
-          <Card className="space-y-2 p-4 text-sm" role="alert">
-            <p className="font-medium text-destructive">
-              Não foi possível carregar as mensagens do Instagram.
-            </p>
-            <p role="alert">{erro}</p>
-            <p className="text-muted-foreground">
-              Se o acesso às mensagens estiver desativado: para conseguirmos o acesso às mensagens, acesse o seu perfil no aplicativo do Instagram e toque nas três
-              barras no topo <Menu className="inline h-4 w-4 align-[-2px]" aria-hidden="true" />. Na seção{" "}
-              <span className="font-medium">“Como outras pessoas interagem com você”</span>, toque em{" "}
-              <span className="font-medium">Mensagens e respostas a stories</span> →{" "}
-              <span className="font-medium">Pedidos de contato</span> e ative{" "}
-              <span className="font-medium">Permitir acesso às mensagens</span>.
-            </p>
-          </Card>
-        )}
-
-        {!ativa ? (
-          <Card className="p-6 text-sm text-muted-foreground">
-            {ig.carregando || atualizando ? "Carregando conversas..." : !ig.conexao ? "Instagram não conectado." : "Nenhuma conversa encontrada no Direct."}
-          </Card>
-        ) : (
-        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-          <Card className="p-2">
+      <div className="instagram-direct-page">
+        <h1 className="instagram-direct-title"><MessageCircle aria-hidden="true" />Direct</h1>
+        <div className="instagram-direct-chat grid lg:grid-cols-4">
+          <aside aria-label="Conversas do Instagram" className={`instagram-direct-list lg:col-span-1 ${ativaId ? "hidden lg:block" : ""}`}>
             {conversas.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setAtivaId(c.id)}
-                className={`flex w-full items-center gap-3 rounded-md p-3 text-left ${c.id === ativaId ? "bg-accent" : "hover:bg-muted"}`}
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
-                  <Instagram className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{c.nome}</p>
-                  <p className="truncate text-xs text-muted-foreground">{c.msgs[c.msgs.length - 1]?.texto}</p>
-                </div>
-              </button>
-            ))}
-          </Card>
-
-          <Card className="flex min-h-[520px] flex-col">
-            <div className="flex items-center justify-between border-b p-4">
-              <div>
-                <p className="font-medium text-foreground">{ativa.nome}</p>
-                <p className="text-xs text-muted-foreground">{ativa.usuario}</p>
+              <div key={c.id} className="instagram-direct-list-item">
+                <Button className="w-full" variant={c.id === ativaId ? "secondary" : "ghost"} onClick={() => setAtivaId(c.id)} aria-pressed={c.id === ativaId}>
+                  <span className="instagram-direct-person">
+                    <Avatar size="sm" aria-hidden="true"><MessageCircle /></Avatar>
+                    <span className="instagram-direct-preview">
+                      <p>{c.nome}</p>
+                      <p>{c.msgs[c.msgs.length - 1]?.texto}</p>
+                    </span>
+                  </span>
+                </Button>
               </div>
-
-            </div>
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {ativa.msgs.map((m, i) => (
-                <div key={i} className={`flex ${m.de === "cliente" ? "justify-start" : "justify-end"}`}>
-                  <div
-                    className={`max-w-[70%] rounded-lg px-3 py-2 text-sm ${m.de === "cliente" ? "bg-muted text-foreground" : "bg-primary text-primary-foreground"}`}
-                  >
-                    {m.de === "ia" && (
-                      <span className="mb-1 flex items-center gap-1 text-xs opacity-80">
-                        <Bot className="h-3 w-3" /> Assistente IA
-                      </span>
-                    )}
-                    <p>{m.texto}</p>
-                    <p className="mt-1 text-right text-xs opacity-70">{m.hora}</p>
-                  </div>
+            ))}
+            {conversas.length === 0 ? <p className="instagram-direct-empty" role="status">{ig.carregando || atualizando ? "Carregando conversas…" : !ig.conexao ? "Instagram não conectado." : "Nenhuma conversa encontrada."}</p> : null}
+          </aside>
+          <section aria-label="Mensagens do Direct" className={`instagram-direct-message-pane lg:col-span-3 ${!ativaId && conversas.length > 0 ? "hidden lg:flex" : ""}`}>
+            {ig.aviso || erro ? <div className="instagram-direct-alert"><Alert variant="destructive">{ig.aviso || erro}</Alert></div> : null}
+            {ativa ? (
+              <>
+                <div className="instagram-direct-header">
+                  <div className="lg:hidden"><Button variant="ghost" size="icon" onClick={() => setAtivaId("")} aria-label="Voltar às conversas" title="Voltar às conversas"><ArrowLeft /></Button></div>
+                  <Avatar size="sm" aria-hidden="true"><MessageCircle /></Avatar>
+                  <div><p>{ativa.nome}</p><p>{ativa.usuario}</p></div>
                 </div>
-              ))}
-            </div>
-            <form
-              className="flex gap-2 border-t p-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                enviar();
-              }}
-            >
-              <Label htmlFor="msg-direct" className="sr-only">Mensagem</Label>
-              <Input id="msg-direct" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" />
-              <Button type="submit">
-                <Send className="h-4 w-4" /> Enviar
-              </Button>
-            </form>
-          </Card>
+                <div className="instagram-direct-messages">
+                  {ativa.msgs.map((m, i) => (
+                    <div key={i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}>
+                      <div className="instagram-direct-bubble">
+                        {m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}
+                        <p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <form className="instagram-direct-compose" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+                  <div className="instagram-direct-field"><label htmlFor="msg-direct">Mensagem</label><Input id="msg-direct" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" /></div>
+                  <Button type="submit" size="icon" disabled={!texto.trim() || !ig.conexao} aria-label="Enviar mensagem" title="Enviar mensagem"><Send /></Button>
+                </form>
+              </>
+            ) : <div className="instagram-direct-empty">{ig.carregando || atualizando ? "Carregando mensagens…" : ig.conexao ? "Selecione uma conversa" : "Instagram não conectado."}</div>}
+          </section>
         </div>
-        )}
       </div>
     </DashboardShell>
   );

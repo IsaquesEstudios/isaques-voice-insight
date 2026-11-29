@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
 import { metricasInstagram } from "@/lib/instagram.functions";
 import { createFileRoute } from "@tanstack/react-router";
-import { Eye, Heart, Users, MessageCircle } from "lucide-react";
+import { Eye, Heart, Users, MessageCircle, Instagram } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,10 +12,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 export const Route = createFileRoute("/_authenticated/instagram-metricas")({
   head: () => ({
     meta: [
-      { title: "Métricas do Instagram — Omniasyn" },
-      { name: "description", content: "Alcance, interações e seguidores da sua conta do Instagram." },
-      { property: "og:title", content: "Métricas do Instagram — Omniasyn" },
-      { property: "og:description", content: "Métricas da conta e das publicações do Instagram." },
+      { title: "Configurações do Instagram — Omniasyn" },
+      { name: "description", content: "Conecte sua conta do Instagram e acompanhe alcance, interações e seguidores." },
+      { property: "og:title", content: "Configurações do Instagram — Omniasyn" },
+      { property: "og:description", content: "Conexão da conta e métricas do Instagram na Omniasyn." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -68,9 +68,9 @@ function MetricasPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Métricas do Instagram</h1>
+            <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground"><Instagram aria-hidden="true" />Configurações</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Acompanhe o alcance e as interações da conta e de cada publicação.
+              Instagram
             </p>
           </div>
         </div>

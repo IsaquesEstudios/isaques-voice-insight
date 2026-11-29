@@ -30,7 +30,6 @@ import {
   Mail,
   Instagram,
   MessageSquare,
-  BarChart3,
   Music2,
   Clapperboard,
   Handshake,
@@ -104,8 +103,8 @@ const groups: NavGroup[] = [
   {
     label: "Instagram",
     items: [
-      { title: "Direct do Instagram", url: "/instagram-direct", icon: Instagram },
-      { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
+      { title: "Direct", url: "/instagram-direct", icon: MessageCircle },
+      { title: "Configurações", url: "/instagram-metricas", icon: Instagram },
     ],
   },
   {

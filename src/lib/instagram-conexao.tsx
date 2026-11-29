@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useLocation } from "@tanstack/react-router";
 import { Instagram } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/design-system/the-cozy-codex-533835";
@@ -97,6 +98,8 @@ export function useInstagram() {
 }
 
 export function BarraConexaoInstagram({ ig }: { ig: ReturnType<typeof useInstagram> }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  if (pathname !== "/instagram-metricas") return null;
   return (
     <section className="instagram-conexao" aria-label="Conexão do Instagram">
       <div className="instagram-conexao-identidade">

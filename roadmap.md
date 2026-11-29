@@ -1,5 +1,11 @@
 # Ajustes WhatsApp e atendimento
 
+## Instagram e dashboard — organização
+- [x] Renomear Métricas para Configurações e concentrar ali a conexão do Instagram.
+- [x] Renomear Direct, trocar ícones e ampliar o chat sem controles de conexão/atualização.
+- [x] Distribuir a atividade recente até o fim do card; quatro testes do Instagram aprovados e entrada conferida em computador/celular.
+- [ ] Conferir o chat e o dashboard com dados reais — acesso à sessão externa do proprietário indisponível neste teste.
+
 ## Conversas e Instagram — novembro
 - [x] Implementar remoção de notificações ao abrir a conversa, inclusive pelo aviso; teste de leitura e recuperação aprovado.
 - [x] Explicar falhas de anexos em popup, inclusive recusa posterior da Meta, e validar limites e formatos.
