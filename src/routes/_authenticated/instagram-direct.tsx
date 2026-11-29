@@ -122,7 +122,7 @@ function DirectPage() {
         </div>
         <div className="instagram-direct-contact-list">{conversas.map((c) => <div key={c.id} className="instagram-direct-list-item" onContextMenu={(e) => { e.preventDefault(); setMenu(c.id); }}>
           <Button className="instagram-direct-contact-button" size="lg" variant={c.id === ativaId ? "secondary" : "ghost"} onClick={() => { setAtivaId(c.id); setMenu(null); setTexto(""); }} aria-pressed={c.id === ativaId} onKeyDown={(e) => { if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); setMenu(c.id); } }}>
-            <span className="instagram-direct-preview"><span className="instagram-direct-contact-name">{fixadas.includes(c.id) ? <Pin aria-label="Conversa fixada" /> : null}{c.nome}</span><span className="instagram-direct-contact-preview">{c.msgs.at(-1)?.texto ?? c.usuario}</span><span className="instagram-direct-contact-meta"><span>{c.usuario}</span><time>{c.msgs.at(-1)?.hora}</time></span></span>
+            <span className="instagram-direct-preview"><span className="instagram-direct-contact-name">{fixadas.includes(c.id) ? <Pin aria-label="Conversa fixada" /> : null}{c.usuario || c.nome}</span><span className="instagram-direct-contact-preview">{c.msgs.at(-1)?.texto ?? c.usuario}</span><span className="instagram-direct-contact-meta"><time>{c.msgs.at(-1)?.hora}</time></span></span>
           </Button>
           {menu === c.id ? <div role="menu" className="instagram-direct-context-menu"><Button className="w-full" variant="secondary" size="sm" role="menuitem" onClick={() => fixar(c.id)}>{fixadas.includes(c.id) ? <PinOff /> : <Pin />}{fixadas.includes(c.id) ? "Desafixar conversa" : "Fixar conversa"}</Button></div> : null}
         </div>)}
@@ -134,7 +134,7 @@ function DirectPage() {
         {ativa ? <>
           <header className="instagram-direct-header">
             {mobile ? <Button variant="ghost" size="icon" onClick={() => setAtivaId("")} aria-label="Voltar às conversas" title="Voltar às conversas"><ArrowLeft /></Button> : null}
-            <Button variant="ghost" size="lg" disabled={!ativa.clienteId} onClick={() => setPerfil(ativa)} title="Ver perfil do contato" aria-label={`Ver perfil de ${ativa.nome}`}><span className="instagram-direct-header-person"><Avatar size="sm">{ativa.nome.slice(0, 2).toUpperCase()}</Avatar><span><strong>{ativa.nome}</strong><small>{ativa.usuario}</small></span></span></Button>
+            <Button variant="ghost" size="lg" disabled={!ativa.clienteId} onClick={() => setPerfil(ativa)} title="Ver perfil do contato" aria-label={`Ver perfil de ${ativa.nome}`}><span className="instagram-direct-header-person"><Avatar size="sm">{ativa.nome.slice(0, 2).toUpperCase()}</Avatar><span><strong>{ativa.usuario || ativa.nome}</strong></span></span></Button>
             {config.data?.automatico ? <div className="instagram-direct-header-actions"><label htmlFor="ia-contato-direct">IA automática</label><Switch id="ia-contato-direct" checked={!ativa.manual} disabled={alterando || enviando || !ativa.clienteId} onChange={(e) => alterarAtendimento(!e.target.checked)} /></div> : null}
           </header>
           <div ref={mensagens} className="instagram-direct-messages">{ativa.msgs.map((m, i) => <div key={m.id || i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}><div className="instagram-direct-bubble">{m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}<p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p></div></div>)}</div>

@@ -9,6 +9,7 @@ import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import { somMensagensAtivo } from "@/lib/preferencias-notificacao";
 import type { LucideIcon } from "lucide-react";
+import { WhatsappIcon } from "@/components/whatsapp/whatsapp-navegacao";
 import {
   Contact,
   LayoutDashboard,
@@ -18,11 +19,9 @@ import {
   Megaphone,
   Video,
   Settings,
-  Hash,
   MessageCircle,
   Users,
   KeyRound,
-  FileText,
   Send,
   Gift,
   CalendarDays,
@@ -57,7 +56,7 @@ import { podeAcessar } from "@/lib/equipe";
 type NavItem = {
   title: string;
   url: string;
-  icon: LucideIcon;
+  icon: LucideIcon | typeof WhatsappIcon;
   activePaths?: string[];
 };
 
@@ -94,10 +93,12 @@ const groups: NavGroup[] = [
   {
     label: "WhatsApp",
     items: [
-      { title: "Números de WhatsApp", url: "/whatsapp-numeros", icon: Hash },
-      { title: "Templates", url: "/whatsapp-templates", icon: FileText },
-      { title: "Disparos", url: "/whatsapp-disparos", icon: Send },
-      { title: "WhatsApp", url: "/whatsapp", icon: MessageCircle },
+      {
+        title: "WhatsApp",
+        url: "/whatsapp",
+        icon: WhatsappIcon,
+        activePaths: ["/whatsapp", "/whatsapp-numeros", "/whatsapp-templates", "/whatsapp-disparos"],
+      },
     ],
   },
   {

@@ -115,9 +115,10 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
       const ultimaDoCliente = (c.messages?.data ?? [])
         .filter((m) => m.from?.id && !ehMinha(m.from.id, m.from.username))
         .sort((a, b) => Date.parse(b.created_time) - Date.parse(a.created_time))[0];
-      const clienteId = ultimaDoCliente?.from?.id ?? "";
+      const participante = (c.participants?.data ?? []).find((p) => !ehMinha(p.id, p.username));
+      const clienteId = participante?.id ?? ultimaDoCliente?.from?.id ?? "";
       const cliente = c.participants?.data.find((p) => p.id === clienteId);
-      const clienteUser = ultimaDoCliente?.from?.username ?? cliente?.username;
+      const clienteUser = cliente?.username ?? ultimaDoCliente?.from?.username;
       return {
         id: c.id,
         clienteId,

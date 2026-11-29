@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsappNavegacao } from "@/components/whatsapp/whatsapp-navegacao";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, FileText, Info, Loader2, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
@@ -223,6 +224,7 @@ function TemplatesPage() {
   return (
     <DashboardShell>
       <div className="space-y-6">
+        <WhatsappNavegacao />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">Templates</h1>

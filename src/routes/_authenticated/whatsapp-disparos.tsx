@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsappNavegacao } from "@/components/whatsapp/whatsapp-navegacao";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
@@ -464,6 +465,7 @@ function DisparosPage() {
   return (
     <DashboardShell>
       <div className="space-y-6">
+        <WhatsappNavegacao />
         <div>
           <h1 className="text-2xl font-semibold">Disparos</h1>
           <p className="text-sm text-muted-foreground">

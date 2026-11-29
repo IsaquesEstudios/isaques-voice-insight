@@ -32,8 +32,9 @@ export async function estadosDirect(userId: string, igId: string, ids: string[])
 export async function validarContatoDirect(userId: string, referencia: { pageId: string; igId: string }, igsid: string) {
   const cred = await obterCredencialInstagram(userId, referencia);
   // Não aceita um IGSID arbitrário: ele deve participar de uma conversa da conta vinculada.
+  // O Instagram não aceita o filtro user_id; percorre as conversas da conta vinculada.
   const r = await graphDirect<{ data: { id: string; participants?: { data: { id: string }[] } }[] }>(
-    `/${cred.pageId}/conversations?platform=instagram&user_id=${encodeURIComponent(igsid)}&fields=participants{id}&limit=20`, cred.token);
+    `/${cred.pageId}/conversations?platform=instagram&fields=participants{id}&limit=100`, cred.token);
   if (!r.data.some((c) => c.participants?.data.some((p) => p.id === igsid))) throw new Error("Este contato não pertence ao Direct da conta conectada.");
   return cred;
 }
@@ -57,19 +58,14 @@ export async function perfilContatoDirect(userId: string, referencia: { pageId: 
   if (!force && cache.data && dadosCache?.resumo_version === 1 && cachePerfilValido(String(cache.data.updated_at))) {
     return { ...(cache.data.dados as PerfilContatoInstagram), profile_pic: await avatarAssinado(cache.data.avatar_path ? String(cache.data.avatar_path) : null) };
   }
-  let basico: PerfilContatoInstagram;
-  try {
-    basico = await graphDirect<PerfilContatoInstagram>(`/${igsid}?fields=name,username,profile_pic,follower_count,is_verified_user,is_user_follow_business,is_business_follow_user`, cred.token);
-  } catch {
-    // Um campo opcional recusado não deve ocultar os dados básicos disponíveis.
-    basico = await graphDirect<PerfilContatoInstagram>(`/${igsid}?fields=name,username,profile_pic`, cred.token);
-    const campos = ["follower_count", "is_verified_user", "is_user_follow_business", "is_business_follow_user"] as const;
-    const extras = await Promise.all(campos.map(async (campo) => {
-      try { return await graphDirect<Partial<PerfilContatoInstagram>>(`/${igsid}?fields=${campo}`, cred.token); }
-      catch { return {}; }
-    }));
-    basico = Object.assign(basico, ...extras);
-  }
+  // Campos básicos suportados pelo IGSID; os opcionais são consultados um a um com fallback.
+  let basico = await graphDirect<PerfilContatoInstagram>(`/${igsid}?fields=name,username,profile_pic`, cred.token);
+  const campos = ["is_user_follow_business", "is_business_follow_user", "follower_count", "is_verified_user"] as const;
+  const extras = await Promise.all(campos.map(async (campo) => {
+    try { return await graphDirect<Partial<PerfilContatoInstagram>>(`/${igsid}?fields=${campo}`, cred.token); }
+    catch { return {}; }
+  }));
+  basico = Object.assign(basico, ...extras);
   let perfil: PerfilContatoInstagram = { ...basico, status: "available" };
   if (basico.username && /^[a-zA-Z0-9._]+$/.test(basico.username)) {
     try {
@@ -109,5 +105,6 @@ export async function perfilContatoDirect(userId: string, referencia: { pageId: 
   await chatDb.from("instagram_contact_profiles").upsert({ user_id: userId, ig_id: cred.igId, igsid,
     dados: { ...semFoto, resumo_version: 1 }, avatar_path: avatarPath, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
   // A indisponibilidade do cache não impede mostrar a consulta autorizada pela Meta.
-  return { ...semFoto, profile_pic: await avatarAssinado(avatarPath) };
+  // Sem cópia interna, usa a foto entregue pela Meta.
+  return { ...semFoto, profile_pic: (await avatarAssinado(avatarPath)) ?? basico.profile_pic ?? null };
 }
