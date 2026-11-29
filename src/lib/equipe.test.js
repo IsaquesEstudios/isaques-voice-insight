@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { PAGINAS_EQUIPE, SECOES_EQUIPE, podeAcessar } from "./equipe";
 
+it("Instagram preserva permissões antigas de Direct e Métricas", () => {
+  expect(podeAcessar("/instagram-direct", { isOwner: false, permissoes: ["embreve.direct"] })).toBe(true);
+  expect(podeAcessar("/instagram-metricas", { isOwner: false, permissoes: ["embreve.metricas"] })).toBe(true);
+  expect(podeAcessar("/instagram-direct", { isOwner: false, permissoes: [] })).toBe(false);
+});
+
 // A reunião em vídeo voltou ao menu, agora dentro da seção "Em breve".
 describe("reunião em vídeo no menu", () => {
   it("fica na seção Em breve e não mais em Gestão", () => {

@@ -22,7 +22,7 @@ export const avisosRecuperacao = createServerFn({ method: "POST" })
       .limit(20);
     const ids = ((alertas ?? []) as { conversation_id: string }[]).map((a) => a.conversation_id);
     const { data: convs } = ids.length
-      ? await chatDb.from("whatsapp_conversas").select("id, contato_nome, contato_wa_id").in("id", ids)
+      ? await chatDb.from("whatsapp_conversas").select("id, contato_nome, contato_wa_id").in("id", ids).eq("user_id", context.userId).gt("nao_lidas", 0)
       : { data: [] };
     const porId = new Map(((convs ?? []) as { id: string; contato_nome: string | null; contato_wa_id: string }[]).map((c) => [c.id, c]));
 
@@ -34,9 +34,9 @@ export const avisosRecuperacao = createServerFn({ method: "POST" })
 
     return {
       recuperadasHoje: rec.error ? 0 : (rec.count ?? 0),
-      falhas: ((alertas ?? []) as { inbound_message_id: string; conversation_id: string }[]).map((a) => {
+      falhas: ((alertas ?? []) as { inbound_message_id: string; conversation_id: string }[]).filter((a) => porId.has(a.conversation_id)).map((a) => {
         const c = porId.get(a.conversation_id);
-        return { id: a.inbound_message_id, nome: c?.contato_nome ?? "Cliente", telefone: c?.contato_wa_id ?? "" };
+        return { id: a.inbound_message_id, conversaId: a.conversation_id, nome: c?.contato_nome ?? "Cliente", telefone: c?.contato_wa_id ?? "" };
       }),
     };
   });

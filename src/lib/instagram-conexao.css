@@ -1,0 +1,6 @@
+.instagram-conexao { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.instagram-conexao-identidade { display: flex; align-items: center; gap: var(--space-3); }
+.instagram-conexao-icone { width: var(--space-5); height: var(--space-5); }
+.instagram-conexao-identidade > svg { color: var(--primary); }
+.instagram-conexao-titulo { font-weight: var(--weight-medium); color: var(--foreground); }
+.instagram-conexao-aviso { color: var(--warning); font-size: var(--text-sm); }

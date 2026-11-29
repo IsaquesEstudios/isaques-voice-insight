@@ -7,7 +7,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Heart, Users, MessageCircle } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/instagram-metricas")({
@@ -24,19 +23,13 @@ export const Route = createFileRoute("/_authenticated/instagram-metricas")({
   component: MetricasPage,
 });
 
-// Valores ilustrativos até a conta do Instagram ser conectada.
 const RESUMO = [
-  { nome: "Alcance (7 dias)", valor: "12.480", icon: Eye },
-  { nome: "Interações", valor: "1.326", icon: Heart },
-  { nome: "Seguidores", valor: "3.904", icon: Users },
-  { nome: "Comentários", valor: "214", icon: MessageCircle },
+  { nome: "Alcance (7 dias)", valor: "—", icon: Eye },
+  { nome: "Interações", valor: "—", icon: Heart },
+  { nome: "Seguidores", valor: "—", icon: Users },
+  { nome: "Comentários", valor: "—", icon: MessageCircle },
 ];
-
-const POSTS = [
-  { titulo: "Lançamento da nova coleção", tipo: "Reels", alcance: "5.210", interacoes: "640" },
-  { titulo: "Dicas da semana", tipo: "Carrossel", alcance: "3.870", interacoes: "412" },
-  { titulo: "Bastidores do atendimento", tipo: "Foto", alcance: "2.140", interacoes: "198" },
-];
+const POSTS: { titulo: string; tipo: string; alcance: string; interacoes: string }[] = [];
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 
@@ -52,8 +45,12 @@ function MetricasPage() {
       setPosts(POSTS);
       return;
     }
+    let ativo = true;
+    setResumo(RESUMO);
+    setPosts([]);
     carregar({ data: ig.conexao })
       .then((m) => {
+        if (!ativo) return;
         setResumo([
           { ...RESUMO[0], valor: m.alcance === null ? "—" : fmt(m.alcance) },
           { ...RESUMO[1], nome: "Interações (últimos posts)", valor: fmt(m.interacoes) },
@@ -62,7 +59,8 @@ function MetricasPage() {
         ]);
         setPosts(m.posts.map((p) => ({ titulo: p.titulo, tipo: p.tipo, alcance: fmt(p.likes), interacoes: fmt(p.likes + p.comentarios) })));
       })
-      .catch((e) => toast.error(e instanceof Error ? e.message : "Falha ao carregar métricas."));
+      .catch((e) => { if (ativo) toast.error(e instanceof Error ? e.message : "Falha ao carregar métricas."); });
+    return () => { ativo = false; };
   }, [ig.conexao]);
 
   return (
@@ -75,7 +73,6 @@ function MetricasPage() {
               Acompanhe o alcance e as interações da conta e de cada publicação.
             </p>
           </div>
-          <Badge variant="secondary">Em breve</Badge>
         </div>
 
         <BarraConexaoInstagram ig={ig} />
@@ -101,11 +98,12 @@ function MetricasPage() {
               <TableRow>
                 <TableHead>Publicação</TableHead>
                 <TableHead>Tipo</TableHead>
-                <TableHead className="text-right">{ig.conexao ? "Curtidas" : "Alcance"}</TableHead>
+                <TableHead className="text-right">Curtidas</TableHead>
                 <TableHead className="text-right">Interações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
+              {posts.length === 0 ? <TableRow><TableCell colSpan={4}>{ig.conexao ? "Nenhuma publicação carregada." : "Instagram não conectado."}</TableCell></TableRow> : null}
               {posts.map((p, i) => (
                 <TableRow key={`${p.titulo}-${i}`}>
                   <TableCell>{p.titulo}</TableCell>

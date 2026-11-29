@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Instagram } from "lucide-react";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/the-cozy-codex-533835";
 import { obterConfigWhatsapp } from "@/lib/whatsapp.functions";
-import { conectarInstagram } from "@/lib/instagram.functions";
+import { conectarInstagram, statusConexaoInstagram, desconectarInstagram } from "@/lib/instagram.functions";
+import "@/lib/instagram-conexao.css";
 
-export type ConexaoInstagram = { token: string; pageId: string; igId: string; username: string };
+export type ConexaoInstagram = { pageId: string; igId: string; username: string };
 const CHAVE = "omniasyn_instagram";
 const ESCOPOS =
   "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_content_publish,instagram_manage_insights,pages_show_list,pages_read_engagement,pages_manage_metadata,pages_messaging,business_management";
@@ -26,8 +26,9 @@ function sdk(appId: string) {
       return resolve(w.FB);
     }
     w.fbAsyncInit = () => {
-      w.FB!.init({ appId, cookie: true, xfbml: false, version: "v26.0" });
-      resolve(w.FB!);
+      if (!w.FB) return;
+      w.FB.init({ appId, cookie: true, xfbml: false, version: "v26.0" });
+      resolve(w.FB);
     };
     if (!document.getElementById("facebook-jssdk")) {
       const s = document.createElement("script");
@@ -42,18 +43,18 @@ function sdk(appId: string) {
 }
 
 export function useInstagram() {
-  const [conexao, setConexao] = useState<ConexaoInstagram | null>(null);
+  const queryClient = useQueryClient();
   const [carregando, setCarregando] = useState(false);
   const config = useServerFn(obterConfigWhatsapp);
   const conectarFn = useServerFn(conectarInstagram);
+  const statusFn = useServerFn(statusConexaoInstagram);
+  const desconectarFn = useServerFn(desconectarInstagram);
+  const consulta = useQuery({ queryKey: ["instagram-conexao"], queryFn: () => statusFn(), staleTime: 60_000 });
+  const conexao = consulta.data?.conexao ?? null;
 
   useEffect(() => {
-    try {
-      const v = localStorage.getItem(CHAVE);
-      if (v) setConexao(JSON.parse(v));
-    } catch {
-      /* ignora */
-    }
+    // Credenciais antigas do navegador não são mais usadas nem compartilhadas entre contas.
+    localStorage.removeItem(CHAVE);
   }, []);
 
   async function conectar() {
@@ -70,8 +71,8 @@ export function useInstagram() {
         }),
       );
       const c = await conectarFn({ data: { accessToken } });
-      localStorage.setItem(CHAVE, JSON.stringify(c));
-      setConexao(c);
+      queryClient.setQueryData(["instagram-conexao"], { conexao: c, aviso: null });
+      await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
       toast.success(`Instagram @${c.username} conectado.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível conectar.");
@@ -80,36 +81,40 @@ export function useInstagram() {
     }
   }
 
-  function desconectar() {
-    localStorage.removeItem(CHAVE);
-    setConexao(null);
+  async function desconectar() {
+    setCarregando(true);
+    try {
+      await desconectarFn();
+      queryClient.setQueryData(["instagram-conexao"], { conexao: null, aviso: null });
+      await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível desconectar.");
+    } finally { setCarregando(false); }
   }
 
-  return { conexao, conectar, desconectar, carregando };
+  return { conexao, conectar, desconectar, carregando: carregando || consulta.isLoading,
+    aviso: consulta.isError ? "Não foi possível consultar sua conexão do Instagram. Tente novamente." : consulta.data?.aviso ?? null };
 }
 
 export function BarraConexaoInstagram({ ig }: { ig: ReturnType<typeof useInstagram> }) {
   return (
-    <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-      <div className="flex items-center gap-3">
-        <Instagram className="h-5 w-5 text-primary" />
+    <section className="instagram-conexao" aria-label="Conexão do Instagram">
+      <div className="instagram-conexao-identidade">
+        <Instagram className="instagram-conexao-icone" />
         <div>
-          <p className="font-medium text-foreground">
-            {ig.conexao ? `Conectado como @${ig.conexao.username}` : "Instagram não conectado"}
+          <p className="instagram-conexao-titulo">
+            {ig.conexao ? `Conectado como @${ig.conexao.username}` : ig.carregando ? "Consultando conexão..." : "Instagram não conectado"}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {ig.conexao ? "Exibindo dados reais da conta." : "Exibindo dados de demonstração."}
-          </p>
+          {ig.aviso ? <p className="instagram-conexao-aviso" role="alert">{ig.aviso}</p> : null}
         </div>
-        <Badge variant={ig.conexao ? "default" : "secondary"}>{ig.conexao ? "Dados reais" : "Demonstração"}</Badge>
       </div>
       {ig.conexao ? (
-        <Button variant="outline" onClick={ig.desconectar}>Desconectar</Button>
+        <Button variant="outline" onClick={ig.desconectar} disabled={ig.carregando}>Desconectar</Button>
       ) : (
         <Button onClick={ig.conectar} disabled={ig.carregando}>
-          <Instagram className="h-4 w-4" /> {ig.carregando ? "Conectando..." : "Conectar Instagram"}
+          <Instagram className="instagram-conexao-icone" /> {ig.carregando ? "Conectando..." : "Conectar Instagram"}
         </Button>
       )}
-    </Card>
+    </section>
   );
 }

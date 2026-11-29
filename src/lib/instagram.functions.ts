@@ -18,10 +18,10 @@ async function graph<T>(path: string, token: string, init?: { method?: string; b
   return json;
 }
 
-type Conn = { token: string; pageId: string; igId: string };
+type Conn = { pageId: string; igId: string };
 function validaConn(i: unknown): Conn {
   const c = i as Conn;
-  if (!c?.token || !c.pageId || !c.igId) throw new Error("Conecte o Instagram novamente.");
+  if (!c?.pageId || !c.igId) throw new Error("Conecte o Instagram novamente.");
   return c;
 }
 
@@ -31,7 +31,7 @@ export const conectarInstagram = createServerFn({ method: "POST" })
     if (!i?.accessToken) throw new Error("Login da Meta não concluído.");
     return i;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const appId = process.env["META_APP_ID"];
     const appSecret = process.env["META_APP_SECRET"];
     if (!appId || !appSecret) throw new Error("A integração com a Meta não está configurada.");
@@ -46,18 +46,43 @@ export const conectarInstagram = createServerFn({ method: "POST" })
     if (!pg?.instagram_business_account) {
       throw new Error("Nenhuma conta comercial do Instagram vinculada a uma Página foi encontrada.");
     }
-    return {
-      token: pg.access_token,
-      pageId: pg.id,
-      igId: pg.instagram_business_account.id,
-      username: pg.instagram_business_account.username ?? pg.name,
-    };
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { encryptApiKey } = await import("@/lib/whatsapp-ai.server");
+    const conexao = { pageId: pg.id, igId: pg.instagram_business_account.id,
+      username: pg.instagram_business_account.username ?? pg.name };
+    const { error } = await chatDb.from("instagram_conexoes").upsert({
+      user_id: context.userId, page_id: conexao.pageId, ig_id: conexao.igId,
+      username: conexao.username, token_ciphertext: await encryptApiKey(pg.access_token), updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" });
+    if (error) throw new Error("Não foi possível salvar o Instagram na sua conta. A tabela de conexões precisa estar configurada no banco externo.");
+    return conexao;
+  });
+
+export const statusConexaoInstagram = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data, error } = await chatDb.from("instagram_conexoes").select("page_id, ig_id, username")
+      .eq("user_id", context.userId).maybeSingle();
+    if (error) return { conexao: null, aviso: "A conexão permanente do Instagram ainda não foi habilitada no banco externo." };
+    return { conexao: data ? { pageId: String(data.page_id), igId: String(data.ig_id), username: String(data.username) } : null, aviso: null };
+  });
+
+export const desconectarInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { error } = await chatDb.from("instagram_conexoes").delete().eq("user_id", context.userId);
+    if (error) throw new Error("Não foi possível desvincular o Instagram. Tente novamente.");
+    return { ok: true };
   });
 
 export const listarDirectInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(validaConn)
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     // Nome de usuário da própria conta: na conversa a empresa pode aparecer com outro ID.
     const perfil = await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token);
     const meuUser = perfil.username?.toLowerCase();
@@ -113,7 +138,9 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
     if (!i.recipientId && !i.commentId) throw new Error("Destinatário ausente.");
     return i;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     await graph(`/${data.pageId}/messages`, data.token, {
       method: "POST",
       body: {
@@ -128,7 +155,9 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
 export const listarComentariosInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(validaConn)
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     const r = await graph<{
       data: { id: string; caption?: string; comments?: { data: { id: string; text: string; username?: string }[] } }[];
     }>(`/${data.igId}/media?fields=caption,comments.limit(20){id,text,username}&limit=10`, data.token);
@@ -149,7 +178,9 @@ export const responderComentarioInstagram = createServerFn({ method: "POST" })
     if (!i.commentId || !i.texto?.trim()) throw new Error("Escreva a resposta.");
     return i;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     await graph(`/${data.commentId}/replies`, data.token, { method: "POST", body: { message: data.texto.trim() } });
     return { ok: true };
   });
@@ -157,7 +188,9 @@ export const responderComentarioInstagram = createServerFn({ method: "POST" })
 export const metricasInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(validaConn)
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     const perfil = await graph<{ followers_count?: number }>(`/${data.igId}?fields=followers_count`, data.token);
     const media = await graph<{
       data: { id: string; caption?: string; media_type?: string; like_count?: number; comments_count?: number }[];
@@ -199,7 +232,9 @@ export const criarPublicacaoInstagram = createServerFn({ method: "POST" })
     if (i.tipo !== "IMAGE" && i.tipo !== "REELS") throw new Error("Tipo de publicação inválido.");
     return i;
   })
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     let url = data.url ?? "";
     if (data.arquivo) {
       if (!data.arquivo.startsWith(`${context.userId}/`)) throw new Error("Arquivo inválido.");
@@ -225,7 +260,9 @@ export const statusPublicacaoInstagram = createServerFn({ method: "POST" })
     if (!i.containerId) throw new Error("Publicação não encontrada.");
     return i;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     const r = await graph<{ status_code?: string; status?: string }>(
       `/${data.containerId}?fields=status_code,status`,
       data.token,
@@ -240,7 +277,9 @@ export const publicarInstagram = createServerFn({ method: "POST" })
     if (!i.containerId) throw new Error("Publicação não encontrada.");
     return i;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data: entrada, context }) => {
+    const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
+    const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     const r = await graph<{ id: string }>(`/${data.igId}/media_publish`, data.token, {
       method: "POST",
       body: { creation_id: data.containerId },

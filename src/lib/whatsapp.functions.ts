@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { correspondeFiltroConversa, validarArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
+import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
 
 // CONNECTED é o status operacional; VERIFIED sozinho confirma apenas a propriedade.
 function numeroAtivo(n: { code_verification_status?: string; status?: string; platform_type?: string }) {
@@ -1028,7 +1030,8 @@ type ConversaLista = {
 export const listarConversasWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { antes?: string | null; numero?: string | null; busca?: string | null; tagId?: string | null; conversaIds?: string[] | null } | undefined) => ({
+    (input: { antes?: string | null; numero?: string | null; busca?: string | null; tagId?: string | null; conversaIds?: string[] | null; filtro?: FiltroConversa } | undefined) => ({
+      filtro: input?.filtro === "ia" || input?.filtro === "pendente" ? input.filtro : "todos",
       antes: typeof input?.antes === "string" ? input.antes : null,
       numero: typeof input?.numero === "string" ? input.numero : null,
       busca: typeof input?.busca === "string" ? input.busca.slice(0, 60) : null,
@@ -1085,16 +1088,43 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
       if (idsPorTag.length) filtros.push(`id.in.(${idsPorTag.join(",")})`);
       consulta = consulta.or(filtros.join(","));
     }
-    const { data: linhas, error } = await consulta
+    let { data: linhas, error } = await consulta
       .order("ultima_em", { ascending: false })
       .limit(LIMITE_CONVERSAS);
     if (error) {
       if (tabelaAusente(error)) return { itens: [], proximo: null };
       throw new Error(error.message);
     }
-    const conversations = (linhas ?? []) as Omit<ConversaLista, "manual_takeover" | "atendente_nome">[];
+    type Linha = Omit<ConversaLista, "manual_takeover" | "atendente_nome">;
+    let proximo = linhas?.length === LIMITE_CONVERSAS ? (linhas[linhas.length - 1]?.ultima_em as string | undefined) ?? null : null;
+    if (data.filtro !== "todos") {
+      const { data: numerosIa, error: erroNumeros } = await chatDb.from("whatsapp_numeros")
+        .select("phone_number_id, whatsapp_ai_agent_id").eq("user_id", context.userId).limit(500);
+      if (erroNumeros) throw new Error("Não foi possível consultar o atendimento dos números.");
+      const comIa = new Set((numerosIa ?? []).filter((n) => n.whatsapp_ai_agent_id).map((n) => n.phone_number_id));
+      const encontrados: Linha[] = [];
+      for (let rodada = 0; rodada < 20; rodada++) {
+        const lote = (linhas ?? []) as Linha[];
+        if (!lote.length) { proximo = null; break; }
+        const { data: controles, error: erroControles } = await chatDb.from("whatsapp_ai_conversation_controls")
+          .select("conversation_id, manual_takeover").eq("user_id", context.userId).in("conversation_id", lote.map((c) => c.id));
+        if (erroControles) throw new Error("Não foi possível consultar o atendimento das conversas.");
+        const manuais = new Map((controles ?? []).map((c) => [c.conversation_id, Boolean(c.manual_takeover)]));
+        for (const c of lote) {
+          proximo = c.ultima_em;
+          if (correspondeFiltroConversa(data.filtro as FiltroConversa, comIa.has(c.phone_number_id), manuais.get(c.id) ?? false)) encontrados.push(c);
+          if (encontrados.length === LIMITE_CONVERSAS) break;
+        }
+        if (encontrados.length === LIMITE_CONVERSAS) break;
+        if (lote.length < LIMITE_CONVERSAS) { proximo = null; break; }
+        ({ data: linhas, error } = await consulta.lt("ultima_em", proximo).order("ultima_em", { ascending: false }).limit(LIMITE_CONVERSAS));
+        if (error) throw new Error("Não foi possível carregar as conversas filtradas.");
+      }
+      linhas = encontrados;
+    }
+    const conversations = (linhas ?? []) as Linha[];
     const ids = conversations.map((conversation) => conversation.id);
-    if (ids.length === 0) return { itens: [], proximo: null };
+    if (ids.length === 0) return { itens: [], proximo };
     const { data: controls } = await chatDb
       .from("whatsapp_ai_conversation_controls")
       .select("*")
@@ -1134,10 +1164,7 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
         manual_takeover: manualById.get(conversation.id) ?? false,
         atendente_nome: atendenteById.get(conversation.id) ?? null,
       })),
-      proximo:
-        conversations.length === LIMITE_CONVERSAS
-          ? conversations[conversations.length - 1].ultima_em
-          : null,
+      proximo,
     };
   });
 
@@ -1422,9 +1449,7 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { conversa, token, chatDb } = await dadosDaConversa(data.conversaId, context.userId);
     const bytes = base64ParaBytes(data.dadosBase64);
-    if (bytes.byteLength > 16 * 1024 * 1024) {
-      throw new Error("O arquivo passa do limite de 16 MB do WhatsApp.");
-    }
+    validarArquivoWhatsapp(data.tipo, data.mimeType, bytes.byteLength);
 
     const form = new FormData();
     form.append("messaging_product", "whatsapp");
@@ -1445,7 +1470,9 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
       error?: { message?: string; code?: number };
     };
     if (!uploadRes.ok || !uploadJson.id) {
-      throw new Error(uploadJson.error?.message ?? "A Meta recusou o envio do arquivo.");
+      const codigo = uploadJson.error?.code;
+      if (codigo === 190) throw new Error("A autorização da Meta expirou. Reconecte o número do WhatsApp e tente novamente.");
+      throw new Error(`A Meta recusou o arquivo${codigo ? ` (código ${codigo})` : ""}. Verifique o formato e o tamanho do arquivo; áudios OGG precisam usar codec Opus.`);
     }
 
     const legenda = data.legenda?.trim() || null;
@@ -1469,7 +1496,9 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
     };
     if (!envioRes.ok) {
       const codigo = envioJson.error?.code ? ` (código ${envioJson.error.code})` : "";
-      throw new Error(`${envioJson.error?.message ?? "A Meta recusou o envio."}${codigo}`);
+      if (envioJson.error?.code === 131047) throw new Error("A janela de 24 horas do WhatsApp expirou. Envie um template aprovado antes de enviar arquivos.");
+      if (envioJson.error?.code === 190) throw new Error("A autorização da Meta expirou. Reconecte o número do WhatsApp.");
+      throw new Error(envioJson.error?.code ? `O arquivo foi ${motivoFalhaWhatsapp(`failed:${envioJson.error.code}`)}.` : `A Meta recusou o envio do arquivo${codigo}. Tente novamente.`);
     }
 
     const resumo =
@@ -1487,17 +1516,16 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
       criado_em: agora,
     };
 
-    const { error: insertError } = await chatDb.from("whatsapp_mensagens").insert({
+    let { data: mensagemSalva, error: insertError } = await chatDb.from("whatsapp_mensagens").insert({
       ...base,
       media_id: uploadJson.id,
       media_mime: data.mimeType,
       media_nome: data.nomeArquivo,
-    });
+    }).select("id").single();
     if (insertError && colunaAusente(insertError)) {
-      await chatDb.from("whatsapp_mensagens").insert(base);
-    } else if (insertError) {
-      throw new Error(insertError.message);
+      ({ data: mensagemSalva, error: insertError } = await chatDb.from("whatsapp_mensagens").insert(base).select("id").single());
     }
+    if (insertError) throw new Error("O arquivo foi enviado à Meta, mas não foi possível registrar o envio. Confira a conversa antes de reenviar.");
 
     await chatDb
       .from("whatsapp_conversas")
@@ -1507,7 +1535,7 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
     await marcarAtendimentoManual(context.userId, conversa.id);
 
 
-    return { ok: true };
+    return { ok: true, mensagemId: (mensagemSalva?.id as string | undefined) ?? null };
   });
 
 /** Baixa da Meta o arquivo de uma mensagem e devolve pronto para exibir. */

@@ -12,10 +12,16 @@ mock.module("@tanstack/react-start", () => ({
   },
 }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/instagram-conexao.server", () => ({
+  obterCredencialInstagram: async (owner, reference) => {
+    expect(owner).toBe("owner-test");
+    return { pageId: reference.pageId, igId: reference.igId, token: "server-token" };
+  },
+}));
 const { listarDirectInstagram, enviarDirectInstagram } = await import("./instagram.functions");
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
-const conn = { token: "test-token", pageId: "page-owner", igId: "ig-owner" };
+const conn = { pageId: "page-owner", igId: "ig-owner" };
 
 test("usa o remetente da última mensagem do cliente, nunca a própria conta com outro ID", async () => {
   globalThis.fetch = mock(async (url) => {
@@ -50,7 +56,10 @@ test("não usa participante como destinatário sem mensagem recebida", async () 
 
 test("envia resposta ao IGSID com messaging_type RESPONSE", async () => {
   let body;
-  globalThis.fetch = mock(async (_url, init) => { body = JSON.parse(init.body); return Response.json({ message_id: "message-test" }); });
+  globalThis.fetch = mock(async (url, init) => {
+    expect(new URL(url).searchParams.get("access_token")).toBe("server-token");
+    body = JSON.parse(init.body); return Response.json({ message_id: "message-test" });
+  });
   await enviarDirectInstagram({ data: { ...conn, recipientId: "client-igsid", texto: " Olá " } });
   expect(body.recipient).toEqual({ id: "client-igsid" });
   expect(body.messaging_type).toBe("RESPONSE");

@@ -1,0 +1,4 @@
+.whatsapp-filtros { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.whatsapp-conversa-item { display: flex; align-items: center; gap: var(--space-1); }
+.whatsapp-conversa-item > [data-state] { flex-grow: 1; min-width: 0; }
+.whatsapp-pin { width: var(--space-4); height: var(--space-4); flex-shrink: 0; }

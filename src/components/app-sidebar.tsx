@@ -102,6 +102,13 @@ const groups: NavGroup[] = [
     ],
   },
   {
+    label: "Instagram",
+    items: [
+      { title: "Direct do Instagram", url: "/instagram-direct", icon: Instagram },
+      { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
+    ],
+  },
+  {
     label: "Gestão",
     items: [
       { title: "Equipe", url: "/equipe", icon: Users },
@@ -114,10 +121,8 @@ const groups: NavGroup[] = [
     label: "Em breve",
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
-      { title: "Direct do Instagram", url: "/instagram-direct", icon: Instagram },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
       { title: "Publicar", url: "/instagram-publicar", icon: Send },
-      { title: "Métricas", url: "/instagram-metricas", icon: BarChart3 },
       { title: "Perfil do TikTok", url: "/tiktok-perfil", icon: Music2 },
       { title: "Vídeos do TikTok", url: "/tiktok-videos", icon: Clapperboard },
       { title: "Parceiros do TikTok", url: "/tiktok-parceiros", icon: Handshake },

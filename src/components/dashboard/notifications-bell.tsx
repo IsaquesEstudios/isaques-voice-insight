@@ -12,9 +12,10 @@ import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
 import { avisosRecuperacao } from "@/lib/recuperacao.functions";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
+import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
 
 type Tipo = "aprovado" | "atualizacao" | "configuracao";
-type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string };
+type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string; conversaId?: string };
 
 const CHAVE_VISTOS = "omniasyn:avisos-vistos";
 const icones = { aprovado: CheckCircle2, atualizacao: AlertTriangle, configuracao: Settings2 };
@@ -41,9 +42,24 @@ export function NotificationsBell() {
 
   const recuperacao = useQuery({ queryKey: ["avisos-recuperacao"], queryFn: () => recuperacaoFn(), enabled: verWhats, retry: false, refetchInterval: 120_000 });
   const [vistos, setVistos] = useState<string[]>([]);
+  const [aberto, setAberto] = useState(false);
   useEffect(() => {
     try { setVistos(JSON.parse(localStorage.getItem(CHAVE_VISTOS) ?? "[]")); } catch { /* ignora */ }
   }, []);
+  useEffect(() => {
+    const lida = (evento: Event) => {
+      const id = (evento as CustomEvent<string>).detail;
+      const ids = (recuperacao.data?.falhas ?? []).filter((f) => f.conversaId === id).map((f) => `ia-falha-${f.id}`);
+      if (!ids.length) return;
+      setVistos((atual) => {
+        const novos = [...new Set([...atual, ...ids])].slice(-500);
+        localStorage.setItem(CHAVE_VISTOS, JSON.stringify(novos));
+        return novos;
+      });
+    };
+    window.addEventListener("omniasyn-conversa-lida", lida);
+    return () => window.removeEventListener("omniasyn-conversa-lida", lida);
+  }, [recuperacao.data]);
 
   const avisos: Aviso[] = [];
   if (gemini.data && !gemini.data.configured) {
@@ -75,26 +91,30 @@ export function NotificationsBell() {
   }
 
   for (const f of recuperacao.data?.falhas ?? []) {
-    avisos.push({ id: `ia-falha-${f.id}`, tipo: "atualizacao", title: "IA não conseguiu responder", description: `${f.nome} (+${f.telefone}) está sem resposta. Atenda pela conversa.`, to: "/whatsapp" });
+    avisos.push({ id: `ia-falha-${f.id}`, conversaId: f.conversaId, tipo: "atualizacao", title: "IA não conseguiu responder", description: `${f.nome} (+${f.telefone}) está sem resposta. Atenda pela conversa.`, to: "/whatsapp" });
   }
   if (recuperacao.data?.recuperadasHoje) {
     const n = recuperacao.data.recuperadasHoje;
     avisos.push({ id: `recuperadas-${new Date().toDateString()}-${n}`, tipo: "configuracao", title: "Conversas recuperadas hoje", description: `${n} ${n === 1 ? "conversa ficou" : "conversas ficaram"} sem resposta e ${n === 1 ? "foi atendida" : "foram atendidas"} pela verificação automática.`, to: "/whatsapp" });
   }
 
-  // Templates aprovados aparecem só até serem vistos; pendências ficam até serem resolvidas.
-  const lista = avisos.filter((a) => a.tipo !== "aprovado" || !vistos.includes(a.id));
+  // Abrir um aviso remove somente esse aviso; fechar o painel não lê os demais.
+  const lista = avisos.filter((a) => !vistos.includes(a.id));
   const naoVistos = lista.filter((a) => !vistos.includes(a.id));
 
-  function marcarVistos() {
-    if (naoVistos.length === 0) return;
-    const novos = Array.from(new Set([...vistos, ...naoVistos.map((a) => a.id)])).slice(-500);
+  function abrirAviso(aviso: Aviso) {
+    const novos = Array.from(new Set([...vistos, aviso.id])).slice(-500);
     localStorage.setItem(CHAVE_VISTOS, JSON.stringify(novos));
     setVistos(novos);
+    setAberto(false);
+    if (aviso.conversaId) {
+      abrirConversaPendente.id = aviso.conversaId;
+      window.dispatchEvent(new Event(EVENTO_ABRIR_CONVERSA));
+    }
   }
 
   return (
-    <Popover onOpenChange={(aberto) => { if (!aberto) marcarVistos(); }}>
+    <Popover open={aberto} onOpenChange={setAberto}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Notificações" className="relative rounded-xl text-muted-foreground hover:text-foreground">
           <Bell className="h-4 w-4" />
@@ -118,7 +138,7 @@ export function NotificationsBell() {
               const Icon = icones[a.tipo];
               return (
                 <li key={a.id}>
-                  <Link to={a.to} className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/60">
+                  <Link to={a.to} onClick={() => abrirAviso(a)} className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/60">
                     <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${cores[a.tipo]}`}>
                       <Icon className="h-4 w-4" />
                     </span>

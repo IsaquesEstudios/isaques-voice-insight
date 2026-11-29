@@ -1,4 +1,7 @@
 import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
+import { validarArquivoWhatsapp, motivoErroArquivoWhatsapp, mimeArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
+import { Button as ActionButton } from "@/design-system/the-cozy-codex-533835";
+import "@/components/whatsapp/conversa-controles.css";
 import { MoreVertical, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WhatsAppText } from "@/components/whatsapp/whatsapp-text";
@@ -596,6 +599,29 @@ function WhatsappPage() {
   const [tempoReal, setTempoReal] = useState(false);
   const [numeroFiltro, setNumeroFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  const [filtroConversa, setFiltroConversa] = useState<FiltroConversa>("todos");
+  const [conversasFixadas, setConversasFixadas] = useState<string[]>([]);
+  const chaveFixadas = useRef<string | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    getSupabaseBrowser().auth.getSession().then(({ data }) => {
+      if (!ativo || !data.session?.user.id) return;
+      const chave = `omniasyn:whatsapp-fixadas:${data.session.user.id}`;
+      chaveFixadas.current = chave;
+      try {
+        const valor: unknown = JSON.parse(localStorage.getItem(chave) ?? "[]");
+        if (Array.isArray(valor)) setConversasFixadas(valor.filter((v): v is string => typeof v === "string").slice(0, 50));
+      } catch { /* Lista inválida: começa vazia. */ }
+    });
+    return () => { ativo = false; };
+  }, []);
+  const alternarFixacao = (id: string) => {
+    setConversasFixadas((atual) => {
+      const novos = atual.includes(id) ? atual.filter((v) => v !== id) : [...atual, id];
+      if (chaveFixadas.current) localStorage.setItem(chaveFixadas.current, JSON.stringify(novos));
+      return novos;
+    });
+  };
   const [rascunho, setRascunho] = useState("");
 
   const numeros = useQuery({
@@ -618,10 +644,10 @@ function WhatsappPage() {
 
   // Conversas: 30 por vez, carregando mais ao rolar (cursor por ultima_em).
   const conversas = useInfiniteQuery({
-    queryKey: ["whatsapp-conversas", numeroFiltro, buscaAtiva, tagsFiltro, idsFiltro],
+    queryKey: ["whatsapp-conversas", numeroFiltro, buscaAtiva, tagsFiltro, idsFiltro, filtroConversa],
     queryFn: ({ pageParam }) =>
       carregarConversas({
-        data: { antes: pageParam, numero: numeroFiltro, busca: buscaAtiva || null, conversaIds: idsFiltro },
+        data: { antes: pageParam, numero: numeroFiltro, busca: buscaAtiva || null, conversaIds: idsFiltro, filtro: filtroConversa },
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (ultima) => ultima.proximo,
@@ -633,8 +659,14 @@ function WhatsappPage() {
   });
 
   // Abrir a conversa zera as notificações na hora.
+  useEffect(() => {
+    if (conversas.data && conversas.data.pages.every((p) => p.itens.length === 0) && conversas.hasNextPage && !conversas.isFetching) {
+      void conversas.fetchNextPage();
+    }
+  }, [conversas.data, conversas.hasNextPage, conversas.isFetching]);
   const marcarLidaFn = useServerFn(marcarConversaLida);
   const abrirComoLida = (id: string) => {
+    window.dispatchEvent(new CustomEvent("omniasyn-conversa-lida", { detail: id }));
     const zerar = (v: unknown): unknown => {
       if (Array.isArray(v)) return v.map(zerar);
       if (v && typeof v === "object") {
@@ -666,13 +698,36 @@ function WhatsappPage() {
       });
     }
     queryClient.setQueriesData({ queryKey: ["whatsapp-conversas"] }, (d: unknown) => zerar(d));
+    queryClient.setQueriesData({ queryKey: ["whatsapp-conversas-fixadas"] }, (d: unknown) => zerar(d));
     marcarLidaFn({ data: { conversaId: id } })
-      .catch(() => undefined)
+      .catch(() => toast.error("Não foi possível marcar a conversa como lida. Tente novamente."))
       .finally(() => {
         queryClient.invalidateQueries({ queryKey: ["whatsapp-nao-lidas"] });
         queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
+        queryClient.invalidateQueries({ queryKey: ["avisos-recuperacao"] });
       });
   };
+  useEffect(() => {
+    if (selecionada) abrirComoLida(selecionada);
+  }, [selecionada]);
+
+  const fixadas = useQuery({
+    queryKey: ["whatsapp-conversas-fixadas", conversasFixadas, numeroFiltro, buscaAtiva, filtroConversa, idsFiltro],
+    queryFn: () => carregarConversas({ data: { conversaIds: idsFiltro ? conversasFixadas.filter((id) => idsFiltro.includes(id)) : conversasFixadas,
+      numero: numeroFiltro, busca: buscaAtiva || null, filtro: filtroConversa } }),
+    enabled: conversasFixadas.length > 0,
+    refetchInterval: 5_000,
+  });
+  const detalhesSelecionada = useQuery({
+    queryKey: ["whatsapp-conversa-selecionada", selecionada],
+    queryFn: () => carregarConversas({ data: { conversaIds: selecionada ? [selecionada] : [] } }),
+    enabled: Boolean(selecionada),
+    refetchInterval: 5_000,
+  });
+  useEffect(() => {
+    const conversa = detalhesSelecionada.data?.itens[0];
+    if (conversa?.id === selecionada) setNumeroFiltro(conversa.phone_number_id);
+  }, [selecionada, detalhesSelecionada.data]);
 
   // Mensagens: últimas 40, buscando as mais antigas ao rolar para cima.
   const opcoesMensagens = (id: string) => ({
@@ -857,6 +912,19 @@ function WhatsappPage() {
   const inputDocumentoRef = useRef<HTMLInputElement>(null);
   const gravadorRef = useRef<MediaRecorder | null>(null);
   const [gravando, setGravando] = useState(false);
+  const [erroArquivo, setErroArquivo] = useState<string | null>(null);
+  const arquivosEnviados = useRef(new Set<string>());
+  useEffect(() => {
+    for (const mensagem of listaMensagens) {
+      if (!arquivosEnviados.current.has(mensagem.id)) continue;
+      if (mensagem.status?.startsWith("failed") || mensagem.status === "falhou") {
+        arquivosEnviados.current.delete(mensagem.id);
+        setErroArquivo(`O WhatsApp não entregou o arquivo: ${motivoFalhaWhatsapp(mensagem.status)}.`);
+      } else if (mensagem.status === "delivered" || mensagem.status === "read") {
+        arquivosEnviados.current.delete(mensagem.id);
+      }
+    }
+  }, [listaMensagens]);
 
   const midiaMutation = useMutation({
     mutationFn: async (entrada: {
@@ -866,24 +934,27 @@ function WhatsappPage() {
       mime: string;
     }) => {
       if (!selecionada) throw new Error("Selecione uma conversa para enviar o arquivo.");
+      const mime = mimeArquivoWhatsapp(entrada.nome, entrada.mime);
+      validarArquivoWhatsapp(entrada.tipo, mime, entrada.arquivo.size);
       const dadosBase64 = await arquivoParaBase64(entrada.arquivo);
       return enviarMidia({
         data: {
           conversaId: selecionada,
           tipo: entrada.tipo,
-          mimeType: entrada.mime,
+          mimeType: mime,
           nomeArquivo: entrada.nome,
           dadosBase64,
           legenda: rascunho.trim() || null,
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: (resultado) => {
+      if (resultado.mensagemId) arquivosEnviados.current.add(resultado.mensagemId);
       setRascunho("");
       queryClient.invalidateQueries({ queryKey: ["whatsapp-mensagens", selecionada] });
       queryClient.invalidateQueries({ queryKey: ["whatsapp-conversas"] });
     },
-    onError: (erro: Error) => toast.error(erro.message),
+    onError: (erro: Error) => setErroArquivo(motivoErroArquivoWhatsapp(erro.message)),
   });
 
   const iniciarGravacao = async () => {
@@ -951,18 +1022,18 @@ function WhatsappPage() {
 
   const lista = useMemo(() => {
     const vistos = new Set<string>();
-    const itens = (conversas.data?.pages ?? [])
-      .flatMap((p) => p.itens)
+    const itens = [...(conversasFixadas.length ? fixadas.data?.itens ?? [] : []), ...(conversas.data?.pages ?? []).flatMap((p) => p.itens)]
       .filter((c) => (vistos.has(c.id) ? false : (vistos.add(c.id), true)))
       // Conversa com a mensagem mais recente sempre no topo.
-      .sort((a, b) => (b.ultima_em ?? "").localeCompare(a.ultima_em ?? ""));
+      .sort((a, b) => Number(conversasFixadas.includes(b.id)) - Number(conversasFixadas.includes(a.id)) || (b.ultima_em ?? "").localeCompare(a.ultima_em ?? ""));
     // Com filtro ativo, some na hora quem perdeu a tag (sem esperar o banco).
     if (tagsFiltro.length === 0 || !tags.data) return itens;
     return itens.filter((c) => (tagsPorConversa.get(c.id) ?? []).some((t) => tagsFiltro.includes(t.id)));
-  }, [conversas.data, tagsFiltro, tags.data, tagsPorConversa],
+  }, [conversas.data, fixadas.data, conversasFixadas, tagsFiltro, tags.data, tagsPorConversa],
   );
   const listaNumeros = numeros.data ?? [];
-  const conversaSelecionada = lista.find((conversa) => conversa.id === selecionada);
+  const conversaSelecionada = lista.find((conversa) => conversa.id === selecionada)
+    ?? detalhesSelecionada.data?.itens.find((conversa) => conversa.id === selecionada);
   const numeroSelecionado = listaNumeros.find(
     (numero) => numero.phone_number_id === conversaSelecionada?.phone_number_id,
   );
@@ -1035,10 +1106,14 @@ function WhatsappPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => { if (selecionada) alternarFixacao(selecionada); }}>
+                            <Pin className="whatsapp-pin" />{selecionada && conversasFixadas.includes(selecionada) ? "Desafixar conversa" : "Fixar conversa"}
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             onSelect={() => {
                               const nome = conversaSelecionada?.contato_nome ?? "";
-                              setRenomear({ id: conversaSelecionada!.id, nome });
+                              if (!conversaSelecionada) return;
+                              setRenomear({ id: conversaSelecionada.id, nome });
                               setRenomearNome(nome);
                             }}
                           >
@@ -1104,6 +1179,14 @@ function WhatsappPage() {
         <div className="grid flex-1 gap-4 lg:grid-cols-[320px_1fr]">
           <Card className="border-border/60 bg-card/70">
             <CardContent className="flex h-[calc(100dvh-12.5rem)] min-h-[360px] flex-col gap-3 p-3">
+              <div className="whatsapp-filtros" role="group" aria-label="Filtro de conversas">
+                {(["todos", "ia", "pendente"] as const).map((filtro) => (
+                  <ActionButton key={filtro} size="sm" variant={filtroConversa === filtro ? "primary" : "outline"}
+                    aria-pressed={filtroConversa === filtro} onClick={() => setFiltroConversa(filtro)}>
+                    {filtro === "todos" ? "Todos" : filtro === "ia" ? "IA" : "Pendente"}
+                  </ActionButton>
+                ))}
+              </div>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -1160,13 +1243,13 @@ function WhatsappPage() {
                         ) : null,
                     }}
                     itemContent={(_i, c) => (
-                      <div className="pb-1">
+                      <div className="pb-1 whatsapp-conversa-item">
                       <ContextMenu>
                       <ContextMenuTrigger asChild>
                       <button
                         onClick={() => {
                           setSelecionada(c.id);
-                          if (c.nao_lidas > 0) abrirComoLida(c.id);
+                          if (selecionada === c.id) abrirComoLida(c.id);
                         }}
                         onMouseEnter={() => preCarregar(c.id)}
                         className={`w-full rounded-lg px-3 py-2 text-left transition-colors ${
@@ -1177,6 +1260,7 @@ function WhatsappPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-medium text-foreground">
+                            {conversasFixadas.includes(c.id) ? <Pin className="whatsapp-pin" aria-label="Conversa fixada" /> : null}
                             {c.contato_nome ?? c.contato_wa_id}
                           </p>
                           {c.nao_lidas > 0 ? (
@@ -1219,6 +1303,9 @@ function WhatsappPage() {
                       </button>
                       </ContextMenuTrigger>
                       <ContextMenuContent className="w-56">
+                        <ContextMenuItem onSelect={() => alternarFixacao(c.id)}>
+                          <Pin className="whatsapp-pin" />{conversasFixadas.includes(c.id) ? "Desafixar conversa" : "Fixar conversa"}
+                        </ContextMenuItem>
                         <ContextMenuLabel className="truncate text-xs">
                           {c.contato_nome ?? formatarTelefone(c.contato_wa_id)}
                         </ContextMenuLabel>
@@ -1297,6 +1384,12 @@ function WhatsappPage() {
                         </ContextMenuItem>
                       </ContextMenuContent>
                       </ContextMenu>
+                      {selecionada === c.id ? (
+                        <ActionButton size="icon" variant="ghost" title={conversasFixadas.includes(c.id) ? "Desafixar conversa" : "Fixar conversa"}
+                          aria-label={conversasFixadas.includes(c.id) ? "Desafixar conversa" : "Fixar conversa"} onClick={() => alternarFixacao(c.id)}>
+                          {conversasFixadas.includes(c.id) ? <PinOff className="whatsapp-pin" /> : <Pin className="whatsapp-pin" />}
+                        </ActionButton>
+                      ) : null}
                       </div>
                     )}
                   />
@@ -1419,7 +1512,7 @@ function WhatsappPage() {
                                 mime: "image/jpeg",
                               }),
                             )
-                            .catch(() => toast.error("Não foi possível preparar a imagem."));
+                            .catch(() => setErroArquivo("Não foi possível preparar a imagem. O arquivo pode estar danificado ou em um formato que seu navegador não consegue abrir. Envie uma imagem JPEG ou PNG."));
                       }}
                     />
                     <input
@@ -1538,6 +1631,15 @@ function WhatsappPage() {
           </Card>
         </div>
       </div>
+      <Dialog open={erroArquivo !== null} onOpenChange={(aberto) => { if (!aberto) setErroArquivo(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Não foi possível enviar o arquivo</DialogTitle>
+            <DialogDescription>{erroArquivo}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter><ActionButton onClick={() => setErroArquivo(null)}>Entendi</ActionButton></DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={Boolean(paraExcluir)} onOpenChange={(v) => !v && setParaExcluir(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

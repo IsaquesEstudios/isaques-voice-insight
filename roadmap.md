@@ -1,5 +1,14 @@
 # Ajustes WhatsApp e atendimento
 
+## Conversas e Instagram — novembro
+- [x] Implementar remoção de notificações ao abrir a conversa, inclusive pelo aviso; teste de leitura e recuperação aprovado.
+- [x] Explicar falhas de anexos em popup, inclusive recusa posterior da Meta, e validar limites e formatos.
+- [x] Fixar conversas localmente por usuário e filtrar Todos / IA / Pendente com pesquisa no filtro.
+- [x] Mover Direct e Métricas para Instagram abaixo de WhatsApp, sem exemplos fictícios; permissões antigas preservadas.
+- [x] Implementar conexão persistente do Instagram com token criptografado; 17 testes aprovados no total.
+- [ ] Ativar persistência do Instagram — aplicar docs/migrations/20261129_instagram_conexoes.sql no banco externo; sem acesso SQL externo disponível.
+- [ ] Validar conversa, fixação, popup e login do Instagram com dados reais — sessão externa indisponível; navegador conferiu somente redirecionamento seguro para entrada, sem erros em computador e celular.
+
 ## TikTok
 - [x] Preparar login oficial direto e retorno nas três telas do TikTok.
 - [x] Garantir portabilidade usando aplicativo próprio, credenciais de ambiente e banco externo, sem conectores Lovable; 3 testes aprovados.
