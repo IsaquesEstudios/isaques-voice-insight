@@ -1,0 +1,60 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+
+const conexao = z.object({ pageId: z.string().min(1).max(100), igId: z.string().min(1).max(100) });
+const contato = conexao.extend({ igsid: z.string().min(1).max(100) });
+
+export const configuracaoIaDirect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => conexao.parse(input))
+  .handler(async ({ data, context }) => {
+    const { obterCredencialInstagram } = await import("./instagram-conexao.server");
+    await obterCredencialInstagram(context.userId, data);
+    const { lerConfiguracaoDirect } = await import("./instagram-direct.server");
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const [config, agentes] = await Promise.all([
+      lerConfiguracaoDirect(context.userId, data.igId),
+      chatDb.from("whatsapp_ai_agents").select("id, name").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(100),
+    ]);
+    return { ...config, usuarioId: context.authUserId, agentes: (agentes.data ?? []).map((a) => ({ id: String(a.id), name: String(a.name) })) };
+  });
+
+export const salvarIaDirect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => conexao.extend({ automatico: z.boolean(), agentId: z.string().uuid().nullable() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { obterCredencialInstagram } = await import("./instagram-conexao.server");
+    await obterCredencialInstagram(context.userId, data);
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    if (data.automatico && !data.agentId) throw new Error("Selecione o assistente antes de ativar as respostas automáticas.");
+    if (data.agentId) {
+      const agente = await chatDb.from("whatsapp_ai_agents").select("id").eq("user_id", context.userId).eq("id", data.agentId).maybeSingle();
+      if (!agente.data) throw new Error("Este assistente não pertence à sua conta.");
+    }
+    if (data.automatico) {
+      const chave = await chatDb.from("whatsapp_ai_credentials").select("user_id").eq("user_id", context.userId).maybeSingle();
+      if (!chave.data) throw new Error("Configure a chave de IA em Chaves de API antes de ativar o Direct.");
+    }
+    const r = await chatDb.from("instagram_conexoes").update({ ia_automatica: data.automatico, ia_agent_id: data.agentId })
+      .eq("user_id", context.userId).eq("ig_id", data.igId).select("user_id").maybeSingle();
+    if (r.error || !r.data) throw new Error("Não foi possível salvar. Habilite a configuração do Direct no banco externo.");
+    return { ok: true };
+  });
+
+export const alternarIaContatoDirect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.extend({ manual: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { validarContatoDirect } = await import("./instagram-direct.server");
+    await validarContatoDirect(context.userId, data, data.igsid);
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const r = await chatDb.from("instagram_direct_controles").upsert({ user_id: context.userId, ig_id: data.igId,
+      igsid: data.igsid, manual: data.manual, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
+    if (r.error) throw new Error("Não foi possível alterar o atendimento. Habilite o Direct no banco externo.");
+    return { ok: true };
+  });
+
+export const perfilContatoInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.extend({ force_refresh: z.boolean().default(false) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { perfilContatoDirect } = await import("./instagram-direct.server");
+    return perfilContatoDirect(context.userId, data, data.igsid, data.force_refresh);
+  });

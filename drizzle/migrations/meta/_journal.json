@@ -36,6 +36,13 @@
       "when": 1791642825103,
       "tag": "0004_meeting_guest_email",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795958940780,
+      "tag": "0005_proteger_instagram_avatars",
+      "breakpoints": true
     }
   ]
 }

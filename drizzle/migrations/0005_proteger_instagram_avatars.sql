@@ -1,0 +1,2 @@
+CREATE POLICY "instagram avatars server only" ON storage.objects AS RESTRICTIVE FOR ALL TO anon, authenticated USING (bucket_id <> 'instagram-avatars') WITH CHECK (bucket_id <> 'instagram-avatars');
+CREATE POLICY "instagram avatars service access" ON storage.objects FOR ALL TO service_role USING (bucket_id = 'instagram-avatars') WITH CHECK (bucket_id = 'instagram-avatars');

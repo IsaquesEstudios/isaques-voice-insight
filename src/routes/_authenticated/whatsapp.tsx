@@ -1106,9 +1106,6 @@ function WhatsappPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => { if (selecionada) alternarFixacao(selecionada); }}>
-                            <Pin className="whatsapp-pin" />{selecionada && conversasFixadas.includes(selecionada) ? "Desafixar conversa" : "Fixar conversa"}
-                          </DropdownMenuItem>
                           <DropdownMenuItem
                             onSelect={() => {
                               const nome = conversaSelecionada?.contato_nome ?? "";
@@ -1384,12 +1381,6 @@ function WhatsappPage() {
                         </ContextMenuItem>
                       </ContextMenuContent>
                       </ContextMenu>
-                      {selecionada === c.id ? (
-                        <ActionButton size="icon" variant="ghost" title={conversasFixadas.includes(c.id) ? "Desafixar conversa" : "Fixar conversa"}
-                          aria-label={conversasFixadas.includes(c.id) ? "Desafixar conversa" : "Fixar conversa"} onClick={() => alternarFixacao(c.id)}>
-                          {conversasFixadas.includes(c.id) ? <PinOff className="whatsapp-pin" /> : <Pin className="whatsapp-pin" />}
-                        </ActionButton>
-                      ) : null}
                       </div>
                     )}
                   />

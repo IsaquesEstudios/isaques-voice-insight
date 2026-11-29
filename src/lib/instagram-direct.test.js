@@ -18,6 +18,9 @@ mock.module("@/lib/instagram-conexao.server", () => ({
     return { pageId: reference.pageId, igId: reference.igId, token: "server-token" };
   },
 }));
+mock.module("@/lib/instagram-direct.server", () => ({
+  estadosDirect: async () => ({ config: { automatico: false }, manuais: new Set(), respostasIa: new Set() }),
+}));
 const { listarDirectInstagram, enviarDirectInstagram } = await import("./instagram.functions");
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });

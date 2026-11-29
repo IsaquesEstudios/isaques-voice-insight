@@ -12,6 +12,8 @@
 - TikTok uses direct provider OAuth, environment credentials, encrypted tokens and the external owner-scoped database, without Lovable connectors. Why: the integration must remain portable to another host.
 - Instagram connections are owner-scoped in the external database with encrypted credentials; API calls resolve tokens server-side, never from browser storage. Why: connections survive new sessions without exposing or mixing account credentials.
 - Direct layout styles are scoped to its page and containing main element. Why: the chat fills the available panel without changing other dashboard pages.
+- Instagram Direct automation uses signed Meta webhooks, owner-scoped agent/control/run rows in the external database and rechecks human takeover before sending. Why: replies continue with the page closed without crossing accounts or overriding human attendance.
+- Instagram contact profiles are scoped by owner, connected account and IGSID; avatars use private storage and freshly signed URLs. Why: caching must not expose another account's contacts or retain expiring provider photo URLs.
 - WhatsApp conversation filters are applied server-side before returning each page; pinned conversations are browser-local and scoped to the signed-in user. Why: searches and pagination stay within the selected filter without mixing local preferences.
 
 - Subscriptions (`assinaturas`) and affiliate tables live in the external DB (chatDb); the Stripe webhook writes them server-side. Why: login and all app data are external.

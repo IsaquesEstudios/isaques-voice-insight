@@ -1,5 +1,14 @@
 # Ajustes WhatsApp e atendimento
 
+## Direct — alinhamento e atendimento
+- [x] Alinhar contatos sem ícone, reduzir a coluna lateral e adicionar busca e filtros Todos / IA / Pendente.
+- [x] Exibir fixação somente no menu de botão direito, no Direct e nas conversas do WhatsApp.
+- [x] Preparar configuração persistente e respostas automáticas via webhook assinado, sem misturar atendimento humano.
+- [x] Preparar painel de perfil do contato com métricas reais, cache de 24h e fotos privadas.
+- [x] 22 testes aprovados; interações visuais conferidas com dados temporários em 2122 e 390; webhook rejeita assinatura ausente (401) e verificação inválida (403); build OK.
+- [ ] Ativar IA/perfis — aplicar docs/migrations/20261129_instagram_direct.sql no banco externo e configurar/assinar webhook Instagram na Meta após publicação; não há acesso SQL externo disponível.
+- [ ] Validar envio automático e leitura de perfil com conta Instagram real — sessão externa do proprietário indisponível; testes visuais usaram dados temporários, não autorização real.
+
 ## Instagram e dashboard — organização
 - [x] Renomear Métricas para Configurações e concentrar ali a conexão do Instagram.
 - [x] Renomear Direct, trocar ícones e ampliar o chat sem controles de conexão/atualização.

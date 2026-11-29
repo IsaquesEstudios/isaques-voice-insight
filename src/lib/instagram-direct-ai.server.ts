@@ -1,0 +1,85 @@
+import { chatDb } from "@/integrations/supabase/chat-db.server";
+import { decryptApiKey, generateGeminiReply } from "@/lib/whatsapp-ai.server";
+import { normalizarAssuntos } from "@/lib/assuntos-ia";
+import { lerMarcadores, pediuHumano } from "@/lib/marcadores-ia";
+import { graphDirect } from "./instagram-direct.server";
+
+export type EventoDirect = { sender?: { id: string }; recipient?: { id: string }; timestamp?: number;
+  message?: { mid: string; text?: string; is_echo?: boolean; app_id?: string | number; is_deleted?: boolean } };
+
+export function entradaAutomatizavel(evento: EventoDirect, agora = Date.now()) {
+  return Boolean(evento.message?.mid && evento.message.text?.trim() && !evento.message.is_echo && !evento.message.is_deleted &&
+    evento.sender?.id && evento.timestamp && evento.timestamp <= agora && agora - evento.timestamp < 24 * 60 * 60 * 1000);
+}
+
+export async function processarEventosDirect(entries: { id: string; messaging?: EventoDirect[] }[]) {
+  for (const entry of entries) {
+    const conn = await chatDb.from("instagram_conexoes").select("user_id, ig_id, page_id, token_ciphertext, ia_automatica, ia_agent_id")
+      .or(`ig_id.eq.${entry.id},page_id.eq.${entry.id}`).limit(2);
+    for (const conta of conn.data ?? []) {
+      const userId = String(conta.user_id), igId = String(conta.ig_id);
+      for (const evento of entry.messaging ?? []) {
+        if (!evento.message || !evento.sender || !evento.recipient) continue;
+        if (evento.message.is_echo) {
+          if (String(evento.message.app_id ?? "") === process.env["META_APP_ID"]) continue;
+          const enviada = await chatDb.from("instagram_direct_ai_runs").select("reply_id").eq("user_id", userId).eq("ig_id", igId)
+            .eq("reply_id", evento.message.mid).limit(1);
+          if (enviada.data?.length) continue;
+          await chatDb.from("instagram_direct_controles").upsert({ user_id: userId, ig_id: igId, igsid: evento.recipient.id,
+            manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
+          continue;
+        }
+        if (![igId, String(conta.page_id), entry.id].includes(evento.recipient.id) || !conta.ia_automatica || !conta.ia_agent_id || !entradaAutomatizavel(evento)) continue;
+        const igsid = evento.sender.id;
+        const controle = await chatDb.from("instagram_direct_controles").select("manual").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle();
+        if (controle.error || controle.data?.manual) continue;
+        const claim = await chatDb.from("instagram_direct_ai_runs").insert({ user_id: userId, ig_id: igId, igsid, message_id: evento.message.mid });
+        if (claim.error) continue; // A chave composta impede respostas duplicadas em reenvios da Meta.
+        const finalizar = async (status: string, replyId?: string) => {
+          await chatDb.from("instagram_direct_ai_runs").update({ status, ...(replyId ? { reply_id: replyId } : {}) })
+            .eq("user_id", userId).eq("ig_id", igId).eq("message_id", evento.message?.mid ?? "");
+        };
+        try {
+          const [agente, chave] = await Promise.all([
+            chatDb.from("whatsapp_ai_agents").select("name, area, mission, tone, emoji_usage, response_length, language, restrictions, knowledge, assuntos, quando_redirecionar")
+              .eq("user_id", userId).eq("id", conta.ia_agent_id).maybeSingle(),
+            chatDb.from("whatsapp_ai_credentials").select("gemini_api_key_ciphertext").eq("user_id", userId).maybeSingle(),
+          ]);
+          if (agente.error || chave.error || !agente.data || !chave.data) { await finalizar("failed"); continue; }
+          const token = await decryptApiKey(String(conta.token_ciphertext));
+          type Mensagem = { id: string; message?: string; from?: { id: string }; created_time: string };
+          const conversas = await graphDirect<{ data: { id: string; messages?: { data: Mensagem[] } }[] }>(
+            `/${conta.page_id}/conversations?platform=instagram&user_id=${encodeURIComponent(igsid)}&fields=messages.limit(20){id,message,from{id},created_time}&limit=1`, token);
+          const conversa = conversas.data[0];
+          if (!conversa) { await finalizar("failed"); continue; }
+          const historico = (conversa.messages?.data ?? []).slice().reverse();
+          if (!historico.some((m) => m.id === evento.message?.mid)) historico.push({ id: evento.message.mid, message: evento.message.text, from: { id: igsid }, created_time: new Date(evento.timestamp ?? Date.now()).toISOString() });
+          const raw = await generateGeminiReply({ apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)),
+            agent: { ...agente.data, assuntos: normalizarAssuntos(agente.data.assuntos) } as Parameters<typeof generateGeminiReply>[0]["agent"],
+            history: historico.slice(-20).map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: m.message ?? null })) });
+          const marc = lerMarcadores(raw);
+          const transferir = Boolean(marc.redirecionar || pediuHumano(evento.message.text ?? ""));
+          // Revalida depois da geração: o atendente pode ter assumido ou desligado a IA neste intervalo.
+          const [atual, ctrl, recentes] = await Promise.all([
+            chatDb.from("instagram_conexoes").select("ia_automatica, ia_agent_id").eq("user_id", userId).eq("ig_id", igId).maybeSingle(),
+            chatDb.from("instagram_direct_controles").select("manual").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle(),
+            graphDirect<{ messages?: { data: Mensagem[] } }>(`/${conversa.id}?fields=messages.limit(1){id,from{id},created_time}`, token),
+          ]);
+          const ultima = recentes.messages?.data[0];
+          if (atual.error || ctrl.error || !atual.data?.ia_automatica || atual.data.ia_agent_id !== conta.ia_agent_id || ctrl.data?.manual || (ultima && ultima.id !== evento.message.mid)) {
+            await finalizar("skipped"); continue;
+          }
+          const resposta = transferir ? "Vou te transferir para um atendente, só um momento." : marc.limpo;
+          if (!resposta) { await finalizar("skipped"); continue; }
+          if (resposta.length > 1000) { await finalizar("failed"); continue; }
+          const enviado = await graphDirect<{ message_id: string }>(`/${conta.page_id}/messages`, token, {
+            recipient: { id: igsid }, messaging_type: "RESPONSE", message: { text: resposta },
+          });
+          await finalizar("sent", enviado.message_id);
+          if (transferir || marc.concluido) await chatDb.from("instagram_direct_controles").upsert({ user_id: userId, ig_id: igId, igsid,
+            manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
+        } catch { await finalizar("failed"); console.error("instagram direct: falha na resposta automática"); }
+      }
+    }
+  }
+}

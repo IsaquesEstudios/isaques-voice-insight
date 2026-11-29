@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { correspondeDirect, type FiltroDirect } from "./instagram-direct-regras";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 
@@ -79,7 +80,11 @@ export const desconectarInstagram = createServerFn({ method: "POST" })
 
 export const listarDirectInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(validaConn)
+  .inputValidator((i: Conn & { busca?: string; filtro?: FiltroDirect }) => {
+    validaConn(i);
+    if (i.filtro && !["todos", "ia", "pendente"].includes(i.filtro)) throw new Error("Filtro inválido.");
+    return { ...i, busca: (i.busca ?? "").slice(0, 100), filtro: i.filtro ?? "todos" };
+  })
   .handler(async ({ data: entrada, context }) => {
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
     const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
@@ -91,13 +96,13 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
       data: {
         id: string;
         participants?: { data: { id: string; username?: string }[] };
-        messages?: { data: { message?: string; created_time: string; from?: { id: string; username?: string } }[] };
+        messages?: { data: { id?: string; message?: string; created_time: string; from?: { id: string; username?: string } }[] };
       }[];
     }>(
-      `/${data.pageId}/conversations?platform=instagram&fields=participants{id,username},messages.limit(20){message,created_time,from{id,username}}&limit=20`,
+      `/${data.pageId}/conversations?platform=instagram&fields=participants{id,username},messages.limit(20){id,message,created_time,from{id,username}}&limit=100`,
       data.token,
     );
-    return r.data.map((c) => {
+    const conversas = r.data.map((c) => {
       const minhas = new Set<string>([data.igId, data.pageId]);
       for (const p of c.participants?.data ?? []) {
         if (meuUser && p.username?.toLowerCase() === meuUser) minhas.add(p.id);
@@ -122,12 +127,19 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
           .slice()
           .reverse()
           .map((m) => ({
+            id: m.id ?? "",
             de: (ehMinha(m.from?.id, m.from?.username) ? "humano" : "cliente") as "cliente" | "humano",
             texto: m.message ?? "(mídia)",
             hora: new Date(m.created_time).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
           })),
       };
     });
+    const { estadosDirect } = await import("./instagram-direct.server");
+    const estado = await estadosDirect(context.userId, data.igId, conversas.map((c) => c.clienteId).filter(Boolean));
+    return conversas.map((c) => ({ ...c, manual: estado.manuais.has(c.clienteId),
+      iaAtiva: estado.config.automatico && !estado.manuais.has(c.clienteId),
+      msgs: c.msgs.map((m) => ({ ...m, de: estado.respostasIa.has(m.id) ? "ia" as const : m.de })),
+    })).filter((c) => correspondeDirect(entrada.filtro, estado.config.automatico, c.manual, entrada.busca, `${c.nome} ${c.usuario}`));
   });
 
 export const enviarDirectInstagram = createServerFn({ method: "POST" })

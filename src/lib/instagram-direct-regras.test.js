@@ -1,0 +1,39 @@
+import { expect, test } from "bun:test";
+import { cachePerfilValido, calcularMetricasContato, correspondeDirect } from "./instagram-direct-regras";
+
+test("busca respeita o filtro exclusivo: IA automática versus atendimento pendente", () => {
+  expect(correspondeDirect("ia", true, false, "joao", "João Silva")).toBe(true);
+  expect(correspondeDirect("ia", true, true, "joao", "João Silva")).toBe(false);
+  expect(correspondeDirect("pendente", true, false, "joao", "João Silva")).toBe(false);
+  expect(correspondeDirect("pendente", true, true, "joao", "João Silva")).toBe(true);
+  expect(correspondeDirect("todos", false, false, "maria", "João Silva")).toBe(false);
+});
+test("cache expira exatamente em 24 horas", () => {
+  const t = Date.parse("2026-11-29T12:00:00Z");
+  expect(cachePerfilValido("2026-11-28T12:00:01Z", t)).toBe(true);
+  expect(cachePerfilValido("2026-11-28T12:00:00Z", t)).toBe(false);
+});
+test("taxa é média de curtidas + comentários dividida por seguidores, com uma casa decimal", () => {
+  const m = calcularMetricasContato([{ like_count: 10, comments_count: 2 }, { like_count: 20, comments_count: 4 }], 1000);
+  expect(m.engagement_rate).toBe(1.8);
+  expect(m.avg_likes).toBe(15);
+  expect(m.avg_comments).toBe(3);
+});
+test("curtidas ausentes não são zero; taxa considera só comentários", () => {
+  const m = calcularMetricasContato([{ comments_count: 10 }, { like_count: 100, comments_count: 20 }], 1000);
+  expect(m.likes_hidden).toBe(true);
+  expect(m.avg_likes).toBe(100);
+  expect(m.engagement_rate).toBe(1.5);
+});
+test("nível baixo abaixo de 1%, médio entre 1 e 3%, alto acima de 3%", () => {
+  const calc = (likes) => calcularMetricasContato([{ like_count: likes, comments_count: 0 }], 100).nivel;
+  expect(calc(0)).toBe("baixo"); expect(calc(1)).toBe("médio"); expect(calc(3)).toBe("médio"); expect(calc(4)).toBe("alto");
+});
+test("melhor formato usa média, e frequência usa timestamps dos posts retornados", () => {
+  const m = calcularMetricasContato([
+    { like_count: 10, comments_count: 2, media_type: "IMAGE", timestamp: "2026-11-01T12:00:00Z" },
+    { like_count: 30, comments_count: 4, media_type: "VIDEO", timestamp: "2026-11-08T12:00:00Z" },
+    { like_count: 12, comments_count: 2, media_type: "IMAGE", timestamp: "2026-11-15T12:00:00Z" },
+  ], 1000);
+  expect(m.best_format).toBe("VIDEO"); expect(m.posts_per_week).toBe(1.5);
+});
