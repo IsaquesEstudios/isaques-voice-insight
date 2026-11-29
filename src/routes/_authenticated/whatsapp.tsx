@@ -1180,7 +1180,7 @@ function WhatsappPage() {
                 {(["todos", "ia", "pendente"] as const).map((filtro) => (
                   <ActionButton key={filtro} size="sm" variant={filtroConversa === filtro ? "primary" : "outline"}
                     aria-pressed={filtroConversa === filtro} onClick={() => setFiltroConversa(filtro)}>
-                    {filtro === "todos" ? "Todos" : filtro === "ia" ? "IA" : "Pendente"}
+                    {filtro === "todos" ? "Todos" : filtro === "ia" ? "IA" : "Responder"}
                   </ActionButton>
                 ))}
               </div>

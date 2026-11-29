@@ -1,5 +1,10 @@
 # Ajustes WhatsApp e atendimento
 
+## Padronização Direct e WhatsApp
+- [x] Ampliar filtros para toda a largura e renomear Pendente para Responder nas duas telas.
+- [x] Igualar largura, alinhamento e espaçamento dos contatos do Direct ao WhatsApp e reservar o campo de mensagem.
+- [x] Conferir apresentação em computador e celular com dados temporários; 13 testes passaram e build OK. Conta externa real não disponível para esta conferência.
+
 ## Direct — alinhamento e atendimento
 - [x] Alinhar contatos sem ícone, reduzir a coluna lateral e adicionar busca e filtros Todos / IA / Pendente.
 - [x] Exibir fixação somente no menu de botão direito, no Direct e nas conversas do WhatsApp.
