@@ -84,3 +84,40 @@ export function dividirDetalhes(texto: string, limite = LIMITE_DETALHES): string
   }
   return partes.map((p, i) => `(Parte ${i + 1}/${partes.length}) ${p}`);
 }
+
+/* ---- Dados finais exatos (sem resumir) ---- */
+
+const LINHA_DADO = /^\s*(?:[-•*]|\d+[.)])?\s*([^:\n]{1,60}?)\s*:\s*(\S.*)$/;
+
+/** Extrai as linhas "Campo: valor" de uma mensagem, exatamente como foram escritas. */
+export function linhasDeDados(texto: string): string[] {
+  return texto
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\*/g, "").trim())
+    .map((l) => LINHA_DADO.exec(l))
+    .filter((m): m is RegExpExecArray => !!m && !/^https?$/i.test(m[1]))
+    .map((m) => `${m[1].trim()}: ${m[2].trim()}`);
+}
+
+/**
+ * Procura, nas últimas mensagens do atendente, o bloco final de dados coletados
+ * (qualquer segmento) e devolve todas as linhas sem alteração. Null se não houver.
+ */
+export function dadosFinaisDoAtendente(historico: { direcao: string; texto: string | null }[], minimo = 3): string[] | null {
+  const saidas = historico.filter((m) => m.direcao === "saida" && m.texto?.trim()).slice(-3).reverse();
+  for (const m of saidas) {
+    const linhas = linhasDeDados(m.texto ?? "");
+    if (linhas.length >= minimo) return linhas;
+  }
+  return null;
+}
+
+/** Valor de um campo de nome nos dados finais, ignorando "Não informado". */
+export function nomeDosDados(linhas: string[]): string | null {
+  for (const l of linhas) {
+    const [campo, ...resto] = l.split(":");
+    const valor = resto.join(":").trim();
+    if (/^nome( completo)?( do cliente)?$/i.test(campo.trim()) && valor && !/^n[ãa]o informad/i.test(valor)) return valor;
+  }
+  return null;
+}

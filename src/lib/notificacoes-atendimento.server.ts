@@ -1,4 +1,4 @@
-import { atendimentoCompleto, detalhesNotificacao, dividirDetalhes, limparVariavel, montarMensagem, MODELO_NOTIFICACAO_IDIOMA, MODELO_NOTIFICACAO_NOME, type TipoNotificacao } from "./notificacoes-atendimento";
+import { atendimentoCompleto, dadosFinaisDoAtendente, nomeDosDados, detalhesNotificacao, dividirDetalhes, limparVariavel, montarMensagem, MODELO_NOTIFICACAO_IDIOMA, MODELO_NOTIFICACAO_NOME, type TipoNotificacao } from "./notificacoes-atendimento";
 
 type ChatDb = typeof import("@/integrations/supabase/chat-db.server").chatDb;
 type Msg = { direcao: string; texto: string | null };
@@ -86,11 +86,15 @@ export async function notificarAtendimento(
       if (ins.error) return;
     }
 
+    // Concluído: envia exatamente o bloco final de dados que o atendente montou, sem resumir.
+    const dadosFinais = input.tipo === "completo" ? dadosFinaisDoAtendente(input.historico) : null;
     const resumo = input.tipo === "transbordo"
       ? await resumirConversa(input.apiKey, input.historico, input.motivo ?? "Precisa de atendimento humano")
-      : input.concluido
-        ? await resumirConversa(input.apiKey, input.historico, "Lead concluiu o atendimento", "Em português, liste de forma curta, em uma única linha separada por \" | \", os dados que o cliente informou nesta conversa (ex.: objetivo, valor de crédito, nome limpo, estado civil, parcela, cidade, imóvel, simulação, visita).")
-        : undefined;
+      : dadosFinais
+        ? dadosFinais.join(" | ")
+        : input.concluido
+          ? await resumirConversa(input.apiKey, input.historico, "Lead concluiu o atendimento", "Liste, em uma única linha separada por \" | \", TODOS os dados que o cliente informou e todos os valores apresentados pelo atendente (números, valores, datas, escolhas), no formato \"Campo: valor\". Não resuma, não omita nenhum dado e copie os valores exatamente como aparecem na conversa.")
+          : undefined;
     const { assunto, texto } = montarMensagem({
       tipo: input.tipo,
       agente: cfg.name ?? "assistente",
@@ -101,7 +105,7 @@ export async function notificarAtendimento(
     });
 
     void texto;
-    const nome = limparVariavel(conv?.contato_nome?.trim() || "Não informado");
+    const nome = limparVariavel((dadosFinais && nomeDosDados(dadosFinais)) || conv?.contato_nome?.trim() || "Não informado");
     const telefone = `+${input.contactWaId}`;
     const partes = dividirDetalhes(detalhesNotificacao({ tipo: input.tipo, agente: cfg.name ?? "assistente", dados: conv?.dados_capturados ?? {}, resumo }));
     for (const to of numeros) {

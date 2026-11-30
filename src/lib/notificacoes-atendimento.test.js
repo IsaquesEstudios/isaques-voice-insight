@@ -37,3 +37,26 @@ describe("modelo de notificação", () => {
     expect(limparVariavel("a\nb")).toBe("a | b");
   });
 });
+
+import { dadosFinaisDoAtendente, detalhesNotificacao as detalhes, nomeDosDados } from "./notificacoes-atendimento";
+
+describe("dados finais exatos na notificação", () => {
+  const resumoFinal = "RESUMO DO ATENDIMENTO\n\n- Nome: Rayan Penteado\n- Cidade: Bauru\n- Simulação: crédito R$ 200.000,00, parcela aproximada R$ 1.660,00\n- Parcela cabe no orçamento: Sim\n\nUm consultor entrará em contato.";
+  it("envia todas as linhas do bloco final, com valores exatos", () => {
+    const linhas = dadosFinaisDoAtendente([{ direcao: "entrada", texto: "Sim" }, { direcao: "saida", texto: resumoFinal }]);
+    expect(linhas).toEqual(["Nome: Rayan Penteado", "Cidade: Bauru", "Simulação: crédito R$ 200.000,00, parcela aproximada R$ 1.660,00", "Parcela cabe no orçamento: Sim"]);
+    const d = detalhes({ tipo: "completo", agente: "Cesar", resumo: linhas.join(" | ") });
+    expect(d).toContain("R$ 1.660,00");
+  });
+  it("funciona para qualquer segmento", () => {
+    const linhas = dadosFinaisDoAtendente([{ direcao: "saida", texto: "Pedido:\n1. Produto: Pizza grande\n2. Endereço: Rua A, 10\n3. Pagamento: Pix" }]);
+    expect(linhas).toEqual(["Produto: Pizza grande", "Endereço: Rua A, 10", "Pagamento: Pix"]);
+  });
+  it("sem bloco de dados retorna null", () => {
+    expect(dadosFinaisDoAtendente([{ direcao: "saida", texto: "Obrigado pelo contato!" }])).toBeNull();
+  });
+  it("usa o nome informado e ignora Não informado", () => {
+    expect(nomeDosDados(["Nome: Rayan"])).toBe("Rayan");
+    expect(nomeDosDados(["Nome: Não informado"])).toBeNull();
+  });
+});
