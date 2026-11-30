@@ -39,15 +39,14 @@ function DirectTikTok() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Direct do TikTok</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Receba e responda mensagens diretas da conta conectada.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Demonstração do Direct; as mensagens dependem da liberação do Business Messaging pelo TikTok.</p>
           </div>
           <Badge variant="secondary">Em breve</Badge>
         </div>
 
         <BarraConexaoTikTok
           escopos={[
-            { id: "user.info.basic", uso: "Identificar a conta e os contatos das conversas." },
-            { id: "im.direct_messages", uso: "Ler e enviar mensagens diretas da conta." },
+            { id: "user.info.basic", uso: "Identifica a conta autorizada; não libera mensagens diretas." },
           ]}
         />
 

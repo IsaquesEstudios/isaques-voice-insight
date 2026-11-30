@@ -10,6 +10,11 @@ describe("TikTok direto e transferível", () => {
   test("rejeita permissões arbitrárias e inclui a identidade básica", () => {
     expect(validarEscoposTikTok(["video.list"])).toEqual(["user.info.basic", "video.list"]);
     expect(() => validarEscoposTikTok(["permissao.inventada"])).toThrow();
+    expect(() => validarEscoposTikTok(["im.direct_messages"])).toThrow();
+  });
+  test("usa o escopo de colaboração exibido no portal do TikTok", () => {
+    expect(validarEscoposTikTok(["video.collab"])).toEqual(["user.info.basic", "video.collab"]);
+    expect(validarEscoposTikTok(["video.collaboration"])).toEqual(["user.info.basic", "video.collab"]);
   });
   test("tokens cifrados continuam legíveis com a mesma chave em outra hospedagem", () => {
     const fixture = "token-ficticio-de-teste";

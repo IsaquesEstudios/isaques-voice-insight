@@ -58,7 +58,7 @@ function VideosTikTok() {
           escopos={[
             { id: "video.list", uso: "Lista os vídeos públicos da conta." },
             { id: "video.manage", uso: "Edita a legenda, verifica o status da edição e exclui vídeos." },
-            { id: "video.collaboration", uso: "Cria e gerencia convites de colaboração nos vídeos." },
+            { id: "video.collab", uso: "Cria e gerencia convites de colaboração nos vídeos." },
           ]}
         />
 
