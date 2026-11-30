@@ -38,8 +38,13 @@ export const concluirTikTok = createServerFn({ method: "POST" })
     // Consumo atômico: o mesmo state não autoriza outra gravação nem outra conta.
     const { data: session, error } = await chatDb.from("tiktok_oauth_sessoes").delete().eq("state", data.state).eq("user_id", context.userId).gt("expira_em", new Date().toISOString()).select("redirect_uri").maybeSingle<{ redirect_uri: string }>();
     if (error || !session) throw new Error("A autorização expirou ou já foi utilizada. Conecte novamente.");
-    const { trocarCodigoTikTok, cifrarTikTok, nomePerfilTikTok } = await import("./tiktok.server");
-    const token = await trocarCodigoTikTok({ clientKey, clientSecret, code: data.code, redirectUri: session.redirect_uri });
+    const { trocarCodigoTikTok, cifrarTikTok, nomePerfilTikTok, ErroAutorizacaoTikTok } = await import("./tiktok.server");
+    const token = await trocarCodigoTikTok({ clientKey, clientSecret, code: data.code, redirectUri: session.redirect_uri }).catch((cause: unknown) => {
+      if (cause instanceof ErroAutorizacaoTikTok) return { error: cause.message };
+      throw cause;
+    });
+    // Erros recuperáveis são dados: a publicação não deve ocultar o motivo seguro do provedor.
+    if ("error" in token) return { ok: false, error: token.error } as const;
     const displayName = await nomePerfilTikTok(token.access_token);
     const now = Date.now();
     const { error: saveError } = await chatDb.from("tiktok_conexoes").upsert({
@@ -50,7 +55,7 @@ export const concluirTikTok = createServerFn({ method: "POST" })
       refresh_expires_at: new Date(now + token.refresh_expires_in * 1000).toISOString(), updated_at: new Date(now).toISOString(),
     }, { onConflict: "user_id" });
     if (saveError) throw new Error("TikTok autorizou, mas a conexão não pôde ser salva. Tente novamente.");
-    return { ok: true };
+    return { ok: true } as const;
   });
 
 export const statusTikTok = createServerFn({ method: "POST" })

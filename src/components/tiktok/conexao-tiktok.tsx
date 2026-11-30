@@ -53,7 +53,11 @@ export function BarraConexaoTikTok({ escopos }: { escopos: { id: string; uso: st
       const completion = aguardarTikTok(popup, result.state, result.callbackOrigin);
       popup.location.href = result.url;
       const code = await completion;
-      await complete({ data: { state: result.state, code } });
+      const outcome = await complete({ data: { state: result.state, code } });
+      if (!outcome.ok) {
+        setAviso(outcome.error);
+        return;
+      }
       await refresh();
       toast.success("Autorização do TikTok concluída e salva.");
     } catch (cause) {
