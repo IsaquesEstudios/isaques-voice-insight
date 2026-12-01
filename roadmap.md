@@ -78,3 +78,10 @@
 - [x] Reorganizar o menu: Leads e E-mails em Plataforma, "Outros" virou Gestão, Ganhe conosco oculto só no menu.
 
 - [x] Página E-mails reduzida a 2 notificações (reunião com cliente, métricas para o dono) + aviso de marketing por e-mail; 4 testes aprovados.
+
+## Direct — chegada de mensagens e falhas da IA
+- [x] Atualizar a cada 5 segundos, reaproveitar usuário salvo e cache de campos opcionais recusados pela Meta.
+- [x] Assinatura de aplicativo e Página ativada e confirmada na Meta; histórico busca o contato correto sem user_id inválido, mantendo pausas manuais e tolerando atraso da Graph.
+- [x] Aviso vermelho para falhas de API/IA, configuração e recebimento; explicar pausa humana na conversa.
+- [x] Testes de resposta, recusa, limite, pausa, estado e conexão aprovados; diagnóstico da assinatura real retorna sem aviso.
+- [ ] Confirmar nova resposta no Direct real após publicação — precisa de nova mensagem e IA ativada na conversa; sessão externa não disponível para verificação pela interface.

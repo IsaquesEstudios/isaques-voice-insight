@@ -8,7 +8,9 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
-mock.module("./instagram-conexao.server", () => ({ obterCredencialInstagram: async (owner) => { expect(owner).toBe("owner"); } }));
+mock.module("./instagram-conexao.server", () => ({ obterCredencialInstagram: async (owner) => { expect(owner).toBe("owner"); return { pageId: "p", token: "test-token" }; } }));
+let assinada = false;
+mock.module("./instagram-direct.server", () => ({ assinarMensagensDirect: async (page, token) => { expect(page).toBe("p"); expect(token).toBe("test-token"); assinada = true; } }));
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (tabela) => {
   const q = { select: () => q, eq: (campo, valor) => { if (campo === "user_id") expect(valor).toBe("owner"); return q; },
     update: (r) => { gravacao = r; return q; }, maybeSingle: async () => ({ data: tabela === "whatsapp_ai_agents" && !donoAgente ? null : { user_id: "owner", id: "agent" }, error: null }) };
@@ -27,4 +29,5 @@ test("rejeita assistente de outra conta", async () => {
 test("salva ativação e assistente no Instagram do proprietário", async () => {
   await salvarIaDirect({ data: conn });
   expect(gravacao).toEqual({ ia_automatica: true, ia_agent_id: conn.agentId });
+  expect(assinada).toBe(true);
 });

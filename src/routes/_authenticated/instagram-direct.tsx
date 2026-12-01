@@ -10,6 +10,7 @@ import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { configuracaoIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
+import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
 import { PerfilContatoDirect } from "@/components/instagram/perfil-contato";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
 import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
@@ -45,10 +46,10 @@ function DirectPage() {
   const [enviando, setEnviando] = useState(false);
   const [alterando, setAlterando] = useState(false);
   const mensagens = useRef<HTMLDivElement>(null);
-  const config = useQuery({ queryKey: ["instagram-direct-config", ig.conexao?.igId], enabled: Boolean(ig.conexao), staleTime: 60_000,
+  const config = useQuery({ queryKey: ["instagram-direct-config", ig.conexao?.igId], enabled: Boolean(ig.conexao), staleTime: 60_000, refetchInterval: 60_000,
     queryFn: () => { if (!ig.conexao) throw new Error("Instagram não conectado."); return configFn({ data: ig.conexao }); },
   });
-  const consulta = useQuery({ queryKey: ["instagram-direct", ig.conexao?.igId, filtro, buscaAplicada], enabled: Boolean(ig.conexao), refetchInterval: 15000, staleTime: 10_000, placeholderData: keepPreviousData,
+  const consulta = useQuery({ queryKey: ["instagram-direct", ig.conexao?.igId, filtro, buscaAplicada], enabled: Boolean(ig.conexao), refetchInterval: (q) => q.state.error ? 30_000 : INTERVALO_DIRECT_MS, staleTime: INTERVALO_DIRECT_MS, placeholderData: keepPreviousData,
     queryFn: () => { if (!ig.conexao) return []; return listar({ data: { ...ig.conexao, filtro, busca: buscaAplicada } }); },
   });
   // Só mostra o aviso depois de verificar a conexão, para não piscar a tela errada.
@@ -56,6 +57,14 @@ function DirectPage() {
   const conversas = (consulta.data ?? []).slice().sort((a, b) => Number(fixadas.includes(b.id)) - Number(fixadas.includes(a.id)));
   const ativa = conversas.find((c) => c.id === ativaId);
   const chaveFixadas = config.data?.usuarioId && ig.conexao ? `omniasyn:instagram-fixadas:${config.data.usuarioId}:${ig.conexao.igId}` : null;
+  const falhaConversa = ativa?.erroIa || conversas.find((c) => c.erroIa)?.erroIa;
+  const erroDirect = ig.aviso || (consulta.error instanceof Error ? consulta.error.message : null) || (config.error instanceof Error ? config.error.message : null) || config.data?.aviso || falhaConversa;
+  const ultimoAviso = useRef<string | null>(null);
+  useEffect(() => {
+    const aviso = erroDirect ?? null;
+    if (aviso && aviso !== ultimoAviso.current) toast.error(aviso);
+    ultimoAviso.current = aviso;
+  }, [erroDirect]);
   useEffect(() => { const t = setTimeout(() => setBuscaAplicada(busca), 250); return () => clearTimeout(t); }, [busca]);
   useEffect(() => {
     setFixadas([]);
@@ -105,6 +114,7 @@ function DirectPage() {
       <Link to="/instagram-configuracoes" preload="intent" className="ds-button ds-button--sm ds-button--outline"><Settings2 aria-hidden="true" />Configurar IA</Link>
     </div>
     </RedesSociaisFaixa>
+    {erroDirect ? <Alert variant="destructive" role="alert">{erroDirect}</Alert> : null}
     {semConta ? <div className="instagram-direct-empty" role="status"><p>Conecte seu Instagram primeiro para ver e responder as conversas do Direct.</p><Link to="/instagram-configuracoes" className="ds-button ds-button--md ds-button--primary">Conectar Instagram</Link></div> : <div className="instagram-direct-chat">
       <aside aria-label="Conversas do Instagram" className={`instagram-direct-list ${ativaId ? "is-hidden" : ""}`}>
         <div className="instagram-direct-list-controls">
@@ -121,13 +131,13 @@ function DirectPage() {
         </div>
       </aside>
       <section aria-label="Mensagens do Direct" className={`instagram-direct-message-pane ${!ativaId ? "is-hidden" : ""}`}>
-        {ig.aviso || consulta.isError ? <div className="instagram-direct-alert"><Alert variant="destructive">{ig.aviso || (consulta.error instanceof Error ? consulta.error.message : "Falha ao carregar o Direct.")}</Alert></div> : null}
         {ativa ? <>
           <header className="instagram-direct-header">
             {mobile ? <Button variant="ghost" size="icon" onClick={() => setAtivaId("")} aria-label="Voltar às conversas" title="Voltar às conversas"><ArrowLeft /></Button> : null}
             <Button variant="ghost" size="lg" disabled={!ativa.clienteId} onClick={() => setPerfil(ativa)} title="Ver perfil do contato" aria-label={`Ver perfil de ${ativa.nome}`}><span className="instagram-direct-header-person"><Avatar size="sm">{ativa.nome.slice(0, 2).toUpperCase()}</Avatar><span><strong>{ativa.usuario || ativa.nome}</strong></span></span></Button>
             <div className="instagram-direct-header-actions"><Button size="sm" variant={ativa.iaAtiva ? "destructive" : "primary"} disabled={alterando || enviando || !ativa.clienteId || !config.data?.automatico} onClick={() => alterarAtendimento(ativa.iaAtiva)} aria-label={ativa.iaAtiva ? "Desativar atendimento por IA" : "Ativar atendimento por IA"} title={!config.data?.automatico ? "Ative o atendimento automático e selecione uma IA em Configurações." : ativa.iaAtiva ? "Desativar atendimento por IA nesta conversa" : "Ativar atendimento por IA nesta conversa"}><Bot aria-hidden="true" />{alterando ? "Aguarde…" : ativa.iaAtiva ? "IA: OFF" : "IA: ON"}</Button></div>
           </header>
+          {!ativa.iaAtiva ? <Alert variant="warning" role="status">{!config.data?.automatico ? "O atendimento automático está desligado. Ative e selecione uma IA em Configurações." : ativa.finalizada ? "Este atendimento foi finalizado. Ative a IA nesta conversa para retomar." : "A IA está pausada nesta conversa por atendimento humano. Ative a IA para retomar as respostas."}</Alert> : null}
           <div ref={mensagens} className="instagram-direct-messages">{ativa.msgs.map((m, i) => <div key={m.id || i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}><div className="instagram-direct-bubble">{m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}<p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p></div></div>)}</div>
         </> : <div className="instagram-direct-empty">{ig.conexao ? "Selecione uma conversa" : "Instagram não conectado."}</div>}
         <form className="instagram-direct-compose" onSubmit={(e) => { e.preventDefault(); enviar(); }}><div className="instagram-direct-field"><label htmlFor="msg-direct">Mensagem</label><Input id="msg-direct" value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" disabled={!ativa?.clienteId || !ig.conexao || enviando} /></div><Button type="submit" size="icon" disabled={!texto.trim() || !ig.conexao || !ativa?.clienteId || enviando} aria-label="Enviar mensagem" title="Enviar mensagem"><Send /></Button></form>

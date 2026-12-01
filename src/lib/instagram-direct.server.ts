@@ -1,15 +1,35 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { obterCredencialInstagram } from "@/lib/instagram-conexao.server";
 import { cachePerfilValido, type PerfilContatoInstagram } from "./instagram-direct-regras";
+import { avisoFalhaDirect, classificarErroMeta, type FalhaDirect } from "./instagram-direct-erros";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
+export class ErroMetaDirect extends Error {
+  constructor(public readonly status: FalhaDirect) { super(avisoFalhaDirect(status) ?? "Falha no Direct."); }
+}
 export async function graphDirect<T>(path: string, token: string, body?: unknown): Promise<T> {
-  const r = await fetch(`${GRAPH}${path}`, { method: body ? "POST" : "GET", headers: {
+  const r = await fetch(`${GRAPH}${path}`, { signal: AbortSignal.timeout(15000), method: body ? "POST" : "GET", headers: {
     Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}),
-  }, ...(body ? { body: JSON.stringify(body) } : {}) });
-  const json = await r.json() as T & { error?: { code?: number } };
-  if (!r.ok || json.error) throw new Error(json.error?.code === 190 ? "A autorização do Instagram expirou. Reconecte em Configurações." : "O Instagram não disponibilizou esses dados. Tente novamente.");
+  }, ...(body ? { body: JSON.stringify(body) } : {}) }).catch(() => { throw new ErroMetaDirect("failed_network"); });
+  const json = await r.json().catch(() => { throw new ErroMetaDirect("failed_meta"); }) as T & { error?: { code?: number; error_subcode?: number } };
+  if (!r.ok || json.error) throw new ErroMetaDirect(classificarErroMeta(json.error?.code, json.error?.error_subcode, r.status));
   return json;
+}
+
+export async function assinarMensagensDirect(pageId: string, token: string) {
+  await graphDirect(`/${pageId}/subscribed_apps`, token, { subscribed_fields: "messages,messaging_postbacks" });
+}
+
+export async function diagnosticoAssinaturaDirect(pageId: string, token: string) {
+  const appId = process.env["META_APP_ID"], secret = process.env["META_APP_SECRET"];
+  if (!appId || !secret) return "A integração de mensagens da Meta não está configurada.";
+  const [pagina, app] = await Promise.all([
+    graphDirect<{ data: { id: string; subscribed_fields?: string[] }[] }>(`/${pageId}/subscribed_apps`, token),
+    graphDirect<{ data: { object: string; active?: boolean; callback_url?: string; fields?: { name: string }[] }[] }>(`/${appId}/subscriptions`, `${appId}|${secret}`),
+  ]);
+  if (!app.data.some((s) => s.object === "instagram" && s.active && s.callback_url?.endsWith("/api/public/webhooks/instagram") && s.fields?.some((f) => f.name === "messages"))) return "O recebimento automático do Direct não está configurado na Meta. As mensagens podem aparecer na lista, mas não chegam à IA.";
+  if (!pagina.data.some((s) => s.id === appId && s.subscribed_fields?.includes("messages"))) return "A conta não está inscrita para receber mensagens do Direct. Reconecte em Configurações ou salve novamente o atendimento automático.";
+  return null;
 }
 
 export async function lerConfiguracaoDirect(userId: string, igId: string) {
@@ -20,17 +40,21 @@ export async function lerConfiguracaoDirect(userId: string, igId: string) {
 
 export async function estadosDirect(userId: string, igId: string, ids: string[]) {
   const config = await lerConfiguracaoDirect(userId, igId);
-  if (!ids.length) return { config, manuais: new Set<string>(), respostasIa: new Set<string>(), finalizadas: new Map<string, string>() };
+  if (!ids.length) return { config, manuais: new Set<string>(), respostasIa: new Set<string>(), finalizadas: new Map<string, string>(), falhas: new Map<string, string>() };
   const [controles, runs] = await Promise.all([
     chatDb.from("instagram_direct_controles").select("igsid, manual").eq("user_id", userId).eq("ig_id", igId).in("igsid", ids).limit(100),
-    chatDb.from("instagram_direct_ai_runs").select("igsid, reply_id, status, created_at").eq("user_id", userId).eq("ig_id", igId).in("status", ["sent", "concluded"]).order("created_at", { ascending: false }).limit(200),
+    chatDb.from("instagram_direct_ai_runs").select("igsid, reply_id, status, created_at").eq("user_id", userId).eq("ig_id", igId).in("igsid", ids).order("created_at", { ascending: false }).limit(200),
   ]);
+  if (controles.error || runs.error) throw new Error("Não foi possível consultar o estado dos atendimentos por IA do Direct.");
   const finalizadas = new Map<string, string>();
+  const falhas = new Map<string, string>(), vistos = new Set<string>();
   for (const run of runs.data ?? []) {
+    const id = String(run.igsid);
+    if (!vistos.has(id)) { const aviso = avisoFalhaDirect(String(run.status)); if (aviso) falhas.set(id, aviso); vistos.add(id); }
     if (run.status === "concluded" && !finalizadas.has(String(run.igsid))) finalizadas.set(String(run.igsid), String(run.created_at));
   }
   return { config, manuais: new Set<string>((controles.data ?? []).filter((c) => c.manual).map((c) => String(c.igsid))),
-    finalizadas, respostasIa: new Set<string>((runs.data ?? []).flatMap((r) => r.reply_id ? [String(r.reply_id)] : [])) };
+    finalizadas, falhas, respostasIa: new Set<string>((runs.data ?? []).flatMap((r) => r.reply_id ? [String(r.reply_id)] : [])) };
 }
 
 export async function validarContatoDirect(userId: string, referencia: { pageId: string; igId: string }, igsid: string) {

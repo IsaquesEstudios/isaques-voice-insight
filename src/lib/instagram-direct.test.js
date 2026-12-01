@@ -15,18 +15,18 @@ mock.module("@/integrations/supabase/external-auth-middleware", () => ({ require
 mock.module("@/lib/instagram-conexao.server", () => ({
   obterCredencialInstagram: async (owner, reference) => {
     expect(owner).toBe("owner-test");
-    return { pageId: reference.pageId, igId: reference.igId, token: "server-token" };
+    return { pageId: reference.pageId, igId: reference.igId, username: "omniasyn", token: "server-token" };
   },
 }));
 mock.module("@/lib/instagram-direct.server", () => ({
-  estadosDirect: async () => ({ config: { automatico: false }, manuais: new Set(), respostasIa: new Set() }),
+  estadosDirect: async () => ({ config: { automatico: false }, manuais: new Set(), respostasIa: new Set(), finalizadas: new Map(), falhas: new Map() }),
 }));
 const { listarDirectInstagram, enviarDirectInstagram } = await import("./instagram.functions");
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 const conn = { pageId: "page-owner", igId: "ig-owner" };
 
-test("usa o remetente da última mensagem do cliente, nunca a própria conta com outro ID", async () => {
+test("usa o participante do cliente, nunca a própria conta com outro ID", async () => {
   globalThis.fetch = mock(async (url) => {
     if (!String(url).includes("/conversations?")) return Response.json({ username: "Omniasyn" });
     const fields = new URL(url).searchParams.get("fields");
@@ -43,18 +43,28 @@ test("usa o remetente da última mensagem do cliente, nunca a própria conta com
     }] });
   });
   const [conversation] = await listarDirectInstagram({ data: conn });
-  expect(conversation.clienteId).toBe("client-igsid");
+  expect(conversation.clienteId).toBe("participant-other");
   expect(conversation.msgs.find((m) => m.texto === "Resposta").de).toBe("humano");
   expect(conversation.msgs.find((m) => m.texto === "Nova").de).toBe("cliente");
 });
 
-test("não usa participante como destinatário sem mensagem recebida", async () => {
+test("identifica o participante de uma conversa mesmo quando a página de mensagens está vazia", async () => {
   globalThis.fetch = mock(async (url) => Response.json(String(url).includes("/conversations?")
     ? { data: [{ id: "conversation-a", participants: { data: [{ id: "unknown-participant" }] }, messages: { data: [] } }] }
     : { username: "omniasyn" }));
   const [conversation] = await listarDirectInstagram({ data: conn });
-  expect(conversation.clienteId).toBe("");
-  expect(() => enviarDirectInstagram({ data: { ...conn, recipientId: conversation.clienteId, texto: "Oi" } })).toThrow("Destinatário ausente.");
+  expect(conversation.clienteId).toBe("unknown-participant");
+});
+
+test("não consulta novamente o perfil da empresa quando o usuário já está salvo", async () => {
+  let chamadas = 0;
+  globalThis.fetch = mock(async (url) => {
+    chamadas++;
+    expect(String(url)).toContain("/conversations?");
+    return Response.json({ data: [] });
+  });
+  await listarDirectInstagram({ data: conn });
+  expect(chamadas).toBe(1);
 });
 
 test("envia resposta ao IGSID com messaging_type RESPONSE", async () => {

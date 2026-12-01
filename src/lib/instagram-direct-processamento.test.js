@@ -1,0 +1,67 @@
+import { beforeEach, expect, mock, test } from "bun:test";
+let manual, falhaIa, falhaMeta, resposta, statuses, enviados, caminhos, historico;
+const conta = { user_id: "owner", ig_id: "ig", page_id: "page", token_ciphertext: "encrypted", ia_automatica: true, ia_agent_id: "agent" };
+mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (table) => {
+  let update;
+  const result = () => ({ error: null, data: table === "instagram_conexoes" ? [conta] : [] });
+  const q = {
+    select: () => q, or: () => q, limit: () => q,
+    eq: (key, value) => { if (key === "user_id") expect(value).toBe("owner"); return q; },
+    insert: () => q, update: (value) => { update = value; return q; }, upsert: () => q,
+    maybeSingle: async () => ({ error: null, data: table === "instagram_conexoes" ? conta : table === "instagram_direct_controles" ? { manual } : table === "whatsapp_ai_credentials" ? { gemini_api_key_ciphertext: "encrypted" } : { name: "Assistente", assuntos: [] } }),
+    then: (resolve) => { if (update) statuses.push(update.status); return Promise.resolve(result()).then(resolve); },
+  };
+  return q;
+} } }));
+mock.module("@/lib/whatsapp-ai.server", () => ({ decryptApiKey: async () => "secret-not-logged", generateGeminiReply: async (input) => {
+  historico = input.history;
+  if (falhaIa) throw new Error("secret-provider-response");
+  return resposta;
+} }));
+class ErroMetaDirect extends Error { constructor(status) { super("safe"); this.status = status; } }
+mock.module("./instagram-direct.server", () => ({ ErroMetaDirect, graphDirect: async (path, _token, body) => {
+  caminhos.push(path);
+  if (body) { if (falhaMeta) throw new ErroMetaDirect("failed_permission"); enviados.push(body); return { message_id: "reply" }; }
+  const messages = { data: [{ id: "old", from: { id: "client" }, message: "Anterior", created_time: new Date(Date.now() - 60000).toISOString() }] };
+  if (path.includes("/conversations?")) return { data: [
+    { id: "wrong", participants: { data: [{ id: "other" }] }, messages: { data: [] } },
+    { id: "correct", participants: { data: [{ id: "client" }] }, messages },
+  ] };
+  return { messages };
+} }));
+const { processarEventosDirect } = await import("./instagram-direct-ai.server");
+beforeEach(() => { manual = false; falhaIa = false; falhaMeta = false; resposta = "Olá!"; statuses = []; enviados = []; caminhos = []; historico = []; });
+const entradas = () => [{ id: "ig", messaging: [{ sender: { id: "client" }, recipient: { id: "ig" }, timestamp: Date.now() - 1000, message: { mid: "new", text: "Oi" } }] }];
+
+test("responde ao contato certo sem filtro user_id inválido e sem descartar evento ainda ausente na Graph", async () => {
+  await processarEventosDirect(entradas());
+  expect(caminhos.every((path) => !path.includes("user_id="))).toBe(true);
+  expect(caminhos.some((path) => path.startsWith("/correct?"))).toBe(true);
+  expect(historico.at(-1)).toEqual({ direcao: "entrada", texto: "Oi" });
+  expect(enviados).toEqual([{ recipient: { id: "client" }, messaging_type: "RESPONSE", message: { text: "Olá!" } }]);
+  expect(statuses).toEqual(["sent"]);
+});
+test("preserva pausa manual e não chama a IA nem envia mensagens", async () => {
+  manual = true;
+  await processarEventosDirect(entradas());
+  expect(historico).toEqual([]);
+  expect(enviados).toEqual([]);
+  expect(statuses).toEqual([]);
+});
+test("registra falha da IA sem persistir mensagem sensível do provedor", async () => {
+  falhaIa = true;
+  await processarEventosDirect(entradas());
+  expect(statuses).toEqual(["failed_ai"]);
+  expect(enviados).toEqual([]);
+});
+test("registra motivo fechado quando a Meta recusa o envio", async () => {
+  falhaMeta = true;
+  await processarEventosDirect(entradas());
+  expect(statuses).toEqual(["failed_permission"]);
+});
+test("registra resposta acima do limite da API sem enviar", async () => {
+  resposta = "a".repeat(1001);
+  await processarEventosDirect(entradas());
+  expect(statuses).toEqual(["failed_length"]);
+  expect(enviados).toEqual([]);
+});

@@ -9,21 +9,24 @@ export const configuracaoIaDirect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => conexao.parse(input))
   .handler(async ({ data, context }) => {
     const { obterCredencialInstagram } = await import("./instagram-conexao.server");
-    await obterCredencialInstagram(context.userId, data);
-    const { lerConfiguracaoDirect } = await import("./instagram-direct.server");
+    const cred = await obterCredencialInstagram(context.userId, data);
+    const { lerConfiguracaoDirect, diagnosticoAssinaturaDirect } = await import("./instagram-direct.server");
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-    const [config, agentes] = await Promise.all([
+    const [config, agentes, assinatura, chave] = await Promise.all([
       lerConfiguracaoDirect(context.userId, data.igId),
       chatDb.from("whatsapp_ai_agents").select("id, name").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(100),
+      diagnosticoAssinaturaDirect(cred.pageId, cred.token).catch((e: unknown) => e instanceof Error ? e.message : "Não foi possível verificar o recebimento de mensagens da Meta."),
+      chatDb.from("whatsapp_ai_credentials").select("user_id").eq("user_id", context.userId).maybeSingle(),
     ]);
-    return { ...config, usuarioId: context.authUserId, agentes: (agentes.data ?? []).map((a) => ({ id: String(a.id), name: String(a.name) })) };
+    const aviso = config.aviso ?? assinatura ?? (config.automatico && (!config.agentId || !agentes.data?.some((a) => String(a.id) === config.agentId) || !chave.data) ? "O assistente ou a chave de IA não está disponível. Confira Configurações e Chaves de API." : null);
+    return { ...config, aviso, usuarioId: context.authUserId, agentes: (agentes.data ?? []).map((a) => ({ id: String(a.id), name: String(a.name) })) };
   });
 
 export const salvarIaDirect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => conexao.extend({ automatico: z.boolean(), agentId: z.string().uuid().nullable() }).parse(input))
   .handler(async ({ data, context }) => {
     const { obterCredencialInstagram } = await import("./instagram-conexao.server");
-    await obterCredencialInstagram(context.userId, data);
+    const cred = await obterCredencialInstagram(context.userId, data);
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     if (data.automatico && !data.agentId) throw new Error("Selecione o assistente antes de ativar as respostas automáticas.");
     if (data.agentId) {
@@ -33,6 +36,8 @@ export const salvarIaDirect = createServerFn({ method: "POST" })
     if (data.automatico) {
       const chave = await chatDb.from("whatsapp_ai_credentials").select("user_id").eq("user_id", context.userId).maybeSingle();
       if (!chave.data) throw new Error("Configure a chave de IA em Chaves de API antes de ativar o Direct.");
+      const { assinarMensagensDirect } = await import("./instagram-direct.server");
+      await assinarMensagensDirect(cred.pageId, cred.token);
     }
     const r = await chatDb.from("instagram_conexoes").update({ ia_automatica: data.automatico, ia_agent_id: data.agentId })
       .eq("user_id", context.userId).eq("ig_id", data.igId).select("user_id").maybeSingle();

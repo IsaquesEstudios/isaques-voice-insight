@@ -4,6 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middl
 import { correspondeDirect, type FiltroDirect } from "./instagram-direct-regras";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
+// Cache apenas de capacidade: não guarda mensagens nem credenciais.
+const camposDirect = new Map<string, { campos: string; ate: number }>();
 
 async function graph<T>(path: string, token: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
@@ -57,6 +59,8 @@ export const conectarInstagram = createServerFn({ method: "POST" })
       username: conexao.username, token_ciphertext: await encryptApiKey(pg.access_token), updated_at: new Date().toISOString(),
     }, { onConflict: "user_id" });
     if (error) throw new Error("Não foi possível salvar o Instagram na sua conta. A tabela de conexões precisa estar configurada no banco externo.");
+    const { assinarMensagensDirect } = await import("./instagram-direct.server");
+    await assinarMensagensDirect(conexao.pageId, pg.access_token);
     return conexao;
   });
 
@@ -90,8 +94,7 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
     const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
     // Nome de usuário da própria conta: na conversa a empresa pode aparecer com outro ID.
-    const perfil = await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token);
-    const meuUser = perfil.username?.toLowerCase();
+    const meuUser = data.username?.toLowerCase() ?? (await graph<{ username?: string }>(`/${data.igId}?fields=username`, data.token)).username?.toLowerCase();
     if (!meuUser) throw new Error("Não foi possível identificar sua conta do Instagram. Conecte novamente.");
     type Resposta = {
       data: {
@@ -105,7 +108,16 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
       data.token,
     );
     // Stories, mídias e compartilhamentos são opcionais: se a Meta recusar esses campos, lista só o texto.
-    const r = await buscar(CAMPOS_MENSAGEM_COMPLETOS).catch(() => buscar(CAMPOS_MENSAGEM_BASICOS));
+    const chaveCampos = `${context.userId}:${data.igId}`;
+    const capacidade = camposDirect.get(chaveCampos);
+    const campos = capacidade && capacidade.ate > Date.now() ? capacidade.campos : CAMPOS_MENSAGEM_COMPLETOS;
+    const r = await buscar(campos).catch(async (erro) => {
+      if (campos === CAMPOS_MENSAGEM_BASICOS) throw erro;
+      const basico = await buscar(CAMPOS_MENSAGEM_BASICOS);
+      if (camposDirect.size >= 100) camposDirect.clear();
+      camposDirect.set(chaveCampos, { campos: CAMPOS_MENSAGEM_BASICOS, ate: Date.now() + 5 * 60_000 });
+      return basico;
+    });
     const conversas = r.data.map((c) => {
       const minhas = new Set<string>([data.igId, data.pageId]);
       for (const p of c.participants?.data ?? []) {
@@ -143,6 +155,7 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
     const { estadosDirect } = await import("./instagram-direct.server");
     const estado = await estadosDirect(context.userId, data.igId, conversas.map((c) => c.clienteId).filter(Boolean));
     return conversas.map((c) => ({ ...c, manual: estado.manuais.has(c.clienteId),
+      erroIa: estado.falhas.get(c.clienteId) ?? null,
       finalizada: Boolean(estado.finalizadas.get(c.clienteId)) && (!c.ultimaClienteEm || Date.parse(c.ultimaClienteEm) <= Date.parse(estado.finalizadas.get(c.clienteId) ?? "")),
       iaAtiva: estado.config.automatico && !estado.manuais.has(c.clienteId),
       msgs: c.msgs.map((m) => ({ ...m, de: estado.respostasIa.has(m.id) ? "ia" as const : m.de })),
