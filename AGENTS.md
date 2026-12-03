@@ -11,7 +11,7 @@
 
 - TikTok uses direct provider OAuth, environment credentials, encrypted tokens and the external owner-scoped database, without Lovable connectors. Why: the integration must remain portable to another host.
 - Instagram connections are owner-scoped in the external database with encrypted credentials; API calls resolve tokens server-side, never from browser storage. Why: connections survive new sessions without exposing or mixing account credentials.
-- Instagram Direct list exclusions are browser-local, scoped by signed-in user and connected account, and match the latest message ID. Why: removing a chat must not delete Meta messages or hide new interactions.
+- Instagram Direct list exclusions are browser-local, scoped by signed-in user and connected account, and hide every message up to the latest message ID at exclusion time. Why: removing a chat must not delete Meta messages or hide new interactions.
 - Direct layout styles are scoped to its page and containing main element. Why: the chat fills the available panel without changing other dashboard pages.
 - Instagram Direct automation uses signed Meta webhooks, owner-scoped agent/control/run rows in the external database and rechecks human takeover before sending. Why: replies continue with the page closed without crossing accounts or overriding human attendance.
 - Instagram Direct subscribes the connected Facebook Page to messaging events on connection/AI activation; run failures use closed safe status codes surfaced to the owner. Why: messages reach automation and failures remain visible without exposing provider payloads or overriding manual pauses.

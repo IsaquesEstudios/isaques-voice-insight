@@ -11,12 +11,13 @@ import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.fu
 import { configuracaoIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
 import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
-import { conversaDirectVisivel, lerExclusoesDirect, marcadorConversaDirect, type ExclusoesDirect } from "@/lib/instagram-direct-exclusao";
+import { mensagensVisiveisDirect, lerExclusoesDirect, marcadorConversaDirect, type ExclusoesDirect } from "@/lib/instagram-direct-exclusao";
 import { PerfilContatoDirect } from "@/components/instagram/perfil-contato";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
 import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { useIsMobile } from "@/hooks/use-mobile";
 import "@/components/instagram-direct.css";
+import { MenuMensagem } from "@/components/mensagens/menu-mensagem";
 
 export const Route = createFileRoute("/_authenticated/instagram-direct")({
   head: () => ({ meta: [
@@ -60,7 +61,7 @@ function DirectPage() {
   const semConta = !ig.verificando && !ig.conexao;
   const chaveExclusoes = config.data?.usuarioId && ig.conexao ? `omniasyn:instagram-excluidas:${config.data.usuarioId}:${ig.conexao.igId}` : null;
   const exclusoesAtuais = exclusoes.chave === chaveExclusoes ? exclusoes.itens : {};
-  const conversas = (consulta.data ?? []).filter((c) => conversaDirectVisivel(c, exclusoesAtuais)).sort((a, b) => Number(fixadas.includes(b.id)) - Number(fixadas.includes(a.id)));
+  const conversas = (consulta.data ?? []).flatMap((c) => { const msgs = mensagensVisiveisDirect(c, exclusoesAtuais); return msgs ? [{ ...c, msgs }] : []; }).sort((a, b) => Number(fixadas.includes(b.id)) - Number(fixadas.includes(a.id)));
   const ativa = conversas.find((c) => c.id === ativaId);
   const chaveFixadas = config.data?.usuarioId && ig.conexao ? `omniasyn:instagram-fixadas:${config.data.usuarioId}:${ig.conexao.igId}` : null;
   const falhaConversa = ativa?.erroIa || conversas.find((c) => c.erroIa)?.erroIa;
@@ -169,7 +170,7 @@ function DirectPage() {
             <div className="instagram-direct-header-actions"><Button size="sm" variant={ativa.iaAtiva ? "destructive" : "primary"} disabled={alterando || enviando || !ativa.clienteId || !config.data?.automatico} onClick={() => alterarAtendimento(ativa.iaAtiva)} aria-label={ativa.iaAtiva ? "Desativar atendimento por IA" : "Ativar atendimento por IA"} title={!config.data?.automatico ? "Ative o atendimento automático e selecione uma IA em Configurações." : ativa.iaAtiva ? "Desativar atendimento por IA nesta conversa" : "Ativar atendimento por IA nesta conversa"}><Bot aria-hidden="true" />{alterando ? "Aguarde…" : ativa.iaAtiva ? "IA: OFF" : "IA: ON"}</Button><Button size="icon" variant="destructive" disabled={enviando || alterando || !chaveExclusoes} aria-label="Excluir conversa" title="Excluir conversa" onClick={() => setExcluirId(ativa.id)}><Trash2 aria-hidden="true" /></Button></div>
           </header>
           {!ativa.iaAtiva ? <Alert variant="warning" role="status">{!config.data?.automatico ? "O atendimento automático está desligado. Ative e selecione uma IA em Configurações." : ativa.finalizada ? "Este atendimento foi finalizado. Ative a IA nesta conversa para retomar." : "A IA está pausada nesta conversa por atendimento humano. Ative a IA para retomar as respostas."}</Alert> : null}
-          <div ref={mensagens} className="instagram-direct-messages">{ativa.msgs.map((m, i) => <div key={m.id || i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}><div className="instagram-direct-bubble">{m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}<p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p></div></div>)}</div>
+          <div ref={mensagens} className="instagram-direct-messages">{ativa.msgs.map((m, i) => <div key={m.id || i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}><div className="instagram-direct-bubble group relative"><MenuMensagem texto={m.texto} />{m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}<p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p></div></div>)}</div>
         </> : <div className="instagram-direct-empty">{ig.conexao ? "Selecione uma conversa" : "Instagram não conectado."}</div>}
         <form className="instagram-direct-compose" onSubmit={(e) => { e.preventDefault(); enviar(); }}><div className="instagram-direct-field"><label htmlFor="msg-direct">Mensagem</label><Input id="msg-direct" value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" disabled={!ativa?.clienteId || !ig.conexao || enviando} /></div><Button type="submit" size="icon" disabled={!texto.trim() || !ig.conexao || !ativa?.clienteId || enviando} aria-label="Enviar mensagem" title="Enviar mensagem"><Send /></Button></form>
       </section>
@@ -178,7 +179,7 @@ function DirectPage() {
     <dialog ref={confirmarExclusao} className="instagram-direct-dialog" aria-labelledby="excluir-direct-titulo" aria-describedby="excluir-direct-descricao" onCancel={() => setExcluirId(null)} onClose={() => setExcluirId(null)}>
       <div className="instagram-direct-dialog-heading"><h2 id="excluir-direct-titulo">Excluir conversa?</h2></div>
       <div className="instagram-contact-content">
-        <p id="excluir-direct-descricao">A conversa será removida da lista neste navegador, sem apagar as mensagens no Instagram nem alterar a IA. Se houver uma nova mensagem, ela aparecerá novamente.</p>
+        <p id="excluir-direct-descricao">A conversa será removida da lista neste navegador, sem apagar as mensagens no Instagram nem alterar a IA. Se a pessoa mandar uma nova mensagem, a conversa volta sem o histórico anterior.</p>
         <div className="instagram-direct-header-actions"><Button variant="outline" onClick={() => setExcluirId(null)} autoFocus>Cancelar</Button><Button variant="destructive" onClick={excluirConversa}><Trash2 aria-hidden="true" />Excluir conversa</Button></div>
       </div>
     </dialog>

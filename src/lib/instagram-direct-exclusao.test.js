@@ -18,3 +18,10 @@ test("preferência inválida e conversa sem identificação da mensagem não esc
   expect(lerExclusoesDirect('{"a":123,"b":"mensagem"}')).toEqual({ b: "mensagem" });
   expect(conversaDirectVisivel({ id: "a", msgs: [] }, { a: "mensagem" })).toBe(true);
 });
+test("após excluir, uma nova mensagem volta sem o histórico anterior", async () => {
+  const { mensagensVisiveisDirect } = await import("./instagram-direct-exclusao");
+  const conversa = { id: "c", msgs: [{ id: "m1" }, { id: "m2" }, { id: "m3" }] };
+  expect(mensagensVisiveisDirect(conversa, { c: "m2" })).toEqual([{ id: "m3" }]);
+  expect(mensagensVisiveisDirect(conversa, { c: "m3" })).toBeNull();
+  expect(mensagensVisiveisDirect(conversa, {})).toEqual(conversa.msgs);
+});
