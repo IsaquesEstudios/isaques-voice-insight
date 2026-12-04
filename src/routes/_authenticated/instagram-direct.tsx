@@ -64,7 +64,7 @@ function DirectPage() {
   const conversas = (consulta.data ?? []).flatMap((c) => { const msgs = mensagensVisiveisDirect(c, exclusoesAtuais); return msgs ? [{ ...c, msgs }] : []; }).sort((a, b) => Number(fixadas.includes(b.id)) - Number(fixadas.includes(a.id)));
   const ativa = conversas.find((c) => c.id === ativaId);
   const chaveFixadas = config.data?.usuarioId && ig.conexao ? `omniasyn:instagram-fixadas:${config.data.usuarioId}:${ig.conexao.igId}` : null;
-  const falhaConversa = ativa?.erroIa || conversas.find((c) => c.erroIa)?.erroIa;
+  const falhaConversa = ativa?.erroIa;
   const erroDirect = ig.aviso || (consulta.error instanceof Error ? consulta.error.message : null) || (config.error instanceof Error ? config.error.message : null) || config.data?.aviso || falhaConversa;
   const ultimoAviso = useRef<string | null>(null);
   useEffect(() => {

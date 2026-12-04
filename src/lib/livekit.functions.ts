@@ -5,7 +5,9 @@ const MAX_PESSOAS_REUNIAO = 5;
 
 /** Vagas da sala no LiveKit: 5 pessoas + 1 para o agente (transcrição/IA). */
 function capacidadeSala(m: { transcrever?: boolean | null; assistente_ativa?: boolean | null }) {
-  return m.transcrever || m.assistente_ativa ? MAX_PESSOAS_REUNIAO + 1 : MAX_PESSOAS_REUNIAO;
+  // Sempre reserva 1 vaga para o agente: "Chamar IA" pode trazê-lo depois. O limite de pessoas é checado em garantirVagaNaReuniao.
+  void m;
+  return MAX_PESSOAS_REUNIAO + 1;
 }
 
 /** Bloqueia a entrada com mensagem clara quando já há 5 pessoas na sala. */

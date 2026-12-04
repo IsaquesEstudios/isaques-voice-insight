@@ -43,6 +43,10 @@ function tabelaAusente(error: { code?: string; message?: string } | null) {
   return error?.code === "PGRST205" || error?.code === "42P01" || /schema cache|does not exist/i.test(error?.message ?? "");
 }
 
+function colunaAusente(error: { code?: string; message?: string } | null) {
+  return error?.code === "42703" || /column .* does not exist/i.test(error?.message ?? "");
+}
+
 async function db() {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   return chatDb;
@@ -66,7 +70,7 @@ export const listarLeads = createServerFn({ method: "GET" })
       chatDb.from("leads").select(sel).eq("user_id", context.userId).order("created_at", { ascending: false }).limit(2000);
     let aviso: string | null = null;
     let { data, error } = await consultar(camposIa);
-    if (error && !tabelaAusente(error)) {
+    if (error && (colunaAusente(error) || !tabelaAusente(error))) {
       aviso = AVISO_IA;
       ({ data, error } = await consultar(campos));
     }

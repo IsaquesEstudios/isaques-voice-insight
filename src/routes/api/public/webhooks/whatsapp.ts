@@ -49,20 +49,6 @@ async function responderComIa(input: {
 
   // Agrupa rajadas: espera 8s e só responde se esta ainda for a última mensagem do cliente.
   // A resposta usa todo o histórico recente, incluindo todas as mensagens desde a última da IA.
-  // "Digitando..." imediato: o cliente vê a resposta chegando enquanto agrupamos a rajada.
-  void (async () => {
-    const { data: n } = await chatDb.from("whatsapp_numeros").select("waba_id")
-      .eq("phone_number_id", input.phoneNumberId).eq("user_id", input.userId).maybeSingle<{ waba_id: string }>();
-    if (!n) return;
-    const { data: a } = await chatDb.from("whatsapp_accounts").select("access_token")
-      .eq("user_id", input.userId).eq("waba_id", n.waba_id).maybeSingle<{ access_token: string }>();
-    if (!a?.access_token) return;
-    await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${a.access_token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: input.inboundMessageId, typing_indicator: { type: "text" } }),
-    });
-  })().catch((e) => console.error("whatsapp typing", e instanceof Error ? e.message : e));
   if (!input.semEspera) await new Promise((resolve) => setTimeout(resolve, 10_000));
   const { data: ultima } = await chatDb
     .from("whatsapp_mensagens")
@@ -167,6 +153,21 @@ async function responderComIa(input: {
         .eq("inbound_message_id", input.inboundMessageId);
       return;
     }
+
+    // "Digitando..." só quando a IA vai mesmo responder (não em atendimento humano ou encerrado).
+      void (async () => {
+      const { data: n } = await chatDb.from("whatsapp_numeros").select("waba_id")
+        .eq("phone_number_id", input.phoneNumberId).eq("user_id", input.userId).maybeSingle<{ waba_id: string }>();
+      if (!n) return;
+      const { data: a } = await chatDb.from("whatsapp_accounts").select("access_token")
+        .eq("user_id", input.userId).eq("waba_id", n.waba_id).maybeSingle<{ access_token: string }>();
+      if (!a?.access_token) return;
+      await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${a.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: input.inboundMessageId, typing_indicator: { type: "text" } }),
+      });
+    })().catch((e) => console.error("whatsapp typing", e instanceof Error ? e.message : e));
 
     const { data: account } = await supabaseAdmin
       .from("whatsapp_accounts")

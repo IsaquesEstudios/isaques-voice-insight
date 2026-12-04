@@ -338,6 +338,9 @@ export function AgentWizardDialog({
                       {form.knowledge.length > 10000 ? <span className="text-xs" style={{ color: "var(--warning)" }}>O prompt está funcionando, porém recomendamos utilizar o assistente para otimizar os gastos.</span> : null}
                     </div>
                   </Field>
+                  <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
+                    <PromptTextarea id="ag-redir" rows={3} value={form.quandoRedirecionar} placeholder="Ex.: quando o cliente pedir para falar com uma pessoa ou quiser fechar negócio." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
+                  </Field>
                   <div style={{ display: "grid", gap: "var(--space-3)" }}>
                     <h3 style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-semibold)" }}>Divisões por assunto</h3>
                     {form.assuntos.map((a, i) => {
@@ -443,7 +446,7 @@ export function AgentWizardDialog({
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDivisao(null)}>Descartar</Button>
-            <Button onClick={() => { if (divisao) { setForm((f) => f ? { ...f, knowledge: divisao.geral || f.knowledge, assuntos: [...f.assuntos, ...divisao.assuntos].slice(0, 20) } : f); toast.success("Prompt organizado em assuntos. Revise e salve o assistente."); } setDivisao(null); }}>Aplicar</Button>
+            <Button onClick={() => { if (divisao && form && form.assuntos.length + divisao.assuntos.length > 20) { toast.error(`O limite é de 20 assuntos. Você já tem ${form.assuntos.length} e a divisão criou ${divisao.assuntos.length}. Remova alguns assuntos antes de aplicar.`); return; } if (divisao) { setForm((f) => f ? { ...f, knowledge: divisao.geral || f.knowledge, assuntos: [...f.assuntos, ...divisao.assuntos] } : f); toast.success("Prompt organizado em assuntos. Revise e salve o assistente."); } setDivisao(null); }}>Aplicar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -71,11 +71,14 @@ export async function listarGoogle(userId: string, de: string, ate: string): Pro
 
 export async function criarGoogle(userId: string, ev: { titulo: string; descricao: string | null; inicio: string; fim: string }) {
   const t = await tokenGoogle(userId);
-  if (!t) return;
+  if (!t) throw new Error("Não foi possível acessar o Google Agenda. Reconecte sua conta do Google.");
   const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(t.calendarId)}/events`, {
     method: "POST",
     headers: { Authorization: `Bearer ${t.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ summary: ev.titulo, description: ev.descricao ?? undefined, start: { dateTime: ev.inicio }, end: { dateTime: ev.fim } }),
   });
-  if (!r.ok) console.error("Google criar falhou", r.status, await r.text());
+  if (!r.ok) {
+    console.error("Google criar falhou", r.status, await r.text());
+    throw new Error("O Google Agenda recusou o evento e ele não foi salvo. Confira a permissão de agenda da sua conta do Google e tente novamente.");
+  }
 }

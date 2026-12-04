@@ -29,3 +29,9 @@ describe("pedido de humano", () => {
     expect(pediuHumano("não quero falar com atendente")).toBe(false);
   });
 });
+
+it("frases comuns com 'pessoa' não pedem atendente", () => {
+  expect(pediuHumano("Quero um quarto para uma pessoa")).toBe(false);
+  expect(pediuHumano("Tem plano para uma pessoa?")).toBe(false);
+  expect(pediuHumano("Quero falar com uma pessoa")).toBe(true);
+});

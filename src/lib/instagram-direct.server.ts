@@ -50,7 +50,7 @@ export async function estadosDirect(userId: string, igId: string, ids: string[])
   const falhas = new Map<string, string>(), vistos = new Set<string>();
   for (const run of runs.data ?? []) {
     const id = String(run.igsid);
-    if (!vistos.has(id)) { const aviso = avisoFalhaDirect(String(run.status)); if (aviso) falhas.set(id, aviso); vistos.add(id); }
+    if (!vistos.has(id)) { const recente = Date.now() - new Date(String(run.created_at)).getTime() < 24 * 60 * 60 * 1000; const aviso = recente ? avisoFalhaDirect(String(run.status)) : null; if (aviso) falhas.set(id, aviso); vistos.add(id); }
     if (run.status === "concluded" && !finalizadas.has(String(run.igsid))) finalizadas.set(String(run.igsid), String(run.created_at));
   }
   return { config, manuais: new Set<string>((controles.data ?? []).filter((c) => c.manual).map((c) => String(c.igsid))),

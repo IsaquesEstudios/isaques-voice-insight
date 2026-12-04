@@ -12,7 +12,7 @@ export function lerMarcadores(texto: string): { redirecionar: string | null; con
 }
 
 const PEDIDO_HUMANO =
-  /\b(falar|conversar|atendimento|passa|passar|chama|chamar|transfer\w*|quero|preciso|tem)\b[^.!?\n]{0,30}\b(humano|human[ao]|pessoa|atendente|consultor[a]?|algu[eé]m de verdade|gente de verdade|corretor[a]?)\b/i;
+  /\b(falar|conversar|atendimento|passa|passar|chama|chamar|transfer\w*)\b[^.!?\n]{0,30}\b(humano|human[ao]|pessoa|atendente|consultor[a]?|algu[eé]m de verdade|gente de verdade|corretor[a]?)\b/i;
 
 export function pediuHumano(mensagem: string): boolean {
   const m = mensagem.normalize("NFC").trim();
