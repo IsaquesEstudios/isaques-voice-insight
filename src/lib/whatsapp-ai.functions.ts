@@ -24,6 +24,15 @@ const agentSchema = z.object({
   notificarWhatsappNumeros: z.array(z.string().regex(/^\d{10,15}$/, "Número de WhatsApp inválido.")).max(10).default([]),
   notificarEmail: z.boolean().default(false),
   notificarEmails: z.array(z.string().trim().email("E-mail inválido.")).max(10).default([]),
+  reunioes: z.object({
+    ativo: z.boolean(),
+    duracao: z.number().int().min(15).max(480),
+    dias: z.array(z.number().int().min(0).max(6)).max(7),
+    inicio: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido."),
+    fim: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido."),
+    antecedenciaHoras: z.number().int().min(0).max(168),
+    intervalo: z.number().int().min(0).max(240),
+  }).refine((r) => !r.ativo || (r.dias.length > 0 && r.fim > r.inicio), "Para reuniões automáticas, escolha ao menos um dia e um horário final depois do inicial.").optional(),
   assuntos: z.array(z.object({ nome: z.string().trim().min(1, "Informe o nome do assunto.").max(80), gatilhos: z.string().trim().max(500), instrucoes: z.string().trim().min(1, "Preencha as instruções do assunto.").max(20000) })).max(20).default([]),
 });
 
@@ -85,10 +94,12 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
       .select("id, notificar_whatsapp, notificar_whatsapp_numeros, notificar_email, notificar_emails")
       .eq("user_id", context.userId);
     const ass = await chatDb.from("whatsapp_ai_agents").select("id, assuntos").eq("user_id", context.userId);
+    const reu = await chatDb.from("whatsapp_ai_agents").select("id, reunioes").eq("user_id", context.userId);
+    const mapaR = new Map(((reu.error ? [] : reu.data) as { id: string; reunioes: unknown }[]).map((r) => [r.id, r.reunioes ?? null]));
     const mapaA = new Map(((ass.error ? [] : ass.data) as { id: string; assuntos: unknown }[]).map((r) => [r.id, r.assuntos ?? []]));
     const mapaN = new Map(((notif.error ? [] : notif.data) as { id: string }[]).map((r) => [r.id, r]));
     const mapa = new Map((retorno.data as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
-    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [] })) as unknown as typeof data;
+    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null })) as unknown as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
@@ -158,6 +169,15 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
     if (colunaAusente(error)) throw new Error(AVISO_COLUNAS);
     if (tabelaAusente(error)) throw new Error(AVISO_TABELAS);
     if (error) throw new Error(`Não foi possível salvar o assistente: ${error.message}`);
+    if (data.reunioes) {
+      const alvo = data.id
+        ? data.id
+        : (await chatDb.from("whatsapp_ai_agents").select("id").eq("user_id", context.userId).eq("name", data.name).order("created_at", { ascending: false }).limit(1).maybeSingle<{ id: string }>()).data?.id;
+      if (alvo) {
+        const r = await chatDb.from("whatsapp_ai_agents").update({ reunioes: data.reunioes }).eq("id", alvo).eq("user_id", context.userId);
+        if (r.error && data.reunioes.ativo) throw new Error("Para usar as reuniões automáticas, rode no banco externo o SQL docs/migrations/20261206_reunioes_ia.sql.");
+      }
+    }
     return { ok: true as const };
   });
 

@@ -275,6 +275,12 @@ async function responderComIa(input: {
     const { normalizarAssuntos } = await import("@/lib/assuntos-ia");
     let uso: { prompt: number; output: number; cached: number; total: number } | null = null;
     const chaveGemini = await decryptApiKey(credential.gemini_api_key_ciphertext);
+    // Agendamento automático: só entra quando o assistente tem a opção ativa.
+    const agendaIa = await import("@/lib/agenda-ia.server");
+    const cfgReuniao = await agendaIa.carregarReuniao(input.userId, input.agentId);
+    const filtroControle = { user_id: input.userId, conversation_id: input.conversationId };
+    const propostaReuniao = cfgReuniao.ativo ? await agendaIa.lerProposta("whatsapp_ai_conversation_controls", filtroControle) : null;
+    const livresReuniao = cfgReuniao.ativo ? await agendaIa.horariosLivresAgenda(input.userId, cfgReuniao).catch(() => []) : [];
     const gerar = () => generateGeminiReply({
       apiKey: chaveGemini,
       agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
@@ -290,6 +296,7 @@ async function responderComIa(input: {
           : m,
       ),
       jaCumprimentou,
+      ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null } } : {}),
       onUsage: (u) => {
         uso = u;
       },
@@ -324,9 +331,25 @@ async function responderComIa(input: {
     const redirecionar =
       marc.redirecionar ?? (pediuHumano(ultimaEntrada) ? "Cliente pediu para falar com um atendente" : null);
     const concluido = !redirecionar && marc.concluido;
-    const reply = redirecionar
+    let reply = redirecionar
       ? "Vou te transferir para um atendente, só um momento."
       : marc.limpo || "Certo! Um momento, por favor.";
+    if (cfgReuniao.ativo && !redirecionar) {
+      const { decidirReuniao } = await import("@/lib/agenda-ia");
+      const decisao = decidirReuniao({ texto: respostaIa, cfg: cfgReuniao, livres: livresReuniao, proposta: propostaReuniao, agora: new Date() });
+      let texto = decisao.resposta;
+      if (decisao.acao === "propor") {
+        await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, decisao.inicio);
+      } else if (decisao.acao === "agendar") {
+        const contatoRes = await chatDb.from("whatsapp_conversas").select("contato_nome").eq("id", input.conversationId).maybeSingle<{ contato_nome: string | null }>();
+        const resultado = await agendaIa.registrarReuniao({ userId: input.userId, cfg: cfgReuniao, inicio: decisao.inicio, contatoNome: contatoRes.data?.contato_nome ?? null, contato: `+${input.contactWaId}`, canal: "WhatsApp", agenteNome: agent.name ?? null });
+        texto = agendaIa.respostaResultado(resultado, texto, decisao.inicio, livresReuniao);
+        await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, null);
+      } else if (decisao.proposta === "limpar" && propostaReuniao) {
+        await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, null);
+      }
+      reply = lerMarcadores(texto).limpo || reply;
+    }
 
     // O nome do topo é lido no momento do envio: se o assistente for renomeado, a próxima mensagem já sai com o nome novo.
     const assinaturaRes = await chatDb

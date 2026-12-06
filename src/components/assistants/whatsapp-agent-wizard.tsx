@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import type { ReuniaoConfig } from "@/lib/agenda-ia";
 import { Textarea } from "@/components/ui/textarea";
 import { Button as PromptButton, Card as PromptCard, Input as PromptInput, Switch as NotificationSwitch, Textarea as PromptTextarea } from "@/design-system/the-cozy-codex-533835";
 import type { AssuntoIa } from "@/lib/assuntos-ia";
@@ -39,6 +40,7 @@ export type FormState = {
   notificarWhatsappNumeros: string[];
   notificarEmail: boolean;
   notificarEmails: string[];
+  reunioes: ReuniaoConfig;
   assuntos: AssuntoIa[];
 };
 
@@ -303,6 +305,34 @@ export function AgentWizardDialog({
                           </div>
                         ))}
                         <Button type="button" variant="outline" size="icon" aria-label="Adicionar e-mail" title="Adicionar e-mail" onClick={() => setForm({ ...form, notificarEmails: [...form.notificarEmails, ""] })}><Plus /></Button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <Label htmlFor="reunioes-auto">Reuniões automáticas</Label>
+                        <p className="mt-1 text-xs text-muted-foreground">Ligado: quando o cliente quiser marcar, a IA consulta os horários livres da sua agenda (Google Agenda conectado ou agenda do painel), pergunta "Posso marcar nossa reunião dia DD/MM às HH:MM?" e só agenda depois que o cliente confirmar. Desligado: a IA nunca marca horários.</p>
+                      </div>
+                      <Switch id="reunioes-auto" checked={form.reunioes.ativo} onCheckedChange={(ativo) => setForm({ ...form, reunioes: { ...form.reunioes, ativo } })} />
+                    </div>
+                    {form.reunioes.ativo ? (
+                      <div className="mt-3 grid gap-3">
+                        <div className="flex flex-wrap gap-2" role="group" aria-label="Dias de atendimento">
+                          {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((dia, d) => {
+                            const marcado = form.reunioes.dias.includes(d);
+                            return (
+                              <Button key={dia} type="button" size="sm" variant={marcado ? "default" : "outline"} aria-pressed={marcado} onClick={() => setForm({ ...form, reunioes: { ...form.reunioes, dias: marcado ? form.reunioes.dias.filter((x) => x !== d) : [...form.reunioes.dias, d].sort() } })}>{dia}</Button>
+                            );
+                          })}
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div className="grid gap-1"><Label htmlFor="reuniao-inicio">Início do atendimento</Label><Input id="reuniao-inicio" type="time" value={form.reunioes.inicio} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, inicio: e.target.value } })} /></div>
+                          <div className="grid gap-1"><Label htmlFor="reuniao-fim">Fim do atendimento</Label><Input id="reuniao-fim" type="time" value={form.reunioes.fim} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, fim: e.target.value } })} /></div>
+                          <div className="grid gap-1"><Label htmlFor="reuniao-duracao">Duração (minutos)</Label><Input id="reuniao-duracao" type="number" min={15} max={480} step={15} value={form.reunioes.duracao} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, duracao: Math.min(480, Math.max(15, Math.round(Number(e.target.value) || 15))) } })} /></div>
+                          <div className="grid gap-1"><Label htmlFor="reuniao-antecedencia">Antecedência mínima (horas)</Label><Input id="reuniao-antecedencia" type="number" min={0} max={168} value={form.reunioes.antecedenciaHoras} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, antecedenciaHoras: Math.min(168, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} /></div>
+                          <div className="grid gap-1"><Label htmlFor="reuniao-intervalo">Intervalo entre compromissos (minutos)</Label><Input id="reuniao-intervalo" type="number" min={0} max={240} step={5} value={form.reunioes.intervalo} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, intervalo: Math.min(240, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} /></div>
+                        </div>
                       </div>
                     ) : null}
                   </div>

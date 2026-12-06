@@ -1,4 +1,5 @@
 import { normalizarAssuntos } from "@/lib/assuntos-ia";
+import { normalizarReuniao, REUNIAO_PADRAO } from "@/lib/agenda-ia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus } from "lucide-react";
@@ -53,6 +54,7 @@ const emptyForm: FormState = {
   notificarWhatsappNumeros: [],
   notificarEmail: false,
   notificarEmails: [],
+  reunioes: REUNIAO_PADRAO,
   assuntos: [],
 };
 
@@ -80,6 +82,7 @@ function agentToForm(agent: Agent): FormState {
     notificarWhatsappNumeros: (agent as { notificar_whatsapp_numeros?: string[] | null }).notificar_whatsapp_numeros ?? [],
     notificarEmail: (agent as { notificar_email?: boolean | null }).notificar_email === true,
     notificarEmails: (agent as { notificar_emails?: string[] | null }).notificar_emails ?? [],
+    reunioes: normalizarReuniao((agent as { reunioes?: unknown }).reunioes),
     assuntos: normalizarAssuntos((agent as { assuntos?: unknown }).assuntos),
   };
 }

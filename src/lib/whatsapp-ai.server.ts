@@ -1,4 +1,5 @@
 import { escolherAssunto, type AssuntoIa } from "@/lib/assuntos-ia";
+import { orientacaoAgenda, regrasAgendamento } from "@/lib/agenda-ia";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 // Contingência quando o modelo principal está sobrecarregado (só para erros temporários).
 const GEMINI_FALLBACKS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
@@ -76,7 +77,7 @@ const SAUDACAO_CLIENTE =
  * Instrução FIXA do agente (não muda entre mensagens), para o Gemini reaproveitar
  * o cache. Regras básicas primeiro e, por último, a inteligência do cliente.
  */
-function systemInstruction(agent: AiAgent, assunto: AssuntoIa | null = null) {
+function systemInstruction(agent: AiAgent, assunto: AssuntoIa | null = null, agendaAtiva = false) {
   return [
     `Você é ${agent.name}, um assistente de ${agent.area}.`,
     
@@ -106,6 +107,8 @@ function systemInstruction(agent: AiAgent, assunto: AssuntoIa | null = null) {
       "- Nunca use [[CONCLUIDO]] se o cliente recusou seguir, desistiu ou respondeu menos de 80% do roteiro. Não presuma respostas que o cliente não deu: espere a resposta da pergunta que você acabou de fazer.",
       "- Se o cliente pedir para falar com um humano, atendente ou pessoa, redirecione imediatamente, sem tentar retê-lo.",
       "- Os marcadores devem ter SEMPRE colchetes duplos, exatamente como [[REDIRECIONAR: ...]] e [[CONCLUIDO]].",
+      "",
+      regrasAgendamento(agendaAtiva),
     ].join("\n"),
     
     agent.knowledge ? `INSTRUÇÕES DO NEGÓCIO:\n${agent.knowledge}` : "",
@@ -170,6 +173,8 @@ export async function generateGeminiReply(input: {
   agent: AiAgent;
   history: ConversationMessage[];
   jaCumprimentou?: boolean;
+  /** Agendamento automático: presente só quando ativo no assistente. */
+  agenda?: { livres: Date[]; proposta: Date | null };
   onUsage?: (u: { prompt: number; output: number; cached: number; total: number }) => void;
 }) {
   const ultimaCliente = [...input.history].reverse().find((m) => m.direcao === "entrada");
@@ -206,7 +211,9 @@ export async function generateGeminiReply(input: {
     });
 
   // Orientação dinâmica no fim da conversa (prefixo estável = cache).
-  const orientacao = { text: orientacaoAtual(!!input.jaCumprimentou, clienteSaudou) };
+  const orientacao = {
+    text: [orientacaoAtual(!!input.jaCumprimentou, clienteSaudou), input.agenda ? orientacaoAgenda(input.agenda.livres, input.agenda.proposta) : ""].filter(Boolean).join("\n"),
+  };
   const ultimo = contents[contents.length - 1];
   if (ultimo?.role === "user") ultimo.parts.push(orientacao);
   else contents.push({ role: "user", parts: [orientacao] });
@@ -215,7 +222,7 @@ export async function generateGeminiReply(input: {
     input.agent.assuntos ?? [],
     input.history.filter((m) => m.direcao === "entrada" && m.texto).map((m) => m.texto ?? ""),
   );
-  const instrucao = systemInstruction(input.agent, assunto);
+  const instrucao = systemInstruction(input.agent, assunto, !!input.agenda);
   const cacheName = await obterCacheGemini(input.apiKey, instrucao);
   const chamar = (usarCache: boolean, modelo = GEMINI_MODEL) =>
     fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {

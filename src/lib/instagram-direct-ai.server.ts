@@ -2,6 +2,8 @@ import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { decryptApiKey, generateGeminiReply } from "@/lib/whatsapp-ai.server";
 import { normalizarAssuntos } from "@/lib/assuntos-ia";
 import { lerMarcadores, pediuHumano } from "@/lib/marcadores-ia";
+import { decidirReuniao } from "@/lib/agenda-ia";
+import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, respostaResultado, salvarProposta } from "@/lib/agenda-ia.server";
 import { graphDirect, ErroMetaDirect } from "./instagram-direct.server";
 import type { FalhaDirect } from "./instagram-direct-erros";
 
@@ -58,8 +60,13 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           if (!conversa) { await finalizar("failed_history"); continue; }
           const historico = (conversa.messages?.data ?? []).slice().reverse();
           if (!historico.some((m) => m.id === entrada.mid)) historico.push({ id: entrada.mid, message: entrada.texto, from: { id: igsid }, created_time: new Date(evento.timestamp ?? Date.now()).toISOString() });
+          const agentId = String(conta.ia_agent_id);
+          const cfgReuniao = await carregarReuniao(userId, agentId);
+          const chaveCtrl = { user_id: userId, ig_id: igId, igsid };
+          const propostaReuniao = cfgReuniao.ativo ? await lerProposta("instagram_direct_controles", chaveCtrl) : null;
+          const livresReuniao = cfgReuniao.ativo ? await horariosLivresAgenda(userId, cfgReuniao).catch(() => []) : [];
           etapa = "failed_ai";
-          const raw = await generateGeminiReply({ apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)),
+          const raw = await generateGeminiReply({ ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null } } : {}), apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)),
             agent: { ...agente.data, assuntos: normalizarAssuntos(agente.data.assuntos) } as Parameters<typeof generateGeminiReply>[0]["agent"],
             history: historico.slice(-20).map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: (m.id === entrada.mid ? entrada.texto : descreverMensagemGraph(m)) || null })) });
           const marc = lerMarcadores(raw);
@@ -74,7 +81,18 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           if (atual.error || ctrl.error || !atual.data?.ia_automatica || atual.data.ia_agent_id !== conta.ia_agent_id || ctrl.data?.manual || (ultima && ultima.id !== entrada.mid && Date.parse(ultima.created_time) > (evento.timestamp ?? 0))) {
             await finalizar("skipped"); continue;
           }
-          const resposta = transferir ? "Vou te transferir para um atendente, só um momento." : marc.limpo;
+          let resposta = transferir ? "Vou te transferir para um atendente, só um momento." : marc.limpo;
+          if (cfgReuniao.ativo && !transferir) {
+            const decisao = decidirReuniao({ texto: raw, cfg: cfgReuniao, livres: livresReuniao, proposta: propostaReuniao, agora: new Date() });
+            let texto = decisao.resposta;
+            if (decisao.acao === "propor") await salvarProposta("instagram_direct_controles", chaveCtrl, "user_id,ig_id,igsid", decisao.inicio);
+            else if (decisao.acao === "agendar") {
+              const resultado = await registrarReuniao({ userId, cfg: cfgReuniao, inicio: decisao.inicio, contatoNome: null, contato: `Instagram (ID ${igsid})`, canal: "Instagram", agenteNome: agente.data.name ?? null });
+              texto = respostaResultado(resultado, texto, decisao.inicio, livresReuniao);
+              await salvarProposta("instagram_direct_controles", chaveCtrl, "user_id,ig_id,igsid", null);
+            } else if (decisao.proposta === "limpar" && propostaReuniao) await salvarProposta("instagram_direct_controles", chaveCtrl, "user_id,ig_id,igsid", null);
+            resposta = lerMarcadores(texto).limpo || resposta;
+          }
           if (!resposta) { await finalizar("skipped"); continue; }
           if (resposta.length > 1000) { await finalizar("failed_length"); continue; }
           etapa = "failed_meta";

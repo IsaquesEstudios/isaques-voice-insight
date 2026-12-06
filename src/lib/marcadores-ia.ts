@@ -1,7 +1,7 @@
 /** Leitura tolerante dos marcadores de controle da IA ([...] ou [[...]]) e do pedido de humano. */
 const REDIR = /\[{1,2}\s*REDIRECION(?:AR|AMENTO)\s*:?\s*([^\]]*)\]{1,2}/i;
 const CONCL = /\[{1,2}\s*CONCLU[IÍ]DO\s*\]{1,2}/gi;
-const QUALQUER = /\[{1,2}\s*(?:REDIRECION(?:AR|AMENTO)|CONCLU[IÍ]DO|TRANSFERIR|HUMANO)\b[^\]]*\]{1,2}/gi;
+const QUALQUER = /\[{1,2}\s*(?:REDIRECION(?:AR|AMENTO)|CONCLU[IÍ]DO|TRANSFERIR|HUMANO|PROPOR_REUNI[AÃ]O|CONFIRMAR_REUNI[AÃ]O)\b[^\]]*\]{1,2}/gi;
 
 export function lerMarcadores(texto: string): { redirecionar: string | null; concluido: boolean; limpo: string } {
   const r = texto.match(REDIR);
