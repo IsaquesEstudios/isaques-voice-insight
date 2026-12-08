@@ -8,7 +8,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { Alert, Avatar, Button, Input } from "@/design-system/the-cozy-codex-533835";
 import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
-import { configuracaoIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
+import { configuracaoIaDirect, alternarIaContatoDirect, reiniciarAtendimentoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
 import { abrirDirectPendente, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
@@ -38,6 +38,7 @@ function DirectPage() {
   const queryClient = useQueryClient();
   const listar = useServerFn(listarDirectInstagram), enviarFn = useServerFn(enviarDirectInstagram);
   const configFn = useServerFn(configuracaoIaDirect), alternarFn = useServerFn(alternarIaContatoDirect);
+  const reiniciarFn = useServerFn(reiniciarAtendimentoDirect);
   const [ativaId, setAtivaId] = useState("");
   const [texto, setTexto] = useState("");
   const [busca, setBusca] = useState("");
@@ -132,6 +133,10 @@ function DirectPage() {
     setExclusoes({ chave: chaveExclusoes, itens: novas });
     setAtivaId(""); setTexto(""); setPerfil(null); setMenu(null); setExcluirId(null);
     toast.success("Conversa excluída da lista neste navegador.");
+    // Recomeça o atendimento: a próxima mensagem do contato volta a ser respondida pela IA.
+    if (conversa.clienteId && ig.conexao) reiniciarFn({ data: { ...ig.conexao, igsid: conversa.clienteId } })
+      .then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ["instagram-direct"] }), queryClient.invalidateQueries({ queryKey: ["whatsapp-redirecionamentos"] })]))
+      .catch(() => toast.error("A conversa foi excluída, mas não foi possível religar a IA para este contato."));
   }
   async function atualizarConversas() { await queryClient.invalidateQueries({ queryKey: ["instagram-direct"] }); }
   async function alterarAtendimento(manual: boolean) {

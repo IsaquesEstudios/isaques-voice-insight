@@ -57,6 +57,19 @@ export const alternarIaContatoDirect = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Ao excluir a conversa, o atendimento recomeça: IA religada, sem proposta nem transferência pendente. */
+export const reiniciarAtendimentoDirect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.parse(input))
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const chave = { user_id: context.userId, ig_id: data.igId, igsid: data.igsid };
+    const r = await chatDb.from("instagram_direct_controles").delete().match(chave);
+    if (r.error) throw new Error("Não foi possível religar a IA desta conversa.");
+    const baixa = await chatDb.from("instagram_direct_ai_runs").update({ status: "sent" }).match({ ...chave, status: "transferred" });
+    if (baixa.error) console.error("instagram direct: não foi possível baixar a transferência pendente");
+    return { ok: true };
+  });
+
 export const perfilContatoInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.extend({ force_refresh: z.boolean().default(false) }).parse(input))
   .handler(async ({ data, context }) => {
