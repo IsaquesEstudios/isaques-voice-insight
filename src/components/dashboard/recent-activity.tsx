@@ -28,7 +28,7 @@ export function RecentActivity({ items, loading }: { items: DashboardOverview["a
         <h2 className="text-[length:var(--text-md)] font-[number:var(--weight-semibold)]">Atividade recente</h2>
         <p className="text-[length:var(--text-xs)] text-muted-foreground">Últimas movimentações da operação</p>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-2)] overflow-y-auto">
         {loading ? (
           <p role="status" className="text-[length:var(--text-sm)] text-muted-foreground">Carregando atividades…</p>
         ) : items.length === 0 ? (

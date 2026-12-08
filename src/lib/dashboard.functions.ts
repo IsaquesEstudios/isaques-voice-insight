@@ -233,7 +233,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     }
 
     const activity: DashboardActivity[] = [
-      ...conversations.slice(0, 12).map((conversation) => ({
+      ...conversations.slice(0, 30).map((conversation) => ({
         id: `whatsapp-${conversation.id}`,
         kind: "whatsapp" as const,
         title: conversation.contato_nome || conversation.contato_wa_id,
@@ -242,7 +242,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         occurredAt: conversation.ultima_em,
         href: "/whatsapp" as const,
       })),
-      ...campaigns.slice(0, 8).map((campaign) => ({
+      ...campaigns.slice(0, 30).map((campaign) => ({
         id: `campaign-${campaign.id}`,
         kind: "disparo" as const,
         title: campaign.nome,
@@ -251,7 +251,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         occurredAt: campaign.agendada_para || campaign.created_at,
         href: "/whatsapp-disparos" as const,
       })),
-      ...meetings.slice(0, 8).map((meeting) => ({
+      ...meetings.slice(0, 30).map((meeting) => ({
         id: `meeting-${meeting.id}`,
         kind: "reuniao" as const,
         title: meeting.name,
@@ -262,7 +262,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       })),
     ]
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-      .slice(0, 20);
+      .slice(0, 30);
 
     return {
       summary: {
