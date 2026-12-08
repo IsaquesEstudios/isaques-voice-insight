@@ -90,3 +90,4 @@
 - [x] Aviso vermelho para falhas de API/IA, configuração e recebimento; explicar pausa humana na conversa.
 - [x] Testes de resposta, recusa, limite, pausa, estado e conexão aprovados; diagnóstico da assinatura real retorna sem aviso.
 - [ ] Confirmar nova resposta no Direct real após publicação — precisa de nova mensagem e IA ativada na conversa; sessão externa não disponível para verificação pela interface.
+- [x] Editor do assistente guarda na tela o que foi salvo antes de recarregar a lista.

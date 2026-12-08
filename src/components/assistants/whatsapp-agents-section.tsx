@@ -103,8 +103,35 @@ export function WhatsappAgentsSection() {
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
     mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: value.assuntos.filter((a) => a.nome.trim() || a.instrucoes.trim()) } }),
-    // Só fecha depois de recarregar a lista: reabrir antes mostrava os valores antigos.
-    onSuccess: async () => {
+    // Guarda na tela o que foi salvo e só fecha depois de recarregar a lista:
+    // reabrir antes mostrava os valores antigos.
+    onSuccess: async (_resultado, value) => {
+      if (value.id) {
+        const salvo = {
+          name: value.name,
+          area: value.area,
+          tone: value.tone,
+          emoji_usage: value.emojiUsage,
+          response_length: value.responseLength,
+          language: value.language,
+          knowledge: value.knowledge,
+          capture_fields: value.captureFields.map((c) => c.trim()).filter(Boolean),
+          auto_atender: value.autoAtender,
+          assinar_nome: value.assinarNome,
+          quando_redirecionar: value.quandoRedirecionar,
+          retorno_ausencia: value.retornoAusencia,
+          retorno_horas: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24),
+          notificar_whatsapp: value.notificarWhatsapp,
+          notificar_whatsapp_numeros: value.notificarWhatsappNumeros,
+          notificar_email: value.notificarEmail,
+          notificar_emails: value.notificarEmails,
+          reunioes: value.reunioes,
+          assuntos: value.assuntos.filter((x) => x.nome.trim() || x.instrucoes.trim()),
+        };
+        queryClient.setQueryData<Agent[]>(["whatsapp-ai-agents"], (lista) =>
+          lista?.map((agente) => (agente.id === value.id ? ({ ...agente, ...salvo } as Agent) : agente)),
+        );
+      }
       await queryClient.invalidateQueries({ queryKey: ["whatsapp-ai-agents"] });
       toast.success("Assistente salvo.");
       setForm(null);
