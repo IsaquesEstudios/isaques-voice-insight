@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2, Plus, Sparkles, Split, Trash2, Upload, Wand2 } from "lucide-react";
+import { Download, Loader2, Pencil, Plus, Sparkles, Split, Trash2, Upload, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import type { ReuniaoConfig } from "@/lib/agenda-ia";
 import { Textarea } from "@/components/ui/textarea";
-import { Button as PromptButton, Card as PromptCard, Input as PromptInput, Switch as NotificationSwitch, Textarea as PromptTextarea } from "@/design-system/the-cozy-codex-533835";
+import { Badge as CaptureBadge, Button as PromptButton, Card as PromptCard, Input as PromptInput, Switch as NotificationSwitch, Textarea as PromptTextarea } from "@/design-system/the-cozy-codex-533835";
+import { camposCapturaParaSalvar } from "./captura-config";
 import type { AssuntoIa } from "@/lib/assuntos-ia";
 import { assistirPromptAgente, dividirPromptAgente } from "@/lib/whatsapp-ai.functions";
 import { estimarCustoDivisao, formatarReais } from "@/lib/divisao-prompt";
@@ -44,7 +45,7 @@ export type FormState = {
   assuntos: AssuntoIa[];
 };
 
-const ETAPAS = ["Identidade", "Opções", "Captura", "Inteligência"];
+const ETAPAS = ["Identidade", "Opções", "Inteligência"];
 const AREAS_PADRAO = ["Suporte", "Vendas", "Educação"];
 
 export function downloadTexto(conteudo: string, nome: string, tipo = "text/plain;charset=utf-8") {
@@ -82,6 +83,10 @@ export function AgentWizardDialog({
   onSalvar: (f: FormState) => void;
 }) {
   const [etapa, setEtapa] = useState(0);
+  const [capturaAtiva, setCapturaAtiva] = useState(false);
+  const [campoAberto, setCampoAberto] = useState(false);
+  const [campoNome, setCampoNome] = useState("");
+  const [campoIndice, setCampoIndice] = useState<number | null>(null);
   const [areaAberta, setAreaAberta] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [gerarAberto, setGerarAberto] = useState(false);
@@ -108,6 +113,13 @@ export function AgentWizardDialog({
   const [modelo, setModelo] = useState<string | null>(null);
   const [checandoModelo, setChecandoModelo] = useState(false);
   const aberto = form !== null;
+  useEffect(() => {
+    if (!aberto) return;
+    setCapturaAtiva(Boolean(form?.captureFields.some((campo) => campo.trim())));
+    setCampoAberto(false);
+    setCampoNome("");
+    setCampoIndice(null);
+  }, [aberto, form?.id]);
   const verificarModelo = async () => {
     setChecandoModelo(true);
     try { setModelo((await consultarModelo()).status); } catch { setModelo("ERRO"); } finally { setChecandoModelo(false); }
@@ -120,6 +132,7 @@ export function AgentWizardDialog({
     setForm(null);
     setEtapa(0);
     setOpcoesDivisaoAbertas(false);
+    setCampoAberto(false);
   };
 
   const areas = Array.from(new Set([...AREAS_PADRAO, ...areasExistentes].map((a) => a.trim()).filter(Boolean)));
@@ -336,27 +349,30 @@ export function AgentWizardDialog({
                       </div>
                     ) : null}
                   </div>
+                  <div style={{ borderWidth: "var(--border-width)", borderStyle: "solid", borderColor: "var(--border)", borderRadius: "var(--radius-md)", padding: "var(--space-3)", display: "grid", gap: "var(--space-3)" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)" }}>
+                      <label htmlFor="captura-ativa" style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)" }}>Captura de dados <CaptureBadge>Beta</CaptureBadge></label>
+                      <NotificationSwitch id="captura-ativa" checked={capturaAtiva} onChange={(event) => setCapturaAtiva(event.target.checked)} />
+                    </div>
+                    {capturaAtiva ? (
+                      <>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                          {form.captureFields.map((campo, i) => (
+                            <div key={i} style={{ display: "flex", alignItems: "center", gap: "var(--space-1)", maxWidth: "100%" }}>
+                              <CaptureBadge><span style={{ overflowWrap: "anywhere" }}>{campo || "Campo sem nome"}</span></CaptureBadge>
+                              <PromptButton type="button" variant="ghost" size="icon" aria-label={`Editar campo ${campo}`} title="Editar campo" onClick={() => { setCampoIndice(i); setCampoNome(campo); setCampoAberto(true); }}><Pencil aria-hidden="true" /></PromptButton>
+                              <PromptButton type="button" variant="ghost" size="icon" aria-label={`Remover campo ${campo}`} title="Remover campo" onClick={() => setForm({ ...form, captureFields: form.captureFields.filter((_, j) => j !== i) })}><Trash2 aria-hidden="true" /></PromptButton>
+                            </div>
+                          ))}
+                        </div>
+                        <div><PromptButton type="button" variant="outline" size="sm" disabled={form.captureFields.length >= 20} onClick={() => { setCampoIndice(null); setCampoNome(""); setCampoAberto(true); }}><Plus aria-hidden="true" />Adicionar campo</PromptButton></div>
+                      </>
+                    ) : null}
+                  </div>
                 </>
               ) : null}
 
               {etapa === 2 ? (
-                <Field label="Dados de captura">
-                  <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-                    Essa é uma função que ainda está em <strong className="text-foreground">beta</strong>, a ideia é que sua inteligência artificial consiga capturar os dados escolhidos enquanto conversa com o cliente, toda a lista de contato ficará na guia <strong className="text-foreground">capturas</strong> que poderá ser encontrada ao clicar em cima da IA.
-                  </p>
-                  <div className="grid gap-2">
-                    {form.captureFields.map((campo, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <Input value={campo} maxLength={60} placeholder="Ex.: E-mail" aria-label={`Campo ${i + 1}`} onChange={(e) => { const lista = [...form.captureFields]; lista[i] = e.target.value; setForm({ ...form, captureFields: lista }); }} />
-                        <Button type="button" variant="ghost" size="icon" aria-label="Remover campo" onClick={() => setForm({ ...form, captureFields: form.captureFields.filter((_, j) => j !== i) })}><Trash2 /></Button>
-                      </div>
-                    ))}
-                    <Button type="button" variant="outline" size="sm" className="w-fit" disabled={form.captureFields.length >= 20} onClick={() => setForm({ ...form, captureFields: [...form.captureFields, ""] })}><Plus />Adicionar campo</Button>
-                  </div>
-                </Field>
-              ) : null}
-
-              {etapa === 3 ? (
                 <>
                   <div style={{ display: "flex", justifyContent: "flex-end" }}>
                     <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} title={form.knowledge.trim().length < 200 ? "Cole um prompt com pelo menos 200 caracteres" : undefined} onClick={() => setDivisaoAberta(true)}><Split aria-hidden="true" />Assistente de prompt</PromptButton>
@@ -427,11 +443,37 @@ export function AgentWizardDialog({
             {etapa < ETAPAS.length - 1 ? (
               <Button onClick={() => { const erro = validarEtapa(etapa); if (erro) return toast.error(erro); setEtapa(etapa + 1); }}>Próximo</Button>
             ) : (
-              <Button disabled={!form || salvando || !geminiConfigurado} onClick={() => { const erro = validarEtapa(0); if (erro) { setEtapa(0); return toast.error(erro); } if (form) onSalvar(form); }}>
+              <Button disabled={!form || salvando || !geminiConfigurado} onClick={() => { const erro = validarEtapa(0); if (erro) { setEtapa(0); return toast.error(erro); } if (form) onSalvar({ ...form, captureFields: camposCapturaParaSalvar(capturaAtiva, form.captureFields) }); }}>
                 {salvando ? <Loader2 className="animate-spin" /> : null}Salvar assistente
               </Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={campoAberto && aberto} onOpenChange={setCampoAberto}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{campoIndice === null ? "Adicionar campo" : "Editar campo"}</DialogTitle>
+            <DialogDescription>Dados de captura</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!form || !campoNome.trim()) return;
+            if (campoIndice === null && form.captureFields.length >= 20) return;
+            const captureFields = campoIndice === null ? [...form.captureFields, campoNome.trim()] : form.captureFields.map((campo, i) => i === campoIndice ? campoNome.trim() : campo);
+            setForm({ ...form, captureFields });
+            setCampoAberto(false);
+          }} style={{ display: "grid", gap: "var(--space-4)" }}>
+            <div style={{ display: "grid", gap: "var(--space-2)" }}>
+              <label htmlFor="captura-campo-nome" style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)" }}>Nome do dado</label>
+              <PromptInput id="captura-campo-nome" autoFocus maxLength={60} placeholder="Ex.: E-mail, Cidade, Renda" value={campoNome} onChange={(event) => setCampoNome(event.target.value)} />
+            </div>
+            <DialogFooter>
+              <PromptButton type="button" variant="outline" onClick={() => setCampoAberto(false)}>Cancelar</PromptButton>
+              <PromptButton type="submit" disabled={!campoNome.trim()}>{campoIndice === null ? "Adicionar" : "Salvar campo"}</PromptButton>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

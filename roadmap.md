@@ -1,5 +1,10 @@
 # Ajustes WhatsApp e atendimento
 
+## Assistentes — captura em Opções
+- [x] Unificar o cadastro em Identidade, Opções e Inteligência, com captura opcional e pop-up para adicionar/editar campos.
+- [x] Três testes de ativação, desativação e preservação do rascunho aprovados; build OK.
+- [ ] Conferir salvamento e reabertura pela interface autenticada — a sessão de teste do Lovable Cloud não acessa a autenticação externa; abertura redirecionou para a entrada.
+
 ## Responder e controle de IA no Direct
 - [x] Responder inclui apenas conversas não finalizadas e sem IA atendendo, nas duas redes.
 - [x] Manter o controle de IA visível no Direct, com a configuração global respeitada.
