@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { identificadoresDoCliente, momentoLembrete, reunioesDoCliente, telefoneParaWhatsapp, amostraHorarios, decidirReuniao, deChave, horariosLivres, orientacaoAgenda, lerMarcadoresReuniao, normalizarReuniao, regrasAgendamento } from "./agenda-ia";
+import { expedienteTexto, identificadoresDoCliente, momentoLembrete, reunioesDoCliente, telefoneParaWhatsapp, amostraHorarios, decidirReuniao, deChave, horariosLivres, orientacaoAgenda, lerMarcadoresReuniao, normalizarReuniao, regrasAgendamento } from "./agenda-ia";
 
 const cfg = normalizarReuniao({ ativo: true, duracao: 60, dias: [1, 2, 3, 4, 5], inicio: "09:00", fim: "18:00", antecedenciaHoras: 2, intervalo: 0 });
 // Segunda-feira, 07/12/2026, 08:00 em Brasília.
@@ -180,5 +180,34 @@ describe("dados do cliente e lembrete", () => {
     expect(telefoneParaWhatsapp("(14) 99104-6258")).toBe("5514991046258");
     expect(telefoneParaWhatsapp("+55 14 99104-6258")).toBe("5514991046258");
     expect(telefoneParaWhatsapp("123")).toBeNull();
+  });
+});
+
+describe("comportamento padrão ao combinar o horário", () => {
+  const cfg = normalizarReuniao({ ativo: true, duracao: 60, dias: [1, 2, 3, 4, 5], inicio: "09:00", fim: "18:00", antecedenciaHoras: 0, intervalo: 30 });
+  const agora = new Date("2026-12-11T12:00:00-03:00");
+  const ocupados = [{ inicio: "2026-12-14T14:00:00-03:00", fim: "2026-12-14T15:00:00-03:00" }];
+  const livres = horariosLivres(cfg, ocupados, agora);
+
+  test("informa o período de atendimento em vez de datas exatas", () => {
+    expect(expedienteTexto(cfg)).toBe("segunda a sexta, das 09:00 às 18:00");
+    expect(expedienteTexto({ ...cfg, dias: [1, 3, 5] })).toBe("segunda, quarta e sexta, das 09:00 às 18:00");
+    expect(orientacaoAgenda(livres, null, { expediente: expedienteTexto(cfg) })).toContain("HORÁRIO DE ATENDIMENTO PARA REUNIÕES: segunda a sexta, das 09:00 às 18:00");
+    expect(regrasAgendamento(true)).toContain("NÃO cite datas nem horários exatos");
+  });
+
+  test("horário já ocupado: avisa do compromisso e propõe a próxima vaga respeitando o intervalo", () => {
+    const d = decidirReuniao({ texto: "Posso marcar dia 14/12 às 14:00?\n[[PROPOR_REUNIAO: 2026-12-14 14:00]]", cfg, livres, proposta: null, agora });
+    expect(d.acao).toBe("propor");
+    expect(d.resposta).toContain("Já temos um compromisso marcado em 14/12 às 14:00");
+    // compromisso termina 15:00 + 30 min de intervalo = 15:30
+    expect(d.inicio.toISOString()).toBe(new Date("2026-12-14T15:30:00-03:00").toISOString());
+  });
+
+  test("pedido fora do período permitido: informa o atendimento e pergunta dia e hora", () => {
+    const d = decidirReuniao({ texto: "Ok\n[[PROPOR_REUNIAO: 2026-12-13 10:00]]", cfg, livres, proposta: null, agora });
+    expect(d.acao).toBe("responder");
+    expect(d.resposta).toContain("segunda a sexta, das 09:00 às 18:00");
+    expect(d.resposta).not.toMatch(/\d{2}\/\d{2}/);
   });
 });

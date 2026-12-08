@@ -74,6 +74,19 @@ export function rotuloCurto(d: Date) {
   return `${p2(l.getUTCDate())}/${p2(l.getUTCMonth() + 1)} às ${p2(l.getUTCHours())}:${p2(l.getUTCMinutes())}`;
 }
 
+const DIAS_NOME = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+/** Ex.: "segunda a sexta, das 09:00 às 18:00" (período em que o negócio permitiu marcar reuniões). */
+export function expedienteTexto(cfg: ReuniaoConfig) {
+  const dias = [...cfg.dias].sort((a, b) => a - b);
+  const nome = (d: number) => DIAS_NOME[d] ?? "";
+  const seguidos = dias.length > 2 && dias.every((d, i) => i === 0 || d === (dias[i - 1] ?? 0) + 1);
+  const texto = dias.length === 7 ? "todos os dias"
+    : seguidos ? `${nome(dias[0] ?? 0)} a ${nome(dias[dias.length - 1] ?? 0)}`
+    : dias.length > 1 ? `${dias.slice(0, -1).map(nome).join(", ")} e ${nome(dias[dias.length - 1] ?? 0)}`
+    : nome(dias[0] ?? 0);
+  return `${texto}, das ${cfg.inicio} às ${cfg.fim}`;
+}
+
 export type Ocupado = { inicio: string; fim: string };
 
 /** Verifica se [inicio, inicio+duração] cabe na agenda, respeitando o intervalo. */
@@ -202,14 +215,22 @@ export function decidirReuniao(input: {
   telefoneConhecido?: string | null;
 }): DecisaoReuniao {
   const { propor, confirmar, dados, limpo } = lerMarcadoresReuniao(input.texto);
-  const lista = () => amostraHorarios(input.livres).map(rotuloHorario).join("; ");
   const semHorarios = "No momento não encontrei horários livres na agenda. Vou verificar com a equipe e te retorno, tudo bem?";
   const pendente = input.proposta && input.agora.getTime() - input.proposta.em.getTime() <= PROPOSTA_VALIDADE_MS ? input.proposta : null;
   if (propor) {
     const d = deChave(propor);
     const valido = d && input.livres.some((l) => l.getTime() === d.getTime());
     if (!d || !valido) {
-      return { acao: "responder", proposta: "limpar", resposta: input.livres.length ? `Tenho estes horários livres: ${lista()}. Qual fica melhor para você?` : semHorarios };
+      if (!input.livres.length) return { acao: "responder", proposta: "limpar", resposta: semHorarios };
+      // Dentro do período permitido, mas ocupado: avisa do compromisso e propõe a vaga livre mais próxima
+      // (a lista de livres já respeita o intervalo entre compromissos).
+      if (d && dentroDoExpediente(d, input.cfg, input.agora)) {
+        const depois = input.livres.find((l) => l.getTime() > d.getTime());
+        const antes = [...input.livres].reverse().find((l) => l.getTime() < d.getTime());
+        const opcao = depois && diaDe(depois) === diaDe(d) ? depois : antes && diaDe(antes) === diaDe(d) ? antes : depois ?? antes;
+        if (opcao) return { acao: "propor", inicio: opcao, resposta: `Já temos um compromisso marcado em ${rotuloCurto(d)}. O horário livre mais próximo é ${rotuloHorario(opcao)}. Posso marcar nesse horário?` };
+      }
+      return { acao: "responder", proposta: "limpar", resposta: `Nosso atendimento para reuniões é de ${expedienteTexto(input.cfg)}. Dentro desse período, qual dia e horário ficam melhores para você?` };
     }
     const pergunta = `Posso marcar nossa reunião dia ${rotuloCurto(d)}?`;
     // A pergunta enviada precisa citar o mesmo horário guardado como proposta.
@@ -218,7 +239,7 @@ export function decidirReuniao(input: {
     return { acao: "propor", inicio: d, resposta: limpo && citaHora ? limpo : limpo ? `${limpo}\n\n${pergunta}` : pergunta };
   }
   if (confirmar) {
-    if (!pendente) return { acao: "responder", proposta: "limpar", resposta: limpo || (input.livres.length ? `Tenho estes horários livres: ${lista()}. Qual fica melhor para você?` : semHorarios) };
+    if (!pendente) return { acao: "responder", proposta: "limpar", resposta: limpo || (input.livres.length ? `Nosso atendimento para reuniões é de ${expedienteTexto(input.cfg)}. Dentro desse período, qual dia e horário ficam melhores para você?` : semHorarios) };
     // Sem nome, número e e-mail a reunião não é marcada: o horário fica reservado como proposta.
     const cliente = lerDadosReuniao(dados, input.telefoneConhecido);
     const faltam = dadosFaltando(cliente);
@@ -242,10 +263,12 @@ export function regrasAgendamento(ativo: boolean) {
   return [
     "AGENDAMENTO AUTOMÁTICO (função do sistema; respeite também o roteiro do negócio sobre quando oferecer horários):",
     "- Use o termo que o negócio usa (reunião, consulta, visita, avaliação, aula etc.).",
-    "- A lista HORÁRIOS LIVRES da orientação interna traz TODOS os horários permitidos pelo negócio que estão sem compromisso na agenda, dia a dia. Ofereça e aceite SOMENTE horários dessa lista; nunca invente horários.",
+    "- A lista HORÁRIOS LIVRES da orientação interna é de uso interno: traz TODOS os horários permitidos pelo negócio que estão sem compromisso na agenda, já respeitando o intervalo exigido entre compromissos. Aceite e proponha SOMENTE horários dessa lista; nunca invente horários e nunca despeje a lista para o cliente.",
+    "- Se o cliente perguntar quando há agenda livre, quais horários existem ou algo parecido, NÃO cite datas nem horários exatos: informe o HORÁRIO DE ATENDIMENTO PARA REUNIÕES da orientação interna (dias da semana e faixa de horário) e pergunte qual dia e horário, dentro desse período, ficam melhores para ele.",
+    "- Se o cliente disser só o dia ou só o período (ex.: semana que vem, segunda, à tarde), pergunte o que falta (dia ou hora) dentro do horário de atendimento, sem listar opções.",
     "- Se o cliente pedir um dia e horário que está na lista, aceite esse horário e proponha exatamente ele, sem empurrar outro.",
-    "- Se o cliente pedir um dia ou período sem horário (ex.: semana que vem, segunda, à tarde), ofereça 2 ou 3 opções desse dia ou período e pergunte qual prefere, sem propor um horário ainda.",
-    "- Se o horário pedido não estiver na lista, diga que ele não está disponível e ofereça os mais próximos do mesmo dia; se o dia não estiver na lista, explique que não há atendimento ou vaga nesse dia e ofereça os dias mais próximos.",
+    "- Se o dia e horário pedidos estão dentro do horário de atendimento mas não estão na lista, diga que já existe uma reunião/compromisso nesse horário e ofereça UMA nova opção: o horário da lista mais próximo do pedido, de preferência no mesmo dia (a lista já respeita o intervalo entre compromissos).",
+    "- Se o pedido estiver fora do horário de atendimento (dia ou hora não atendidos, ou em cima da hora), explique isso informando o horário de atendimento e peça outro dia e horário dentro dele.",
     "- Não repita a mesma proposta que o cliente já recusou ou deixou de aceitar.",
     "- Quando houver um único horário escolhido, pergunte exatamente nesse sentido: \"Posso marcar nossa reunião dia DD/MM às HH:MM?\" e acrescente em uma linha separada: [[PROPOR_REUNIAO: AAAA-MM-DD HH:MM]] (o mesmo horário da pergunta, no formato da lista).",
     "- DADOS OBRIGATÓRIOS: antes de marcar, você precisa do nome completo, do número de telefone com DDD e do e-mail do cliente. Aproveite o que ele já informou na conversa e peça só o que falta, de forma natural. Se a orientação interna trouxer NÚMERO DO CLIENTE, não peça o telefone. Nunca invente esses dados.",
@@ -258,7 +281,7 @@ export function regrasAgendamento(ativo: boolean) {
 }
 
 /** Orientação dinâmica com a agenda real (vai no fim da conversa). */
-export function orientacaoAgenda(livres: Date[], proposta: Date | null, cliente: { reunioes?: Date[]; telefone?: string | null } = {}) {
+export function orientacaoAgenda(livres: Date[], proposta: Date | null, cliente: { reunioes?: Date[]; telefone?: string | null; expediente?: string | null } = {}) {
   const marcadas = cliente.reunioes?.length ? cliente.reunioes.map(rotuloHorario).join("; ") : "nenhuma";
   const numero = cliente.telefone ? ` NÚMERO DO CLIENTE: ${cliente.telefone}.` : "";
   const porDia = new Map<string, Date[]>();
@@ -266,7 +289,8 @@ export function orientacaoAgenda(livres: Date[], proposta: Date | null, cliente:
   const lista = livres.length
     ? [...porDia].map(([dia, hs]) => `${dia} (${rotuloHorario(hs[0] ?? new Date()).split(" às ")[0]}): ${hs.map((h) => chaveHorario(h).slice(11)).join(", ")}`).join(" | ")
     : "nenhum horário livre nos próximos dias";
-  return `[Agenda real: HORÁRIOS LIVRES: ${lista}. HORÁRIO PROPOSTO PENDENTE: ${proposta ? `${chaveHorario(proposta)} (${rotuloHorario(proposta)})` : "nenhum"}. REUNIÕES JÁ MARCADAS DESTE CLIENTE: ${marcadas}.${numero}]`;
+  const expediente = cliente.expediente ? `HORÁRIO DE ATENDIMENTO PARA REUNIÕES: ${cliente.expediente}. ` : "";
+  return `[Agenda real: ${expediente}HORÁRIOS LIVRES (uso interno): ${lista}. HORÁRIO PROPOSTO PENDENTE: ${proposta ? `${chaveHorario(proposta)} (${rotuloHorario(proposta)})` : "nenhum"}. REUNIÕES JÁ MARCADAS DESTE CLIENTE: ${marcadas}.${numero}]`;
 }
 
 /* ---- Consulta de agendamentos e lembrete ao cliente ---- */

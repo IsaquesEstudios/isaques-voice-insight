@@ -281,6 +281,7 @@ async function responderComIa(input: {
     const filtroControle = { user_id: input.userId, conversation_id: input.conversationId };
     const propostaReuniao = cfgReuniao.ativo ? await agendaIa.lerProposta("whatsapp_ai_conversation_controls", filtroControle) : null;
     const livresReuniao = cfgReuniao.ativo ? await agendaIa.horariosLivresAgenda(input.userId, cfgReuniao).catch(() => []) : [];
+    const expedienteReuniao = cfgReuniao.ativo ? (await import("@/lib/agenda-ia")).expedienteTexto(cfgReuniao) : null;
     const telefoneCliente = `+${input.contactWaId}`;
     const marcadasCliente = cfgReuniao.ativo
       ? await agendaIa.reunioesMarcadasDoCliente({ userId: input.userId, canal: "WhatsApp", contatoId: input.contactWaId, telefone: telefoneCliente,
@@ -301,7 +302,7 @@ async function responderComIa(input: {
           : m,
       ),
       jaCumprimentou,
-      ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null, reunioes: marcadasCliente, telefone: telefoneCliente } } : {}),
+      ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null, reunioes: marcadasCliente, telefone: telefoneCliente, expediente: expedienteReuniao } } : {}),
       onUsage: (u) => {
         uso = u;
       },
