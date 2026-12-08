@@ -1,5 +1,5 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
-import { horarioLivre, horariosLivres, normalizarReuniao, rotuloHorario, type Ocupado, type ReuniaoConfig } from "./agenda-ia";
+import { horarioLivre, horariosLivres, identificadoresDoCliente, normalizarReuniao, reunioesDoCliente, rotuloHorario, type DadosReuniao, type Ocupado, type ReuniaoCliente, type ReuniaoConfig } from "./agenda-ia";
 
 /** Configuração de reuniões automáticas do assistente (desligada se a coluna ainda não existir). */
 export async function carregarReuniao(userId: string, agentId: string): Promise<ReuniaoConfig> {
@@ -34,6 +34,9 @@ export async function registrarReuniao(input: {
   contato: string;
   canal: "WhatsApp" | "Instagram";
   agenteNome: string | null;
+  /** Identificador do contato no canal (número do WhatsApp ou ID do Instagram). */
+  contatoId: string;
+  dados: DadosReuniao;
 }): Promise<ResultadoReuniao> {
   const { userId, cfg, inicio } = input;
   if (inicio.getTime() <= Date.now()) return "ocupado";
@@ -41,19 +44,28 @@ export async function registrarReuniao(input: {
   const janelaDe = new Date(inicio.getTime() - (cfg.intervalo + 1) * 60_000);
   const janelaAte = new Date(fim.getTime() + (cfg.intervalo + 1) * 60_000);
   if (!horarioLivre(inicio, cfg, await ocupados(userId, janelaDe, janelaAte))) return "ocupado";
-  const nome = input.contatoNome?.trim() || input.contato;
+  const nome = input.dados.nome || input.contatoNome?.trim() || input.contato;
+  // Dados do cliente ficam guardados com a reunião: servem para consultas e para o lembrete.
+  const guardar = async () => {
+    const r = await chatDb.from("reunioes_clientes").insert({ user_id: userId, canal: input.canal, contato: input.contatoId, nome: input.dados.nome,
+      telefone: input.dados.telefone, email: input.dados.email, inicio: inicio.toISOString(), fim: fim.toISOString(), agente: input.agenteNome });
+    if (r.error) console.warn("agenda ia: dados da reunião não guardados (rode docs/migrations/20261208_reunioes_clientes.sql)", r.error.message);
+  };
   const titulo = `Reunião com ${nome}`.slice(0, 160);
-  const descricao = [`Agendado automaticamente pela IA${input.agenteNome ? ` (${input.agenteNome})` : ""} via ${input.canal}.`, `Contato: ${input.contato}`].join("\n");
+  const descricao = [`Agendado automaticamente pela IA${input.agenteNome ? ` (${input.agenteNome})` : ""} via ${input.canal}.`, `Contato: ${input.contato}`,
+    `Nome: ${input.dados.nome}`, `Telefone: ${input.dados.telefone}`, `E-mail: ${input.dados.email}`].join("\n");
   const ev = { titulo, descricao, inicio: inicio.toISOString(), fim: fim.toISOString() };
   const { criarGoogle, tokenGoogle } = await import("./google-agenda.server");
   if (await tokenGoogle(userId).catch(() => null)) {
     try {
       await criarGoogle(userId, ev);
+      await guardar();
       return "agendado";
     } catch (e) {
       console.error("agenda ia: Google recusou", e instanceof Error ? e.message : e);
       // Guarda na agenda interna, marcado para a equipe confirmar.
       const r = await chatDb.from("agenda_eventos").insert({ ...ev, descricao: `${descricao}\nAtenção: o Google Agenda recusou este evento; confirme o horário com o cliente.`, contato: input.contato, origem: "ia", visto: false, user_id: userId });
+      if (!r.error) await guardar();
       return r.error ? "falhou" : "pendente";
     }
   }
@@ -62,6 +74,7 @@ export async function registrarReuniao(input: {
     console.error("agenda ia: agenda interna", r.error.message);
     return "falhou";
   }
+  await guardar();
   return "agendado";
 }
 
@@ -90,4 +103,18 @@ export async function salvarProposta(tabela: TabelaControle, chave: Record<strin
     onConflict ? { onConflict } : undefined,
   );
   if (r.error) console.warn("agenda ia: proposta não salva (rode docs/migrations/20261206_reunioes_ia.sql)", r.error.message);
+}
+
+/**
+ * Próximas reuniões deste cliente: mesmo contato do canal, ou telefone/e-mail que ele informou na conversa.
+ * Devolve lista vazia se a tabela ainda não existir.
+ */
+export async function reunioesMarcadasDoCliente(input: { userId: string; canal: "WhatsApp" | "Instagram"; contatoId: string; telefone?: string | null; textosCliente: string[] }): Promise<Date[]> {
+  const { data, error } = await chatDb.from("reunioes_clientes").select("canal, contato, telefone, email, inicio")
+    .eq("user_id", input.userId).gt("inicio", new Date().toISOString()).order("inicio").limit(500);
+  if (error) return [];
+  const ids = identificadoresDoCliente(input.textosCliente);
+  const minhas = reunioesDoCliente((data ?? []) as ReuniaoCliente[], { canal: input.canal, contato: input.contatoId,
+    telefones: [...ids.telefones, ...(input.telefone ? [input.telefone] : [])], emails: ids.emails });
+  return minhas.slice(0, 5).map((r) => new Date(r.inicio));
 }

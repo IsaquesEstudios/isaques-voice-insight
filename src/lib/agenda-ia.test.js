@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { amostraHorarios, decidirReuniao, deChave, horariosLivres, orientacaoAgenda, lerMarcadoresReuniao, normalizarReuniao, regrasAgendamento } from "./agenda-ia";
+import { identificadoresDoCliente, momentoLembrete, reunioesDoCliente, telefoneParaWhatsapp, amostraHorarios, decidirReuniao, deChave, horariosLivres, orientacaoAgenda, lerMarcadoresReuniao, normalizarReuniao, regrasAgendamento } from "./agenda-ia";
 
 const cfg = normalizarReuniao({ ativo: true, duracao: 60, dias: [1, 2, 3, 4, 5], inicio: "09:00", fim: "18:00", antecedenciaHoras: 2, intervalo: 0 });
 // Segunda-feira, 07/12/2026, 08:00 em Brasília.
@@ -91,8 +91,9 @@ describe("confirmação em duas etapas", () => {
   });
 
   test("confirmação com proposta pendente agenda o horário proposto", () => {
-    const d = decidirReuniao({ texto: "Perfeito, reunião marcada!\n[[CONFIRMAR_REUNIAO]]", cfg, livres, proposta: { inicio: alvo, em: agora }, agora });
+    const d = decidirReuniao({ texto: "Perfeito, reunião marcada!\n[[CONFIRMAR_REUNIAO: nome=Ana Lima; telefone=(14) 99104-6258; email=ana@exemplo.com]]", cfg, livres, proposta: { inicio: alvo, em: agora }, agora });
     expect(d.acao).toBe("agendar");
+    expect(d.acao === "agendar" && d.dados).toEqual({ nome: "Ana Lima", telefone: "(14) 99104-6258", email: "ana@exemplo.com" });
     expect(d.acao === "agendar" && chave(d.inicio)).toBe(chave(alvo));
   });
 
@@ -121,5 +122,63 @@ describe("função desligada", () => {
     expect(m.propor).toBe("2026-12-07 10:00");
     expect(m.limpo).toBe("Oi");
     expect(deChave("2026-12-07 10:00")?.toISOString()).toBe("2026-12-07T13:00:00.000Z");
+  });
+});
+
+describe("dados do cliente e lembrete", () => {
+  const livres = horariosLivres(cfg, [], agora);
+  const proposta = { inicio: livres[0], em: agora };
+
+  test("sem nome, número e e-mail a reunião não é marcada e o horário continua proposto", () => {
+    const d = decidirReuniao({ texto: "Reunião confirmada!\n[[CONFIRMAR_REUNIAO]]", cfg, livres, proposta, agora });
+    expect(d.acao).toBe("responder");
+    expect(d.acao === "responder" && d.proposta).toBe("manter");
+    expect(d.resposta).toContain("nome completo");
+    expect(d.resposta).toContain("e-mail");
+    expect(d.resposta).not.toContain("confirmada");
+  });
+
+  test("e-mail inválido não vale como dado", () => {
+    const d = decidirReuniao({ texto: "Ok\n[[CONFIRMAR_REUNIAO: nome=Ana Lima; telefone=14991046258; email=não informado]]", cfg, livres, proposta, agora });
+    expect(d.acao).toBe("responder");
+    expect(d.resposta).toContain("e-mail");
+    expect(d.resposta).not.toContain("telefone");
+  });
+
+  test("no WhatsApp o número do contato dispensa pedir o telefone", () => {
+    const d = decidirReuniao({ texto: "Ok\n[[CONFIRMAR_REUNIAO: nome=Ana Lima; email=ana@exemplo.com]]", cfg, livres, proposta, agora, telefoneConhecido: "+5514991046258" });
+    expect(d.acao).toBe("agendar");
+    expect(d.acao === "agendar" && d.dados.telefone).toBe("+5514991046258");
+  });
+
+  test("acha a reunião do cliente pelo contato, telefone ou e-mail, e nunca a de outra pessoa", () => {
+    const todas = [
+      { canal: "Instagram", contato: "111", telefone: "+55 14 99104-6258", email: "ana@exemplo.com", inicio: "2026-12-14T18:00:00Z" },
+      { canal: "WhatsApp", contato: "5511988887777", telefone: "+5511988887777", email: "outro@exemplo.com", inicio: "2026-12-15T18:00:00Z" },
+    ];
+    const ids = identificadoresDoCliente(["meu email é Ana@Exemplo.com.", "meu numero é (14) 99104-6258"]);
+    expect(ids.emails).toEqual(["ana@exemplo.com"]);
+    expect(reunioesDoCliente(todas, { canal: "Instagram", contato: "111", telefones: [], emails: [] }).length).toBe(1);
+    expect(reunioesDoCliente(todas, { canal: "WhatsApp", contato: "999", telefones: ids.telefones, emails: [] })[0].contato).toBe("111");
+    expect(reunioesDoCliente(todas, { canal: "WhatsApp", contato: "999", telefones: [], emails: ids.emails })[0].contato).toBe("111");
+    expect(reunioesDoCliente(todas, { canal: "Instagram", contato: "222", telefones: [], emails: [] })).toEqual([]);
+  });
+
+  test("a orientação informa as reuniões já marcadas do cliente", () => {
+    expect(orientacaoAgenda(livres, null, { reunioes: [new Date("2026-12-14T15:00:00-03:00")] })).toContain("REUNIÕES JÁ MARCADAS DESTE CLIENTE: seg., 14/12 às 15:00");
+    expect(orientacaoAgenda(livres, null)).toContain("REUNIÕES JÁ MARCADAS DESTE CLIENTE: nenhuma");
+  });
+
+  test("lembrete sai 1 dia antes; marcada com menos de 1 dia, 2 horas antes; com menos de 2 horas, não sai", () => {
+    const inicio = new Date("2026-12-14T15:00:00-03:00");
+    expect(momentoLembrete(inicio, new Date("2026-12-08T10:00:00-03:00")).toISOString()).toBe(new Date("2026-12-13T15:00:00-03:00").toISOString());
+    expect(momentoLembrete(inicio, new Date("2026-12-14T09:00:00-03:00")).toISOString()).toBe(new Date("2026-12-14T13:00:00-03:00").toISOString());
+    expect(momentoLembrete(inicio, new Date("2026-12-14T14:00:00-03:00"))).toBeNull();
+  });
+
+  test("número brasileiro sem código do país recebe o 55", () => {
+    expect(telefoneParaWhatsapp("(14) 99104-6258")).toBe("5514991046258");
+    expect(telefoneParaWhatsapp("+55 14 99104-6258")).toBe("5514991046258");
+    expect(telefoneParaWhatsapp("123")).toBeNull();
   });
 });

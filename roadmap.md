@@ -91,3 +91,10 @@
 - [x] Testes de resposta, recusa, limite, pausa, estado e conexão aprovados; diagnóstico da assinatura real retorna sem aviso.
 - [ ] Confirmar nova resposta no Direct real após publicação — precisa de nova mensagem e IA ativada na conversa; sessão externa não disponível para verificação pela interface.
 - [x] Editor do assistente guarda na tela o que foi salvo antes de recarregar a lista.
+
+## Reuniões — dados do cliente, consulta e lembretes
+- [x] Aviso de excluir conversa do Direct aparece na parte de baixo.
+- [x] IA só marca com nome, número e e-mail; dados guardados na reunião; consulta de agendamentos do cliente.
+- [x] Lembrete por WhatsApp com modelo criado automaticamente ao conectar a conta.
+- [ ] Ativar consulta e lembretes — aplicar docs/migrations/20261208_reunioes_clientes.sql no banco externo e publicar.
+- [ ] Lembrete por e-mail — depende de configurar um domínio de envio de e-mails.

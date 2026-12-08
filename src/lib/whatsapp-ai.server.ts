@@ -174,7 +174,7 @@ export async function generateGeminiReply(input: {
   history: ConversationMessage[];
   jaCumprimentou?: boolean;
   /** Agendamento automático: presente só quando ativo no assistente. */
-  agenda?: { livres: Date[]; proposta: Date | null };
+  agenda?: { livres: Date[]; proposta: Date | null; reunioes?: Date[]; telefone?: string | null };
   onUsage?: (u: { prompt: number; output: number; cached: number; total: number }) => void;
 }) {
   const ultimaCliente = [...input.history].reverse().find((m) => m.direcao === "entrada");
@@ -212,7 +212,7 @@ export async function generateGeminiReply(input: {
 
   // Orientação dinâmica no fim da conversa (prefixo estável = cache).
   const orientacao = {
-    text: [orientacaoAtual(!!input.jaCumprimentou, clienteSaudou), input.agenda ? orientacaoAgenda(input.agenda.livres, input.agenda.proposta) : ""].filter(Boolean).join("\n"),
+    text: [orientacaoAtual(!!input.jaCumprimentou, clienteSaudou), input.agenda ? orientacaoAgenda(input.agenda.livres, input.agenda.proposta, { reunioes: input.agenda.reunioes ?? [], telefone: input.agenda.telefone ?? null }) : ""].filter(Boolean).join("\n"),
   };
   const ultimo = contents[contents.length - 1];
   if (ultimo?.role === "user") ultimo.parts.push(orientacao);

@@ -195,7 +195,7 @@ function DirectPage() {
       </section>
     </div>}
     <PerfilContatoDirect contato={perfil} conexao={ig.conexao} fechar={() => setPerfil(null)} />
-    <dialog ref={confirmarExclusao} className="instagram-direct-dialog" aria-labelledby="excluir-direct-titulo" aria-describedby="excluir-direct-descricao" onCancel={() => setExcluirId(null)} onClose={() => setExcluirId(null)}>
+    <dialog ref={confirmarExclusao} className="instagram-direct-dialog is-bottom" aria-labelledby="excluir-direct-titulo" aria-describedby="excluir-direct-descricao" onCancel={() => setExcluirId(null)} onClose={() => setExcluirId(null)}>
       <div className="instagram-direct-dialog-heading"><h2 id="excluir-direct-titulo">Excluir conversa?</h2></div>
       <div className="instagram-contact-content">
         <p id="excluir-direct-descricao">A conversa será removida da lista neste navegador, sem apagar as mensagens no Instagram nem alterar a IA. Se a pessoa mandar uma nova mensagem, a conversa volta sem o histórico anterior.</p>

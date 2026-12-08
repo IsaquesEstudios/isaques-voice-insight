@@ -281,6 +281,11 @@ async function responderComIa(input: {
     const filtroControle = { user_id: input.userId, conversation_id: input.conversationId };
     const propostaReuniao = cfgReuniao.ativo ? await agendaIa.lerProposta("whatsapp_ai_conversation_controls", filtroControle) : null;
     const livresReuniao = cfgReuniao.ativo ? await agendaIa.horariosLivresAgenda(input.userId, cfgReuniao).catch(() => []) : [];
+    const telefoneCliente = `+${input.contactWaId}`;
+    const marcadasCliente = cfgReuniao.ativo
+      ? await agendaIa.reunioesMarcadasDoCliente({ userId: input.userId, canal: "WhatsApp", contatoId: input.contactWaId, telefone: telefoneCliente,
+          textosCliente: ordered.filter((m) => m.direcao === "entrada").map((m) => m.texto ?? "") }).catch(() => [])
+      : [];
     const gerar = () => generateGeminiReply({
       apiKey: chaveGemini,
       agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
@@ -296,7 +301,7 @@ async function responderComIa(input: {
           : m,
       ),
       jaCumprimentou,
-      ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null } } : {}),
+      ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null, reunioes: marcadasCliente, telefone: telefoneCliente } } : {}),
       onUsage: (u) => {
         uso = u;
       },
@@ -336,13 +341,13 @@ async function responderComIa(input: {
       : marc.limpo || "Certo! Um momento, por favor.";
     if (cfgReuniao.ativo && !redirecionar) {
       const { decidirReuniao } = await import("@/lib/agenda-ia");
-      const decisao = decidirReuniao({ texto: respostaIa, cfg: cfgReuniao, livres: livresReuniao, proposta: propostaReuniao, agora: new Date() });
+      const decisao = decidirReuniao({ texto: respostaIa, cfg: cfgReuniao, livres: livresReuniao, proposta: propostaReuniao, agora: new Date(), telefoneConhecido: telefoneCliente });
       let texto = decisao.resposta;
       if (decisao.acao === "propor") {
         await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, decisao.inicio);
       } else if (decisao.acao === "agendar") {
         const contatoRes = await chatDb.from("whatsapp_conversas").select("contato_nome").eq("id", input.conversationId).maybeSingle<{ contato_nome: string | null }>();
-        const resultado = await agendaIa.registrarReuniao({ userId: input.userId, cfg: cfgReuniao, inicio: decisao.inicio, contatoNome: contatoRes.data?.contato_nome ?? null, contato: `+${input.contactWaId}`, canal: "WhatsApp", agenteNome: agent.name ?? null });
+        const resultado = await agendaIa.registrarReuniao({ userId: input.userId, cfg: cfgReuniao, inicio: decisao.inicio, contatoNome: contatoRes.data?.contato_nome ?? null, contato: telefoneCliente, canal: "WhatsApp", agenteNome: agent.name ?? null, contatoId: input.contactWaId, dados: decisao.dados });
         texto = agendaIa.respostaResultado(resultado, texto, decisao.inicio, livresReuniao);
         await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, null);
       } else if (decisao.proposta === "limpar" && propostaReuniao) {

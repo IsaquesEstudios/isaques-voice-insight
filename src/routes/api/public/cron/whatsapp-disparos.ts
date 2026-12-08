@@ -22,7 +22,10 @@ async function executar(request: Request) {
   // Limpeza de dados antigos (a própria rotina se limita a uma execução por dia).
   const { limparArmazenamento } = await import("@/lib/armazenamento.server");
   const armazenamento = await limparArmazenamento().catch(() => ({ executado: false }));
-  const resultado = { armazenamento, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
+  // Lembretes de reunião aos clientes.
+  const { processarLembretesReuniao } = await import("@/lib/reunioes-lembretes.server");
+  const lembretes = await processarLembretesReuniao().catch(() => ({ lembretesReuniao: 0 }));
+  const resultado = { armazenamento, ...lembretes, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
