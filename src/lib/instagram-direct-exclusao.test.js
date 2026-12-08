@@ -25,3 +25,11 @@ test("após excluir, uma nova mensagem volta sem o histórico anterior", async (
   expect(mensagensVisiveisDirect(conversa, { c: "m3" })).toBeNull();
   expect(mensagensVisiveisDirect(conversa, {})).toEqual(conversa.msgs);
 });
+
+test("a IA só lê as mensagens enviadas depois do horário em que a conversa foi excluída", async () => {
+  const { historicoAposCorte } = await import("./instagram-direct-exclusao");
+  const msgs = [{ id: "antiga", created_time: "2026-12-08T16:04:00Z" }, { id: "nova", created_time: "2026-12-08T16:16:00Z" }];
+  expect(historicoAposCorte(msgs, "2026-12-08T16:10:00Z")).toEqual([msgs[1]]);
+  expect(historicoAposCorte(msgs, null)).toEqual(msgs);
+  expect(historicoAposCorte(msgs, "inválido")).toEqual(msgs);
+});

@@ -7,6 +7,7 @@ import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, r
 import { graphDirect, ErroMetaDirect } from "./instagram-direct.server";
 import type { FalhaDirect } from "./instagram-direct-erros";
 import { notificarTransferenciaInstagram } from "./notificacoes-atendimento.server";
+import { historicoAposCorte } from "./instagram-direct-exclusao";
 
 import { descreverEventoDirect, descreverMensagemGraph, entradaAutomatizavel, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS,
   type EventoDirect, type MensagemGraphDirect } from "./instagram-eventos";
@@ -62,7 +63,9 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           const conversas = await buscar(CAMPOS_MENSAGEM_COMPLETOS).catch(() => buscar(CAMPOS_MENSAGEM_BASICOS));
           const conversa = conversas.data.find((c) => c.participants?.data.some((p) => p.id === igsid) || c.messages?.data.some((m) => m.from?.id === igsid));
           if (!conversa) { await finalizar("failed_history"); continue; }
-          const historico = (conversa.messages?.data ?? []).slice().reverse();
+          // Conversa excluída no painel: a IA ignora tudo o que veio antes do horário de corte.
+          const corte = await chatDb.from("instagram_direct_controles").select("historico_desde").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle();
+          const historico = historicoAposCorte((conversa.messages?.data ?? []).slice().reverse(), corte.data?.historico_desde ? String(corte.data.historico_desde) : null);
           if (!historico.some((m) => m.id === entrada.mid)) historico.push({ id: entrada.mid, message: entrada.texto, from: { id: igsid }, created_time: new Date(evento.timestamp ?? Date.now()).toISOString() });
           const agentId = String(conta.ia_agent_id);
           const cfgReuniao = await carregarReuniao(userId, agentId);

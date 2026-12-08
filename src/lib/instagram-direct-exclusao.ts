@@ -29,3 +29,13 @@ export function mensagensVisiveisDirect<T extends ConversaExcluivel>(conversa: T
   const restantes = conversa.msgs.slice(indice + 1);
   return restantes.length ? restantes : null;
 }
+
+/**
+ * Histórico que a IA pode ler depois de excluir a conversa: só mensagens posteriores ao horário de corte.
+ * Sem corte (ou corte inválido), o histórico segue inteiro.
+ */
+export function historicoAposCorte<T extends { created_time: string }>(msgs: ReadonlyArray<T>, corte: string | null | undefined): T[] {
+  const limite = corte ? Date.parse(corte) : NaN;
+  if (Number.isNaN(limite)) return [...msgs];
+  return msgs.filter((m) => Date.parse(m.created_time) > limite);
+}

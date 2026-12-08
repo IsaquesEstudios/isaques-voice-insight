@@ -57,17 +57,27 @@ export const alternarIaContatoDirect = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Ao excluir a conversa, o atendimento recomeça: IA religada, sem proposta nem transferência pendente. */
+/**
+ * Ao excluir a conversa, o atendimento recomeça: IA religada e um horário de corte a partir do qual
+ * a IA lê o histórico. Reuniões já marcadas na agenda não são tocadas.
+ */
 export const reiniciarAtendimentoDirect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const chave = { user_id: context.userId, ig_id: data.igId, igsid: data.igsid };
-    const r = await chatDb.from("instagram_direct_controles").delete().match(chave);
-    if (r.error) throw new Error("Não foi possível religar a IA desta conversa.");
+    const agora = new Date().toISOString();
+    const corte = await chatDb.from("instagram_direct_controles").upsert({ ...chave, manual: false, reuniao_proposta: null,
+      reuniao_proposta_em: null, historico_desde: agora, updated_at: agora }, { onConflict: "user_id,ig_id,igsid" });
+    if (corte.error) {
+      // Banco externo ainda sem a coluna de corte: mantém ao menos a IA religada.
+      console.error("instagram direct: horário de corte indisponível no banco externo");
+      const r = await chatDb.from("instagram_direct_controles").delete().match(chave);
+      if (r.error) throw new Error("Não foi possível religar a IA desta conversa.");
+    }
     const baixa = await chatDb.from("instagram_direct_ai_runs").update({ status: "sent" }).match({ ...chave, status: "transferred" });
     if (baixa.error) console.error("instagram direct: não foi possível baixar a transferência pendente");
-    return { ok: true };
+    return { ok: true, corte: !corte.error };
   });
 
 export const perfilContatoInstagram = createServerFn({ method: "POST" })
