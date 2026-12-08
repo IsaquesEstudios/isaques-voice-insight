@@ -10,12 +10,14 @@ import { listarTemplatesWhatsapp } from "@/lib/whatsapp-templates.functions";
 import { listarNumerosWhatsapp } from "@/lib/whatsapp.functions";
 import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
 import { avisosRecuperacao } from "@/lib/recuperacao.functions";
+import { obterArmazenamento } from "@/lib/armazenamento.functions";
+import { PERCENTUAL_AVISO, percentualUso, precisaAvisar } from "@/lib/armazenamento";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
 
 type Tipo = "aprovado" | "atualizacao" | "configuracao";
-type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string; conversaId?: string };
+type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string; conversaId?: string; hash?: string };
 
 const CHAVE_VISTOS = "omniasyn:avisos-vistos";
 const icones = { aprovado: CheckCircle2, atualizacao: AlertTriangle, configuracao: Settings2 };
@@ -35,6 +37,9 @@ export function NotificationsBell() {
   const numerosFn = useServerFn(listarNumerosWhatsapp);
   const geminiFn = useServerFn(getGeminiCredentialStatus);
   const recuperacaoFn = useServerFn(avisosRecuperacao);
+  const armazenamentoFn = useServerFn(obterArmazenamento);
+  const verConfiguracoes = !!acesso.data && podeAcessar("/configuracoes", acesso.data);
+  const armazenamento = useQuery({ queryKey: ["armazenamento"], queryFn: () => armazenamentoFn(), enabled: verConfiguracoes, retry: false, staleTime: 60_000, refetchInterval: 600_000 });
 
   const templates = useQuery({ queryKey: ["avisos-templates"], queryFn: () => templatesFn({ data: {} }), enabled: verTemplates, retry: false, refetchInterval: 120_000 });
   const numeros = useQuery({ queryKey: ["avisos-numeros"], queryFn: () => numerosFn(), enabled: verWhats, retry: false, refetchInterval: 120_000 });
@@ -62,6 +67,11 @@ export function NotificationsBell() {
   }, [recuperacao.data]);
 
   const avisos: Aviso[] = [];
+  if (armazenamento.data?.disponivel && precisaAvisar(armazenamento.data.usadoBytes)) {
+    const usado = Math.floor(percentualUso(armazenamento.data.usadoBytes));
+    // Reaparece a cada nova faixa de 10% acima do limite de aviso.
+    avisos.push({ id: `armazenamento-${Math.floor(usado / 10) * 10}`, tipo: "atualizacao", title: `Armazenamento em ${usado}%`, description: `Sua conta passou de ${PERCENTUAL_AVISO}% do espaço disponível. Confira a otimização em Configurações.`, to: "/configuracoes", hash: "armazenamento" });
+  }
   if (gemini.data && !gemini.data.configured) {
     avisos.push({ id: "gemini", tipo: "configuracao", title: "Configure a chave do Gemini", description: "Sem ela, os assistentes não conseguem responder.", to: "/chaves-api" });
   }
@@ -138,7 +148,7 @@ export function NotificationsBell() {
               const Icon = icones[a.tipo];
               return (
                 <li key={a.id}>
-                  <Link to={a.to} onClick={() => abrirAviso(a)} className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/60">
+                  <Link to={a.to} {...(a.hash ? { hash: a.hash } : {})} onClick={() => abrirAviso(a)} className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/60">
                     <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${cores[a.tipo]}`}>
                       <Icon className="h-4 w-4" />
                     </span>

@@ -1,5 +1,11 @@
 # Ajustes WhatsApp e atendimento
 
+## Armazenamento, TikTok e atividade recente
+- [x] Atividade recente mais compacta, com mais itens.
+- [x] Remover páginas, menu e integração do TikTok.
+- [x] Armazenamento de 250 MB em Configurações, aviso aos 80% e três formas de limpeza após 120 dias.
+- [ ] Ativar medição e limpeza — aplicar docs/migrations/20261208_armazenamento.sql no banco externo; não há acesso SQL externo disponível.
+
 ## Assistentes — captura em Opções
 - [x] Unificar o cadastro em Identidade, Opções e Inteligência, com captura opcional e pop-up para adicionar/editar campos.
 - [x] Três testes de ativação, desativação e preservação do rascunho aprovados; build OK.
@@ -51,12 +57,6 @@
 - [x] Implementar conexão persistente do Instagram com token criptografado; 17 testes aprovados no total.
 - [ ] Ativar persistência do Instagram — aplicar docs/migrations/20261129_instagram_conexoes.sql no banco externo; sem acesso SQL externo disponível.
 - [ ] Validar conversa, fixação, popup e login do Instagram com dados reais — sessão externa indisponível; navegador conferiu somente redirecionamento seguro para entrada, sem erros em computador e celular.
-
-## TikTok
-- [x] Preparar login oficial direto e retorno nas três telas do TikTok.
-- [x] Garantir portabilidade usando aplicativo próprio, credenciais de ambiente e banco externo, sem conectores Lovable; 3 testes aprovados.
-- [x] Configurar credenciais TikTok e chave de criptografia protegidas.
-- [ ] Ativar e validar autorização real — falta aplicar a migração externa e publicar/configurar o retorno no TikTok; sessão externa indisponível para teste completo.
 
 - [x] Ajustar o destinatário do Direct e solicitar a permissão de envio ao reconectar o Instagram.
 - [x] Renomear Modelos para Templates e dividir a criação em configurações e corpo da mensagem, com botões e prévia.

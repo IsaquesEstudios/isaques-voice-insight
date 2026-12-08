@@ -29,9 +29,6 @@ import {
   Mail,
   Instagram,
   MessageSquare,
-  Music2,
-  Clapperboard,
-  Handshake,
 } from "lucide-react";
 
 import {
@@ -117,10 +114,6 @@ const groups: NavGroup[] = [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
       { title: "Publicar", url: "/instagram-publicar", icon: Send },
-      { title: "Perfil do TikTok", url: "/tiktok-perfil", icon: Music2 },
-      { title: "Vídeos do TikTok", url: "/tiktok-videos", icon: Clapperboard },
-      { title: "Parceiros do TikTok", url: "/tiktok-parceiros", icon: Handshake },
-      { title: "Direct do TikTok", url: "/tiktok-direct", icon: MessageSquare },
     ],
   },
 ];

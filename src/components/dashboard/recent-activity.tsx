@@ -28,7 +28,7 @@ export function RecentActivity({ items, loading }: { items: DashboardOverview["a
         <h2 className="text-[length:var(--text-md)] font-[number:var(--weight-semibold)]">Atividade recente</h2>
         <p className="text-[length:var(--text-xs)] text-muted-foreground">Últimas movimentações da operação</p>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-1)] overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {loading ? (
           <p role="status" className="text-[length:var(--text-sm)] text-muted-foreground">Carregando atividades…</p>
         ) : items.length === 0 ? (
@@ -40,16 +40,18 @@ export function RecentActivity({ items, loading }: { items: DashboardOverview["a
               <Link
                 key={item.id}
                 to={item.href}
-                className="flex flex-1 items-center gap-[var(--space-3)] rounded-[var(--radius-md)] px-[var(--space-2)] py-[var(--space-3)] hover:bg-muted"
+                className="flex items-center gap-[var(--space-3)] rounded-[var(--radius-md)] px-[var(--space-2)] py-[var(--space-1)] hover:bg-muted"
               >
                 <Avatar size="sm" aria-hidden="true"><Icon className="h-[var(--space-4)] w-[var(--space-4)]" /></Avatar>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-                    <p className="text-[length:var(--text-sm)] font-[number:var(--weight-medium)] text-foreground break-words">{item.title}</p>
+                  <div className="flex items-center justify-between gap-[var(--space-3)]">
+                    <p className="min-w-0 truncate text-[length:var(--text-sm)] font-[number:var(--weight-medium)] text-foreground">{item.title}</p>
                     <span className="shrink-0 text-[length:var(--text-xs)] text-muted-foreground">{relativeTime(item.occurredAt)}</span>
                   </div>
-                  <p className="mt-[var(--space-1)] text-[length:var(--text-xs)] text-muted-foreground break-words">{item.detail}</p>
-                  <p className="mt-[var(--space-1)] text-[length:var(--text-xs)] font-[number:var(--weight-medium)] text-primary">{item.status}</p>
+                  <div className="flex items-center justify-between gap-[var(--space-3)]">
+                    <p className="min-w-0 truncate text-[length:var(--text-xs)] text-muted-foreground">{item.detail}</p>
+                    <span className="shrink-0 text-[length:var(--text-xs)] font-[number:var(--weight-medium)] text-primary">{item.status}</span>
+                  </div>
                 </div>
               </Link>
             );

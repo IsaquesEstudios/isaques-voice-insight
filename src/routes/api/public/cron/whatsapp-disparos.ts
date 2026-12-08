@@ -19,7 +19,10 @@ async function executar(request: Request) {
   })
     .then((r) => r.json())
     .catch((e) => ({ erro: e instanceof Error ? e.message : "falha" }));
-  const resultado = { ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
+  // Limpeza de dados antigos (a própria rotina se limita a uma execução por dia).
+  const { limparArmazenamento } = await import("@/lib/armazenamento.server");
+  const armazenamento = await limparArmazenamento().catch(() => ({ executado: false }));
+  const resultado = { armazenamento, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

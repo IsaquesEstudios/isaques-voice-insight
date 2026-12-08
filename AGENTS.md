@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- TikTok uses direct provider OAuth, environment credentials, encrypted tokens and the external owner-scoped database, without Lovable connectors. Why: the integration must remain portable to another host.
+- Storage quota: per-owner usage is the byte size of stored WhatsApp message text and media cache, computed and cleaned by SQL functions in the external DB (docs/migrations/20261208_armazenamento.sql); limits and retention live in src/lib/armazenamento.ts and the daily cleanup is triggered by the disparos cron. Why: one source for the quota rule, and cleanup never touches the social networks.
 - Instagram connections are owner-scoped in the external database with encrypted credentials; API calls resolve tokens server-side, never from browser storage. Why: connections survive new sessions without exposing or mixing account credentials.
 - Instagram Direct list exclusions are browser-local, scoped by signed-in user and connected account, and hide every message up to the latest message ID at exclusion time. Why: removing a chat must not delete Meta messages or hide new interactions.
 - Direct layout styles are scoped to its page and containing main element. Why: the chat fills the available panel without changing other dashboard pages.

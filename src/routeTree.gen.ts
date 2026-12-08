@@ -35,10 +35,6 @@ import { Route as AuthenticatedInstagramPublicarRouteImport } from './routes/_au
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
 import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
-import { Route as AuthenticatedTiktokDirectRouteImport } from './routes/_authenticated/tiktok-direct'
-import { Route as AuthenticatedTiktokParceirosRouteImport } from './routes/_authenticated/tiktok-parceiros'
-import { Route as AuthenticatedTiktokPerfilRouteImport } from './routes/_authenticated/tiktok-perfil'
-import { Route as AuthenticatedTiktokVideosRouteImport } from './routes/_authenticated/tiktok-videos'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
 import { Route as AuthenticatedWhatsappAssistentesRouteImport } from './routes/_authenticated/whatsapp-assistentes'
 import { Route as AuthenticatedWhatsappDisparosRouteImport } from './routes/_authenticated/whatsapp-disparos'
@@ -51,7 +47,6 @@ import { Route as ApiPublicTranscriptRouteImport } from './routes/api/public/tra
 import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
 import { Route as ApiPublicGoogleCallbackRouteImport } from './routes/api/public/google/callback'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
-import { Route as ApiPublicTiktokCallbackRouteImport } from './routes/api/public/tiktok/callback'
 import { Route as ApiPublicWebhooksInstagramRouteImport } from './routes/api/public/webhooks/instagram'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 
@@ -193,30 +188,6 @@ const AuthenticatedReunioesRoute = AuthenticatedReunioesRouteImport.update({
   path: '/reunioes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedTiktokDirectRoute =
-  AuthenticatedTiktokDirectRouteImport.update({
-    id: '/tiktok-direct',
-    path: '/tiktok-direct',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedTiktokParceirosRoute =
-  AuthenticatedTiktokParceirosRouteImport.update({
-    id: '/tiktok-parceiros',
-    path: '/tiktok-parceiros',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedTiktokPerfilRoute =
-  AuthenticatedTiktokPerfilRouteImport.update({
-    id: '/tiktok-perfil',
-    path: '/tiktok-perfil',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedTiktokVideosRoute =
-  AuthenticatedTiktokVideosRouteImport.update({
-    id: '/tiktok-videos',
-    path: '/tiktok-videos',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
   id: '/whatsapp',
   path: '/whatsapp',
@@ -284,11 +255,6 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicTiktokCallbackRoute = ApiPublicTiktokCallbackRouteImport.update({
-  id: '/api/public/tiktok/callback',
-  path: '/api/public/tiktok/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicWebhooksInstagramRoute =
   ApiPublicWebhooksInstagramRouteImport.update({
     id: '/api/public/webhooks/instagram',
@@ -328,10 +294,6 @@ export interface FileRoutesByFullPath {
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
-  '/tiktok-direct': typeof AuthenticatedTiktokDirectRoute
-  '/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
-  '/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
-  '/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
@@ -344,7 +306,6 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
-  '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
@@ -374,10 +335,6 @@ export interface FileRoutesByTo {
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
-  '/tiktok-direct': typeof AuthenticatedTiktokDirectRoute
-  '/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
-  '/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
-  '/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
@@ -390,7 +347,6 @@ export interface FileRoutesByTo {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
-  '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
@@ -422,10 +378,6 @@ export interface FileRoutesById {
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
   '/_authenticated/reunioes': typeof AuthenticatedReunioesRoute
-  '/_authenticated/tiktok-direct': typeof AuthenticatedTiktokDirectRoute
-  '/_authenticated/tiktok-parceiros': typeof AuthenticatedTiktokParceirosRoute
-  '/_authenticated/tiktok-perfil': typeof AuthenticatedTiktokPerfilRoute
-  '/_authenticated/tiktok-videos': typeof AuthenticatedTiktokVideosRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/_authenticated/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
   '/_authenticated/whatsapp-disparos': typeof AuthenticatedWhatsappDisparosRoute
@@ -438,7 +390,6 @@ export interface FileRoutesById {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
-  '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
@@ -470,10 +421,6 @@ export interface FileRouteTypes {
     | '/leads'
     | '/ligacao'
     | '/reunioes'
-    | '/tiktok-direct'
-    | '/tiktok-parceiros'
-    | '/tiktok-perfil'
-    | '/tiktok-videos'
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
@@ -486,7 +433,6 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
-    | '/api/public/tiktok/callback'
     | '/api/public/webhooks/instagram'
     | '/api/public/webhooks/whatsapp'
   fileRoutesByTo: FileRoutesByTo
@@ -516,10 +462,6 @@ export interface FileRouteTypes {
     | '/leads'
     | '/ligacao'
     | '/reunioes'
-    | '/tiktok-direct'
-    | '/tiktok-parceiros'
-    | '/tiktok-perfil'
-    | '/tiktok-videos'
     | '/whatsapp'
     | '/whatsapp-assistentes'
     | '/whatsapp-disparos'
@@ -532,7 +474,6 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
-    | '/api/public/tiktok/callback'
     | '/api/public/webhooks/instagram'
     | '/api/public/webhooks/whatsapp'
   id:
@@ -563,10 +504,6 @@ export interface FileRouteTypes {
     | '/_authenticated/leads'
     | '/_authenticated/ligacao'
     | '/_authenticated/reunioes'
-    | '/_authenticated/tiktok-direct'
-    | '/_authenticated/tiktok-parceiros'
-    | '/_authenticated/tiktok-perfil'
-    | '/_authenticated/tiktok-videos'
     | '/_authenticated/whatsapp'
     | '/_authenticated/whatsapp-assistentes'
     | '/_authenticated/whatsapp-disparos'
@@ -579,7 +516,6 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
-    | '/api/public/tiktok/callback'
     | '/api/public/webhooks/instagram'
     | '/api/public/webhooks/whatsapp'
   fileRoutesById: FileRoutesById
@@ -596,7 +532,6 @@ export interface RootRouteChildren {
   ApiPublicCronWhatsappDisparosRoute: typeof ApiPublicCronWhatsappDisparosRoute
   ApiPublicGoogleCallbackRoute: typeof ApiPublicGoogleCallbackRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
-  ApiPublicTiktokCallbackRoute: typeof ApiPublicTiktokCallbackRoute
   ApiPublicWebhooksInstagramRoute: typeof ApiPublicWebhooksInstagramRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
 }
@@ -785,34 +720,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReunioesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/tiktok-direct': {
-      id: '/_authenticated/tiktok-direct'
-      path: '/tiktok-direct'
-      fullPath: '/tiktok-direct'
-      preLoaderRoute: typeof AuthenticatedTiktokDirectRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/tiktok-parceiros': {
-      id: '/_authenticated/tiktok-parceiros'
-      path: '/tiktok-parceiros'
-      fullPath: '/tiktok-parceiros'
-      preLoaderRoute: typeof AuthenticatedTiktokParceirosRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/tiktok-perfil': {
-      id: '/_authenticated/tiktok-perfil'
-      path: '/tiktok-perfil'
-      fullPath: '/tiktok-perfil'
-      preLoaderRoute: typeof AuthenticatedTiktokPerfilRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/tiktok-videos': {
-      id: '/_authenticated/tiktok-videos'
-      path: '/tiktok-videos'
-      fullPath: '/tiktok-videos'
-      preLoaderRoute: typeof AuthenticatedTiktokVideosRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/whatsapp': {
       id: '/_authenticated/whatsapp'
       path: '/whatsapp'
@@ -897,13 +804,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/tiktok/callback': {
-      id: '/api/public/tiktok/callback'
-      path: '/api/public/tiktok/callback'
-      fullPath: '/api/public/tiktok/callback'
-      preLoaderRoute: typeof ApiPublicTiktokCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/webhooks/instagram': {
       id: '/api/public/webhooks/instagram'
       path: '/api/public/webhooks/instagram'
@@ -943,10 +843,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
   AuthenticatedReunioesRoute: typeof AuthenticatedReunioesRoute
-  AuthenticatedTiktokDirectRoute: typeof AuthenticatedTiktokDirectRoute
-  AuthenticatedTiktokParceirosRoute: typeof AuthenticatedTiktokParceirosRoute
-  AuthenticatedTiktokPerfilRoute: typeof AuthenticatedTiktokPerfilRoute
-  AuthenticatedTiktokVideosRoute: typeof AuthenticatedTiktokVideosRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedWhatsappAssistentesRoute: typeof AuthenticatedWhatsappAssistentesRoute
   AuthenticatedWhatsappDisparosRoute: typeof AuthenticatedWhatsappDisparosRoute
@@ -979,10 +875,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
   AuthenticatedReunioesRoute: AuthenticatedReunioesRoute,
-  AuthenticatedTiktokDirectRoute: AuthenticatedTiktokDirectRoute,
-  AuthenticatedTiktokParceirosRoute: AuthenticatedTiktokParceirosRoute,
-  AuthenticatedTiktokPerfilRoute: AuthenticatedTiktokPerfilRoute,
-  AuthenticatedTiktokVideosRoute: AuthenticatedTiktokVideosRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
   AuthenticatedWhatsappAssistentesRoute: AuthenticatedWhatsappAssistentesRoute,
   AuthenticatedWhatsappDisparosRoute: AuthenticatedWhatsappDisparosRoute,
@@ -1006,7 +898,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronWhatsappDisparosRoute: ApiPublicCronWhatsappDisparosRoute,
   ApiPublicGoogleCallbackRoute: ApiPublicGoogleCallbackRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
-  ApiPublicTiktokCallbackRoute: ApiPublicTiktokCallbackRoute,
   ApiPublicWebhooksInstagramRoute: ApiPublicWebhooksInstagramRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
 }
