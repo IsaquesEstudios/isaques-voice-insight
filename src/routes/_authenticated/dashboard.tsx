@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, MessagesSquare, Send, Sparkles, UsersRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { ChannelActivityChart } from "@/components/dashboard/channel-activity-chart";
 import { MetricCard } from "@/components/dashboard/metric-card";
@@ -58,6 +58,27 @@ function DashboardPage() {
     refetchInterval: 60_000,
   });
   const data = overview.data;
+  // Altura que falta até o fim da tela, para os cards terminarem na borda inferior sem rolagem.
+  const paineisRef = useRef<HTMLElement>(null);
+  const [alturaPaineis, setAlturaPaineis] = useState("0px");
+  useEffect(() => {
+    const secao = paineisRef.current;
+    if (!secao) return;
+    const medir = () => {
+      const main = secao.closest("main");
+      const margem = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
+      const topo = secao.getBoundingClientRect().top + window.scrollY;
+      setAlturaPaineis(`${Math.max(0, Math.floor(window.innerHeight - topo - margem))}px`);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    if (secao.parentElement) observador.observe(secao.parentElement);
+    window.addEventListener("resize", medir);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, []);
   const number = (value: number | undefined) => new Intl.NumberFormat("pt-BR").format(value ?? 0);
   const semContagem = !!tokens.data && !tokens.data.disponivel;
 
@@ -136,7 +157,11 @@ function DashboardPage() {
           />
         </section>
 
-        <section className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-3">
+        <section
+          ref={paineisRef}
+          style={{ "--altura-paineis": alturaPaineis } as CSSProperties}
+          className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:min-h-(--altura-paineis) xl:grid-cols-3"
+        >
           <div className="xl:col-span-2">
             <ChannelActivityChart
               data={data?.chart ?? []}
@@ -144,8 +169,10 @@ function DashboardPage() {
               loading={overview.isPending}
             />
           </div>
-          <div className="xl:col-span-1 xl:row-span-2">
-            <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
+          <div className="xl:relative xl:col-span-1 xl:row-span-2">
+            <div className="xl:absolute xl:inset-0">
+              <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
+            </div>
           </div>
           <div className="xl:col-span-2">
             <QuickPanel />
