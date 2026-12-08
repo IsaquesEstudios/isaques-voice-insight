@@ -39,7 +39,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider open={aberto} onOpenChange={mudarMenu}>
       <AudioFlutuante />
-      {liberado && podeAcessar("/whatsapp", acesso.data) ? <RedirecionamentosFlutuante /> : null}
+      {liberado && (podeAcessar("/whatsapp", acesso.data) || podeAcessar("/instagram-direct", acesso.data)) ? <RedirecionamentosFlutuante whatsapp={podeAcessar("/whatsapp", acesso.data)} instagram={podeAcessar("/instagram-direct", acesso.data)} /> : null}
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex min-w-0 flex-1 flex-col bg-transparent">

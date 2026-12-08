@@ -6,6 +6,7 @@ import { decidirReuniao } from "@/lib/agenda-ia";
 import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, respostaResultado, salvarProposta } from "@/lib/agenda-ia.server";
 import { graphDirect, ErroMetaDirect } from "./instagram-direct.server";
 import type { FalhaDirect } from "./instagram-direct-erros";
+import { notificarTransferenciaInstagram } from "./notificacoes-atendimento.server";
 
 import { descreverEventoDirect, descreverMensagemGraph, entradaAutomatizavel, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS,
   type EventoDirect, type MensagemGraphDirect } from "./instagram-eventos";
@@ -27,6 +28,9 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           if (enviada.data?.length) continue;
           await chatDb.from("instagram_direct_controles").upsert({ user_id: userId, ig_id: igId, igsid: evento.recipient.id,
             manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
+          // Um atendente respondeu pelo Instagram: a transferência deixa de estar pendente no painel.
+          await chatDb.from("instagram_direct_ai_runs").update({ status: "sent" }).eq("user_id", userId).eq("ig_id", igId)
+            .eq("igsid", evento.recipient.id).eq("status", "transferred");
           continue;
         }
         if (![igId, String(conta.page_id), entry.id].includes(evento.recipient.id) || !conta.ia_automatica || !conta.ia_agent_id || !entradaAutomatizavel(evento)) continue;
@@ -99,9 +103,13 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           const enviado = await graphDirect<{ message_id: string }>(`/${conta.page_id}/messages`, token, {
             recipient: { id: igsid }, messaging_type: "RESPONSE", message: { text: resposta },
           });
-          await finalizar(marc.concluido && !transferir ? "concluded" : "sent", enviado.message_id);
+          await finalizar(transferir ? "transferred" : marc.concluido ? "concluded" : "sent", enviado.message_id);
           if (transferir || marc.concluido) await chatDb.from("instagram_direct_controles").upsert({ user_id: userId, ig_id: igId, igsid,
             manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
+          if (transferir) await notificarTransferenciaInstagram(chatDb, { userId, igId, igsid, agentId,
+            apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)).catch(() => ""),
+            historico: historico.slice(-20).map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: (m.id === entrada.mid ? entrada.texto : descreverMensagemGraph(m)) || null })),
+            motivo: marc.redirecionar ?? "O cliente pediu para falar com uma pessoa" });
         } catch (erro) { const status = erro instanceof ErroMetaDirect ? erro.status : etapa; await finalizar(status); console.error("instagram direct: falha na resposta automática", { status }); }
       }
     }

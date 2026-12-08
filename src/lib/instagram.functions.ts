@@ -181,6 +181,15 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
         message: { text: data.texto.trim() },
       },
     });
+    if (data.recipientId) {
+      // Resposta humana pelo painel: a transferência deixa de estar pendente.
+      // A mensagem já foi entregue: uma falha aqui não pode virar erro de envio.
+      try {
+        const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+        await chatDb.from("instagram_direct_ai_runs").update({ status: "sent" }).eq("user_id", context.userId).eq("ig_id", data.igId)
+          .eq("igsid", data.recipientId).eq("status", "transferred");
+      } catch { console.error("instagram direct: não foi possível baixar a transferência pendente"); }
+    }
     return { ok: true };
   });
 

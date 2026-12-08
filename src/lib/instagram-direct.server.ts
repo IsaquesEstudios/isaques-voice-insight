@@ -136,3 +136,27 @@ export async function perfilContatoDirect(userId: string, referencia: { pageId: 
   // Sem cópia interna, usa a foto entregue pela Meta.
   return { ...semFoto, profile_pic: (await avatarAssinado(avatarPath)) ?? basico.profile_pic ?? null };
 }
+
+/** Conversas do Direct que a IA transferiu nas últimas 24h e que ainda aguardam um atendente. */
+export async function transferenciasPendentesDirect(userId: string) {
+  const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const runs = await chatDb.from("instagram_direct_ai_runs").select("ig_id, igsid, created_at").eq("user_id", userId).eq("status", "transferred")
+    .gte("created_at", desde).order("created_at", { ascending: false }).limit(100);
+  if (runs.error || !runs.data?.length) return [];
+  const ids = [...new Set(runs.data.map((r) => String(r.igsid)))];
+  const [controles, perfis] = await Promise.all([
+    chatDb.from("instagram_direct_controles").select("ig_id, igsid, manual").eq("user_id", userId).in("igsid", ids).limit(200),
+    chatDb.from("instagram_contact_profiles").select("ig_id, igsid, dados").eq("user_id", userId).in("igsid", ids).limit(200),
+  ]);
+  const chave = (l: { ig_id: unknown; igsid: unknown }) => `${String(l.ig_id)}:${String(l.igsid)}`;
+  // Sai da lista quando a IA é reativada na conversa.
+  const pausadas = new Set((controles.data ?? []).filter((c) => c.manual).map(chave));
+  const nomes = new Map((perfis.data ?? []).map((p) => { const d = p.dados as { name?: string; username?: string } | null; return [chave(p), d?.name || (d?.username ? `@${d.username}` : "")] as const; }));
+  const vistos = new Set<string>();
+  return runs.data.flatMap((r) => {
+    const k = chave(r);
+    if (vistos.has(k) || !pausadas.has(k)) return [];
+    vistos.add(k);
+    return [{ igId: String(r.ig_id), igsid: String(r.igsid), nome: nomes.get(k) || "Contato do Instagram", em: String(r.created_at) }];
+  });
+}

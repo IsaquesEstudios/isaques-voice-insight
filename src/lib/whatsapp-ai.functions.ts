@@ -451,13 +451,17 @@ export const obterDadosCapturados = createServerFn({ method: "POST" })
     return { dados: (row?.dados_capturados ?? {}) as Record<string, string>, aviso: null as string | null };
   });
 
-export type Redirecionamento = { conversationId: string; nome: string; motivo: string; em: string };
+export type Redirecionamento = { conversationId: string; nome: string; motivo: string; em: string; canal: "whatsapp" | "instagram"; igsid?: string };
 
 /** Conversas que a IA passou para atendimento humano e ninguém respondeu ainda. */
 export const listarRedirecionamentos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<Redirecionamento[]> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { transferenciasPendentesDirect } = await import("./instagram-direct.server");
+    const direct: Redirecionamento[] = (await transferenciasPendentesDirect(context.userId).catch(() => [])).map((t) => ({
+      conversationId: `instagram:${t.igId}:${t.igsid}`, nome: t.nome, motivo: "Instagram Direct", em: t.em, canal: "instagram", igsid: t.igsid,
+    }));
     const { data, error } = await chatDb
       .from("whatsapp_ai_conversation_controls")
       .select("conversation_id, redirecionado_em, redirecionado_motivo")
@@ -466,7 +470,7 @@ export const listarRedirecionamentos = createServerFn({ method: "GET" })
       .not("redirecionado_em", "is", null)
       .order("redirecionado_em", { ascending: false })
       .limit(100);
-    if (error || !data?.length) return [];
+    if (error || !data?.length) return direct;
     const linhas = data as { conversation_id: string; redirecionado_em: string; redirecionado_motivo: string | null }[];
     const ids = linhas.map((l) => l.conversation_id);
     const [{ data: convs }, { data: saidas }] = await Promise.all([
@@ -486,7 +490,7 @@ export const listarRedirecionamentos = createServerFn({ method: "GET" })
       const t = Date.parse(s.criado_em);
       if (t > (ultimaSaida.get(s.conversa_id) ?? 0)) ultimaSaida.set(s.conversa_id, t);
     }
-    return linhas
+    const whatsapp: Redirecionamento[] = linhas
       .filter((l) => conv.has(l.conversation_id))
       // Some da lista quando alguém responde depois do aviso de transferência.
       .filter((l) => (ultimaSaida.get(l.conversation_id) ?? 0) <= Date.parse(l.redirecionado_em) + 2000)
@@ -497,8 +501,10 @@ export const listarRedirecionamentos = createServerFn({ method: "GET" })
           nome: c.contato_nome || c.contato_wa_id,
           motivo: l.redirecionado_motivo ?? "",
           em: l.redirecionado_em,
+          canal: "whatsapp",
         };
       });
+    return [...whatsapp, ...direct].sort((a, b) => Date.parse(b.em) - Date.parse(a.em));
   });
 
 /** Melhorar ou gerar a inteligência do assistente com o Gemini do usuário. */

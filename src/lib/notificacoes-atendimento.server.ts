@@ -27,6 +27,63 @@ async function resumirConversa(apiKey: string, historico: Msg[], motivo: string,
   }
 }
 
+async function enviarModelo(phoneNumberId: string, accessToken: string, numeros: string[], cliente: [string, string], partes: string[]) {
+  for (const to of numeros) {
+    for (const detalhes of partes) {
+      const r = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp", to, type: "template",
+          template: {
+            name: MODELO_NOTIFICACAO_NOME,
+            language: { code: MODELO_NOTIFICACAO_IDIOMA },
+            components: [{ type: "body", parameters: [...cliente, detalhes].map((text) => ({ type: "text", text })) }],
+          },
+        }),
+      });
+      if (!r.ok) console.error("notificacao whatsapp", to, r.status, await r.text().catch(() => ""));
+    }
+  }
+}
+
+/**
+ * Avisa a equipe, pelos destinos configurados no assistente, que a IA do Instagram Direct
+ * transferiu a conversa. O envio sai por um número de WhatsApp da própria conta.
+ * Nunca lança erro: falhas não podem atrapalhar o atendimento do cliente.
+ */
+export async function notificarTransferenciaInstagram(
+  chatDb: ChatDb,
+  input: { userId: string; igId: string; igsid: string; agentId: string; apiKey: string; historico: Msg[]; motivo: string },
+) {
+  try {
+    const { data: cfg, error } = await chatDb
+      .from("whatsapp_ai_agents")
+      .select("name, notificar_whatsapp, notificar_whatsapp_numeros")
+      .eq("id", input.agentId)
+      .eq("user_id", input.userId)
+      .maybeSingle<{ name: string | null; notificar_whatsapp: boolean | null; notificar_whatsapp_numeros: string[] | null }>();
+    const numeros = !error && cfg?.notificar_whatsapp ? (cfg.notificar_whatsapp_numeros ?? []) : [];
+    if (!cfg || !numeros.length) return;
+    const { data: linhas } = await chatDb.from("whatsapp_numeros").select("phone_number_id, waba_id, whatsapp_ai_agent_id").eq("user_id", input.userId).limit(50);
+    const lista = (linhas ?? []) as { phone_number_id: string; waba_id: string; whatsapp_ai_agent_id: string | null }[];
+    // Prefere o número atendido pelo mesmo assistente; senão, qualquer número da conta.
+    const numero = lista.find((n) => n.whatsapp_ai_agent_id === input.agentId) ?? lista[0];
+    if (!numero) { console.warn("notificacao instagram: conta sem número de WhatsApp para enviar o aviso"); return; }
+    const { data: conta } = await chatDb.from("whatsapp_accounts").select("access_token").eq("user_id", input.userId).eq("waba_id", numero.waba_id).maybeSingle<{ access_token: string }>();
+    if (!conta?.access_token) return;
+    const { data: perfil } = await chatDb.from("instagram_contact_profiles").select("dados").eq("user_id", input.userId).eq("ig_id", input.igId).eq("igsid", input.igsid)
+      .maybeSingle<{ dados: { name?: string; username?: string } | null }>();
+    const resumo = input.apiKey ? await resumirConversa(input.apiKey, input.historico, input.motivo) : input.motivo;
+    const partes = dividirDetalhes(detalhesNotificacao({ tipo: "transbordo", agente: cfg.name ?? "assistente", resumo }));
+    const nome = limparVariavel(perfil?.dados?.name?.trim() || "Não informado");
+    const contato = limparVariavel(perfil?.dados?.username ? `Instagram @${perfil.dados.username}` : "Instagram Direct");
+    await enviarModelo(numero.phone_number_id, conta.access_token, numeros, [nome, contato], partes);
+  } catch (e) {
+    console.error("notificacao instagram", e instanceof Error ? e.message : e);
+  }
+}
+
 /**
  * Envia a notificação de fim de atendimento uma única vez por conversa e tipo.
  * Nunca lança erro: falhas não podem atrapalhar o atendimento do cliente.
@@ -108,23 +165,7 @@ export async function notificarAtendimento(
     const nome = limparVariavel((dadosFinais && nomeDosDados(dadosFinais)) || conv?.contato_nome?.trim() || "Não informado");
     const telefone = `+${input.contactWaId}`;
     const partes = dividirDetalhes(detalhesNotificacao({ tipo: input.tipo, agente: cfg.name ?? "assistente", dados: conv?.dados_capturados ?? {}, resumo }));
-    for (const to of numeros) {
-      for (const detalhes of partes) {
-        const r = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${input.accessToken}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messaging_product: "whatsapp", to, type: "template",
-            template: {
-              name: MODELO_NOTIFICACAO_NOME,
-              language: { code: MODELO_NOTIFICACAO_IDIOMA },
-              components: [{ type: "body", parameters: [nome, telefone, detalhes].map((text) => ({ type: "text", text })) }],
-            },
-          }),
-        });
-        if (!r.ok) console.error("notificacao whatsapp", to, r.status, await r.text().catch(() => ""));
-      }
-    }
+    await enviarModelo(input.phoneNumberId, input.accessToken, numeros, [nome, telefone], partes);
     if (emails.length) {
       // Envio por e-mail depende do domínio de e-mail do app estar configurado.
       console.warn("notificacao email pendente de domínio", { assunto, destinos: emails.length });

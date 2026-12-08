@@ -65,3 +65,9 @@ test("registra resposta acima do limite da API sem enviar", async () => {
   expect(statuses).toEqual(["failed_length"]);
   expect(enviados).toEqual([]);
 });
+test("transferência para atendente fica registrada para o aviso do painel", async () => {
+  resposta = "[[REDIRECIONAR: quer falar com uma pessoa]]";
+  await processarEventosDirect(entradas());
+  expect(enviados).toEqual([{ recipient: { id: "client" }, messaging_type: "RESPONSE", message: { text: "Vou te transferir para um atendente, só um momento." } }]);
+  expect(statuses).toEqual(["transferred"]);
+});

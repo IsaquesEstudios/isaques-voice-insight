@@ -7,11 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
+import { abrirConversaPendente, abrirDirectPendente, EVENTO_ABRIR_CONVERSA, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { listarRedirecionamentos } from "@/lib/whatsapp-ai.functions";
 
 /** Botão flutuante com as conversas que a IA passou para atendimento humano. */
-export function RedirecionamentosFlutuante() {
+export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }: { whatsapp?: boolean; instagram?: boolean }) {
   const listar = useServerFn(listarRedirecionamentos);
   const navigate = useNavigate();
   const lista = useQuery({
@@ -20,7 +20,7 @@ export function RedirecionamentosFlutuante() {
     refetchInterval: 10_000,
     refetchOnWindowFocus: true,
   });
-  const itens = lista.data ?? [];
+  const itens = (lista.data ?? []).filter((r) => (r.canal === "instagram" ? instagram : whatsapp));
   const [posicao, setPosicao] = useState<{ x: number; y: number } | null>(null);
   const [arrastando, setArrastando] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
@@ -43,13 +43,13 @@ export function RedirecionamentosFlutuante() {
   const vistos = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!lista.data) return;
-    const chaves = new Set(lista.data.map((r) => `${r.conversationId}|${r.em}`));
+    const chaves = new Set(lista.data.filter((r) => (r.canal === "instagram" ? instagram : whatsapp)).map((r) => `${r.conversationId}|${r.em}`));
     const anteriores = vistos.current;
     if (anteriores && [...chaves].some((k) => !anteriores.has(k))) {
       new Audio(somNotificacao.url).play().catch(() => {});
     }
     vistos.current = chaves;
-  }, [lista.data]);
+  }, [lista.data, instagram, whatsapp]);
 
   if (!itens.length) return null;
   return (
@@ -111,6 +111,12 @@ export function RedirecionamentosFlutuante() {
                 type="button"
                 className="w-full px-4 py-2.5 text-left hover:bg-muted"
                 onClick={() => {
+                  if (r.canal === "instagram") {
+                    abrirDirectPendente.igsid = r.igsid ?? null;
+                    window.dispatchEvent(new Event(EVENTO_ABRIR_DIRECT));
+                    navigate({ to: "/instagram-direct" });
+                    return;
+                  }
                   abrirConversaPendente.id = r.conversationId;
                   window.dispatchEvent(new Event(EVENTO_ABRIR_CONVERSA));
                   navigate({ to: "/whatsapp" });

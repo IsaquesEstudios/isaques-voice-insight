@@ -10,6 +10,7 @@ import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { configuracaoIaDirect, alternarIaContatoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
+import { abrirDirectPendente, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
 import { mensagensVisiveisDirect, lerExclusoesDirect, marcadorConversaDirect, type ExclusoesDirect } from "@/lib/instagram-direct-exclusao";
 import { PerfilContatoDirect } from "@/components/instagram/perfil-contato";
@@ -93,6 +94,19 @@ function DirectPage() {
   }, [excluirId]);
   useEffect(() => { setAtivaId(""); setPerfil(null); setTexto(""); }, [ig.conexao?.igId]);
   useEffect(() => { if (ativaId && consulta.data && !consulta.data.some((c) => c.id === ativaId)) setAtivaId(""); }, [consulta.data, ativaId]);
+  useEffect(() => {
+    // Abre a conversa pedida pelo aviso "Aguardando atendente".
+    const abrir = () => {
+      const alvo = abrirDirectPendente.igsid;
+      if (!alvo) return;
+      if (filtro !== "todos" || buscaAplicada) { setFiltro("todos"); setBusca(""); setBuscaAplicada(""); return; }
+      const conversa = consulta.data?.find((c) => c.clienteId === alvo);
+      if (conversa) { abrirDirectPendente.igsid = null; setAtivaId(conversa.id); }
+    };
+    abrir();
+    window.addEventListener(EVENTO_ABRIR_DIRECT, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_DIRECT, abrir);
+  }, [consulta.data, filtro, buscaAplicada]);
   useEffect(() => { const el = mensagens.current; if (el) el.scrollTop = el.scrollHeight; }, [ativaId, ativa?.msgs.length]);
   useEffect(() => {
     if (!menu) return;
