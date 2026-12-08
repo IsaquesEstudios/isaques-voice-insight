@@ -95,10 +95,13 @@ export function dentroDoExpediente(inicio: Date, cfg: ReuniaoConfig, agora: Date
   return m >= minutos(cfg.inicio) && m + cfg.duracao <= minutos(cfg.fim);
 }
 
-/** Próximos horários livres (até `porDia` por dia e `total` no geral, nos próximos `dias`). */
+/** Grade de início das reuniões, em minutos: toda a janela permitida é verificada de meia em meia hora. */
+const PASSO_GRADE = 30;
+
+/** Todos os horários permitidos que estão livres na agenda, nos próximos `dias`. */
 export function horariosLivres(cfg: ReuniaoConfig, ocupados: Ocupado[], agora: Date, opts: { dias?: number; porDia?: number; total?: number } = {}) {
-  const { dias = 14, porDia = 4, total = 16 } = opts;
-  const passo = Math.max(30, Math.min(cfg.duracao + cfg.intervalo, 120));
+  const { dias = 14, porDia = Infinity, total = 400 } = opts;
+  const passo = PASSO_GRADE;
   const hoje = local(agora);
   const livres: Date[] = [];
   for (let i = 0; i <= dias && livres.length < total; i++) {
@@ -129,6 +132,23 @@ export function lerMarcadoresReuniao(texto: string) {
   };
 }
 
+const diaDe = (d: Date) => chaveHorario(d).slice(0, 10);
+
+/** Poucas sugestões espalhadas pelos dias (até `porDia` por dia, afastadas entre si). */
+export function amostraHorarios(livres: Date[], total = 6, porDia = 2) {
+  const amostra: Date[] = [];
+  let dia = "", doDia = 0, ultimo = 0;
+  for (const d of livres) {
+    if (amostra.length >= total) break;
+    if (diaDe(d) !== dia) { dia = diaDe(d); doDia = 0; ultimo = 0; }
+    if (doDia >= porDia || d.getTime() - ultimo < 3 * 3600_000) continue;
+    amostra.push(d);
+    doDia++;
+    ultimo = d.getTime();
+  }
+  return amostra;
+}
+
 export const PROPOSTA_VALIDADE_MS = 24 * 3600_000;
 
 export type DecisaoReuniao =
@@ -148,7 +168,7 @@ export function decidirReuniao(input: {
   agora: Date;
 }): DecisaoReuniao {
   const { propor, confirmar, limpo } = lerMarcadoresReuniao(input.texto);
-  const lista = () => input.livres.slice(0, 6).map(rotuloHorario).join("; ");
+  const lista = () => amostraHorarios(input.livres).map(rotuloHorario).join("; ");
   const semHorarios = "No momento não encontrei horários livres na agenda. Vou verificar com a equipe e te retorno, tudo bem?";
   const pendente = input.proposta && input.agora.getTime() - input.proposta.em.getTime() <= PROPOSTA_VALIDADE_MS ? input.proposta : null;
   if (propor) {
@@ -181,8 +201,12 @@ export function regrasAgendamento(ativo: boolean) {
   return [
     "AGENDAMENTO AUTOMÁTICO (função do sistema; respeite também o roteiro do negócio sobre quando oferecer horários):",
     "- Use o termo que o negócio usa (reunião, consulta, visita, avaliação, aula etc.).",
-    "- Quando o cliente quiser marcar, ofereça SOMENTE horários da lista HORÁRIOS LIVRES enviada na orientação interna. Nunca invente horários nem aceite um horário fora da lista; se o cliente pedir um horário indisponível, ofereça os mais próximos da lista.",
-    "- Para propor um horário, pergunte exatamente nesse sentido: \"Posso marcar nossa reunião dia DD/MM às HH:MM?\" e acrescente em uma linha separada: [[PROPOR_REUNIAO: AAAA-MM-DD HH:MM]] (o mesmo horário da pergunta, no formato da lista).",
+    "- A lista HORÁRIOS LIVRES da orientação interna traz TODOS os horários permitidos pelo negócio que estão sem compromisso na agenda, dia a dia. Ofereça e aceite SOMENTE horários dessa lista; nunca invente horários.",
+    "- Se o cliente pedir um dia e horário que está na lista, aceite esse horário e proponha exatamente ele, sem empurrar outro.",
+    "- Se o cliente pedir um dia ou período sem horário (ex.: semana que vem, segunda, à tarde), ofereça 2 ou 3 opções desse dia ou período e pergunte qual prefere, sem propor um horário ainda.",
+    "- Se o horário pedido não estiver na lista, diga que ele não está disponível e ofereça os mais próximos do mesmo dia; se o dia não estiver na lista, explique que não há atendimento ou vaga nesse dia e ofereça os dias mais próximos.",
+    "- Não repita a mesma proposta que o cliente já recusou ou deixou de aceitar.",
+    "- Quando houver um único horário escolhido, pergunte exatamente nesse sentido: \"Posso marcar nossa reunião dia DD/MM às HH:MM?\" e acrescente em uma linha separada: [[PROPOR_REUNIAO: AAAA-MM-DD HH:MM]] (o mesmo horário da pergunta, no formato da lista).",
     "- Só use [[CONFIRMAR_REUNIAO]] quando houver um HORÁRIO PROPOSTO PENDENTE e a última mensagem do cliente afirmar esse horário (ex.: sim, ok, tá bom, pode ser, pode marcar, confirmado, fechado, combinado, perfeito). Escreva a confirmação normalmente e acrescente o marcador em uma linha separada.",
     "- Se a resposta do cliente for dúvida, condição ou outro horário, não confirme: esclareça ou proponha outro horário com um novo [[PROPOR_REUNIAO: ...]].",
     "- Nunca diga que a reunião está marcada antes de usar [[CONFIRMAR_REUNIAO]].",
@@ -191,6 +215,10 @@ export function regrasAgendamento(ativo: boolean) {
 
 /** Orientação dinâmica com a agenda real (vai no fim da conversa). */
 export function orientacaoAgenda(livres: Date[], proposta: Date | null) {
-  const lista = livres.length ? livres.map((d) => `${chaveHorario(d)} (${rotuloHorario(d)})`).join("; ") : "nenhum horário livre nos próximos dias";
+  const porDia = new Map<string, Date[]>();
+  for (const d of livres) porDia.set(diaDe(d), [...(porDia.get(diaDe(d)) ?? []), d]);
+  const lista = livres.length
+    ? [...porDia].map(([dia, hs]) => `${dia} (${rotuloHorario(hs[0] ?? new Date()).split(" às ")[0]}): ${hs.map((h) => chaveHorario(h).slice(11)).join(", ")}`).join(" | ")
+    : "nenhum horário livre nos próximos dias";
   return `[Agenda real: HORÁRIOS LIVRES: ${lista}. HORÁRIO PROPOSTO PENDENTE: ${proposta ? `${chaveHorario(proposta)} (${rotuloHorario(proposta)})` : "nenhum"}.]`;
 }

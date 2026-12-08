@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { decidirReuniao, deChave, horariosLivres, lerMarcadoresReuniao, normalizarReuniao, regrasAgendamento } from "./agenda-ia";
+import { amostraHorarios, decidirReuniao, deChave, horariosLivres, orientacaoAgenda, lerMarcadoresReuniao, normalizarReuniao, regrasAgendamento } from "./agenda-ia";
 
 const cfg = normalizarReuniao({ ativo: true, duracao: 60, dias: [1, 2, 3, 4, 5], inicio: "09:00", fim: "18:00", antecedenciaHoras: 2, intervalo: 0 });
 // Segunda-feira, 07/12/2026, 08:00 em Brasília.
@@ -26,6 +26,46 @@ describe("horários livres", () => {
     expect(livres).not.toContain(chave(new Date("2026-12-07T10:00:00-03:00")));
     expect(livres).not.toContain(chave(new Date("2026-12-07T11:00:00-03:00")));
     expect(livres).toContain(chave(new Date("2026-12-07T12:00:00-03:00")));
+  });
+});
+
+describe("grade completa da agenda", () => {
+  // Terça-feira, 08/12/2026, 13:10 em Brasília, sem antecedência e com 30 min de intervalo.
+  const cfgClara = normalizarReuniao({ ativo: true, duracao: 60, dias: [1, 2, 3, 4, 5], inicio: "09:00", fim: "18:00", antecedenciaHoras: 0, intervalo: 30 });
+  const agoraClara = new Date("2026-12-08T13:10:00-03:00");
+
+  test("oferece todos os horários permitidos da semana seguinte, não só o primeiro", () => {
+    const livres = horariosLivres(cfgClara, [], agoraClara).map(chave);
+    expect(livres).toContain(chave(new Date("2026-12-14T09:00:00-03:00")));
+    expect(livres).toContain(chave(new Date("2026-12-14T13:30:00-03:00")));
+    expect(livres).toContain(chave(new Date("2026-12-14T17:00:00-03:00")));
+    expect(livres).toContain(chave(new Date("2026-12-18T15:00:00-03:00")));
+    expect(livres).not.toContain(chave(new Date("2026-12-13T13:30:00-03:00")));
+  });
+
+  test("só retira o que já está agendado, com o intervalo", () => {
+    const ocupados = [{ inicio: "2026-12-14T13:30:00-03:00", fim: "2026-12-14T14:30:00-03:00" }];
+    const livres = horariosLivres(cfgClara, ocupados, agoraClara).map(chave);
+    expect(livres).not.toContain(chave(new Date("2026-12-14T13:30:00-03:00")));
+    expect(livres).not.toContain(chave(new Date("2026-12-14T14:30:00-03:00")));
+    expect(livres).toContain(chave(new Date("2026-12-14T11:00:00-03:00")));
+    expect(livres).toContain(chave(new Date("2026-12-14T15:00:00-03:00")));
+  });
+
+  test("aceita o horário que o cliente pediu quando ele está livre", () => {
+    const livres = horariosLivres(cfgClara, [], agoraClara);
+    const d = decidirReuniao({ texto: "Posso marcar nossa reunião dia 14/12 às 13:30?\n[[PROPOR_REUNIAO: 2026-12-14 13:30]]", cfg: cfgClara, livres, proposta: null, agora: agoraClara });
+    expect(d.acao).toBe("propor");
+    expect(chave(d.inicio)).toBe(chave(new Date("2026-12-14T13:30:00-03:00")));
+  });
+
+  test("a orientação lista os horários agrupados por dia e as sugestões variam os dias", () => {
+    const livres = horariosLivres(cfgClara, [], agoraClara);
+    const texto = orientacaoAgenda(livres, null);
+    expect(texto).toContain("2026-12-14 (seg., 14/12): 09:00, 09:30");
+    expect(texto).toContain("13:30");
+    const dias = new Set(amostraHorarios(livres).map((h) => chave(h).slice(0, 10)));
+    expect(dias.size).toBeGreaterThanOrEqual(3);
   });
 });
 
