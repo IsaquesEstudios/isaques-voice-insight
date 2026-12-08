@@ -94,6 +94,7 @@ export function useInstagram() {
 
   // "verificando" só na primeira consulta: depois o cache mantém a tela estável enquanto atualiza.
   return { conexao, conectar, desconectar, carregando: carregando || consulta.isLoading, verificando: consulta.isPending,
+    usuarioId: consulta.data?.usuarioId ?? null,
     aviso: consulta.isError ? "Não foi possível consultar sua conexão do Instagram. Tente novamente." : consulta.data?.aviso ?? null };
 }
 

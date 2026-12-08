@@ -13,6 +13,7 @@ import type { FiltroDirect } from "@/lib/instagram-direct-regras";
 import { abrirDirectPendente, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
 import { mensagensVisiveisDirect, lerExclusoesDirect, marcadorConversaDirect, type ExclusoesDirect } from "@/lib/instagram-direct-exclusao";
+import { chaveLeiturasDirect, marcarConversaDirectLida } from "@/lib/instagram-direct-leitura";
 import { PerfilContatoDirect } from "@/components/instagram/perfil-contato";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
 import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
@@ -66,6 +67,7 @@ function DirectPage() {
   const conversas = (consulta.data ?? []).flatMap((c) => { const msgs = mensagensVisiveisDirect(c, exclusoesAtuais); return msgs ? [{ ...c, msgs }] : []; }).sort((a, b) => Number(fixadas.includes(b.id)) - Number(fixadas.includes(a.id)));
   const ativa = conversas.find((c) => c.id === ativaId);
   const chaveFixadas = config.data?.usuarioId && ig.conexao ? `omniasyn:instagram-fixadas:${config.data.usuarioId}:${ig.conexao.igId}` : null;
+  const chaveLeituras = config.data?.usuarioId && ig.conexao ? chaveLeiturasDirect(config.data.usuarioId, ig.conexao.igId) : null;
   const falhaConversa = ativa?.erroIa;
   const erroDirect = ig.aviso || (consulta.error instanceof Error ? consulta.error.message : null) || (config.error instanceof Error ? config.error.message : null) || config.data?.aviso || falhaConversa;
   const ultimoAviso = useRef<string | null>(null);
@@ -94,6 +96,9 @@ function DirectPage() {
     if (!excluirId) confirmarExclusao.current?.close();
   }, [excluirId]);
   useEffect(() => { setAtivaId(""); setPerfil(null); setTexto(""); }, [ig.conexao?.igId]);
+  useEffect(() => {
+    if (ativa && chaveLeituras) marcarConversaDirectLida(chaveLeituras, ativa);
+  }, [ativa, chaveLeituras]);
   useEffect(() => { if (ativaId && consulta.data && !consulta.data.some((c) => c.id === ativaId)) setAtivaId(""); }, [consulta.data, ativaId]);
   useEffect(() => {
     // Abre a conversa pedida pelo aviso "Aguardando atendente".
@@ -127,6 +132,7 @@ function DirectPage() {
     if (!conversa || !chaveExclusoes) { setExcluirId(null); return; }
     const marcador = marcadorConversaDirect(conversa);
     if (!marcador) { toast.error("Aguarde o carregamento das mensagens para excluir esta conversa."); return; }
+    if (chaveLeituras) marcarConversaDirectLida(chaveLeituras, conversa);
     const novas = { ...exclusoesAtuais, [conversa.id]: marcador };
     try { localStorage.setItem(chaveExclusoes, JSON.stringify(novas)); }
     catch { toast.error("Não foi possível guardar a exclusão neste navegador. Tente novamente."); return; }

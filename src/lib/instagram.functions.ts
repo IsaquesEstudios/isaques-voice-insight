@@ -70,8 +70,8 @@ export const statusConexaoInstagram = createServerFn({ method: "GET" })
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb.from("instagram_conexoes").select("page_id, ig_id, username")
       .eq("user_id", context.userId).maybeSingle();
-    if (error) return { conexao: null, aviso: "A conexão permanente do Instagram ainda não foi habilitada no banco externo." };
-    return { conexao: data ? { pageId: String(data.page_id), igId: String(data.ig_id), username: String(data.username) } : null, aviso: null };
+    if (error) return { conexao: null, aviso: "A conexão permanente do Instagram ainda não foi habilitada no banco externo.", usuarioId: context.authUserId };
+    return { conexao: data ? { pageId: String(data.page_id), igId: String(data.ig_id), username: String(data.username) } : null, aviso: null, usuarioId: context.authUserId };
   });
 
 export const desconectarInstagram = createServerFn({ method: "POST" })

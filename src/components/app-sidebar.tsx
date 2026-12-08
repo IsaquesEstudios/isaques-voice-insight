@@ -1,8 +1,19 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
+import { listarDirectInstagram } from "@/lib/instagram.functions";
+import { useInstagram } from "@/lib/instagram-conexao";
+import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
+import {
+  atualizarLeiturasDirect,
+  chaveLeiturasDirect,
+  EVENTO_LEITURA_DIRECT,
+  lerLeiturasDirect,
+  salvarLeiturasDirect,
+  temNaoLidasDirect,
+} from "@/lib/instagram-direct-leitura";
 import { avisosAgenda } from "@/lib/agenda.functions";
 import { getGeminiCredentialStatus } from "@/lib/whatsapp-ai.functions";
 import { conversaAbertaWhatsapp } from "@/lib/whatsapp-ativo";
@@ -158,6 +169,61 @@ function useNaoLidasWhatsapp(ativo: boolean) {
   return pendentes;
 }
 
+function useNaoLidasInstagram(ativo: boolean) {
+  const ig = useInstagram();
+  const listar = useServerFn(listarDirectInstagram);
+  const chave = ig.usuarioId && ig.conexao ? chaveLeiturasDirect(ig.usuarioId, ig.conexao.igId) : null;
+  const consulta = useQuery({
+    queryKey: ["instagram-direct", ig.conexao?.igId, "todos", ""],
+    queryFn: () => {
+      if (!ig.conexao) throw new Error("Instagram não conectado.");
+      return listar({ data: { ...ig.conexao, filtro: "todos", busca: "" } });
+    },
+    enabled: ativo && Boolean(ig.conexao && ig.usuarioId),
+    refetchInterval: (q) => q.state.error ? 30_000 : INTERVALO_DIRECT_MS,
+    staleTime: INTERVALO_DIRECT_MS,
+  });
+  const [naoLidas, setNaoLidas] = useState(false);
+
+  useEffect(() => {
+    if (!chave || !consulta.data) {
+      setNaoLidas(false);
+      return;
+    }
+    let atuais = {};
+    try { atuais = lerLeiturasDirect(localStorage.getItem(chave)); } catch { /* Armazenamento local indisponível. */ }
+    const resultado = atualizarLeiturasDirect(consulta.data, atuais);
+    if (resultado.alterado) salvarLeiturasDirect(chave, resultado.leituras);
+    setNaoLidas(temNaoLidasDirect(resultado.leituras));
+  }, [chave, consulta.data]);
+
+  useEffect(() => {
+    if (!chave) {
+      setNaoLidas(false);
+      return;
+    }
+    const atualizar = () => {
+      try { setNaoLidas(temNaoLidasDirect(lerLeiturasDirect(localStorage.getItem(chave)))); }
+      catch { setNaoLidas(false); }
+    };
+    const eventoLocal = (evento: Event) => {
+      if ((evento as CustomEvent<string>).detail === chave) atualizar();
+    };
+    const eventoStorage = (evento: StorageEvent) => {
+      if (evento.key === chave) atualizar();
+    };
+    atualizar();
+    window.addEventListener(EVENTO_LEITURA_DIRECT, eventoLocal);
+    window.addEventListener("storage", eventoStorage);
+    return () => {
+      window.removeEventListener(EVENTO_LEITURA_DIRECT, eventoLocal);
+      window.removeEventListener("storage", eventoStorage);
+    };
+  }, [chave]);
+
+  return naoLidas;
+}
+
 function useAvisosAgenda(ativo: boolean) {
   const buscar = useServerFn(avisosAgenda);
   const consulta = useQuery({
@@ -181,6 +247,9 @@ export function AppSidebar() {
   const acesso = useMeuAcesso();
   const conversasPendentes = useNaoLidasWhatsapp(
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
+  );
+  const naoLidasInstagram = useNaoLidasInstagram(
+    !!acesso.data && podeAcessar("/instagram-direct", acesso.data),
   );
   const agenda = useAvisosAgenda(!!acesso.data && podeAcessar("/agenda", acesso.data));
   const geminiStatusFn = useServerFn(getGeminiCredentialStatus);
@@ -259,10 +328,13 @@ export function AppSidebar() {
                         <Link to={item.url} className="relative flex items-center gap-3">
                           <item.icon className="h-4 w-4" />
                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                          {item.url === "/whatsapp" && conversasPendentes > 0 ? (
-                            <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-semibold text-success-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:text-[9px]">
-                              {conversasPendentes > 99 ? "99+" : conversasPendentes}
-                            </span>
+                          {((item.url === "/whatsapp" && conversasPendentes > 0) || (item.url === "/instagram-direct" && naoLidasInstagram)) ? (
+                            <span
+                              role="img"
+                              aria-label={`Mensagens não lidas no ${item.url === "/whatsapp" ? "WhatsApp" : "Instagram"}`}
+                              title={`Mensagens não lidas no ${item.url === "/whatsapp" ? "WhatsApp" : "Instagram"}`}
+                              className="ml-auto flex h-2.5 w-2.5 shrink-0 rounded-full bg-warning group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-right-1 group-data-[collapsible=icon]:-top-1"
+                            />
                           ) : null}
                           {item.url === "/chaves-api" && integracaoPendente ? (
                             <span
