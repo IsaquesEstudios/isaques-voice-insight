@@ -349,7 +349,8 @@ export function AgentWizardDialog({
                       </div>
                     ) : null}
                   </div>
-                  <div style={{ borderWidth: "var(--border-width)", borderStyle: "solid", borderColor: "var(--border)", borderRadius: "var(--radius-md)", padding: "var(--space-3)", display: "grid", gap: "var(--space-3)" }}>
+                  <PromptCard>
+                    <div style={{ display: "grid", gap: "var(--space-3)" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)" }}>
                       <label htmlFor="captura-ativa" style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)" }}>Captura de dados <CaptureBadge>Beta</CaptureBadge></label>
                       <NotificationSwitch id="captura-ativa" checked={capturaAtiva} onChange={(event) => setCapturaAtiva(event.target.checked)} />
@@ -368,7 +369,8 @@ export function AgentWizardDialog({
                         <div><PromptButton type="button" variant="outline" size="sm" disabled={form.captureFields.length >= 20} onClick={() => { setCampoIndice(null); setCampoNome(""); setCampoAberto(true); }}><Plus aria-hidden="true" />Adicionar campo</PromptButton></div>
                       </>
                     ) : null}
-                  </div>
+                    </div>
+                  </PromptCard>
                 </>
               ) : null}
 
