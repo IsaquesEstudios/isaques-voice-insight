@@ -103,10 +103,11 @@ export function WhatsappAgentsSection() {
   const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
   const save = useMutation({
     mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: value.assuntos.filter((a) => a.nome.trim() || a.instrucoes.trim()) } }),
-    onSuccess: () => {
+    // Só fecha depois de recarregar a lista: reabrir antes mostrava os valores antigos.
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["whatsapp-ai-agents"] });
       toast.success("Assistente salvo.");
       setForm(null);
-      queryClient.invalidateQueries({ queryKey: ["whatsapp-ai-agents"] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
