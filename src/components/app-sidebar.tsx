@@ -57,7 +57,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandIcon, BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
@@ -397,7 +397,7 @@ function ItemMenu({
       <SidebarMenuButton
         asChild
         isActive={active}
-        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary group-data-[collapsible=icon]:!overflow-visible group-data-[collapsible=icon]:!size-(--control-sm) group-data-[collapsible=icon]:!p-(--space-2) group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:[&>svg]:!size-(--space-4)"
+        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary data-[active=true]:shadow-glow group-data-[collapsible=icon]:!overflow-visible group-data-[collapsible=icon]:!size-(--control-sm) group-data-[collapsible=icon]:!p-(--space-2) group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:[&>svg]:!size-(--space-4)"
       >
         <Link
           to={item.url}
@@ -405,7 +405,7 @@ function ItemMenu({
           onClick={onNavigate}
           className="relative flex items-center gap-3"
         >
-          <item.icon className="h-4 w-4" />
+          <item.icon className={cn("h-4 w-4", active && "icone-neon")} />
           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
           <AvisosItem item={item} avisos={avisos} />
         </Link>
@@ -489,7 +489,8 @@ export function AppSidebar() {
         bloquearExpansao.current = false;
       }}
       onFocus={(event) => {
-        if (!bloquearExpansao.current && event.target.matches(":focus-visible")) setFocoNoMenu(true);
+        if (!bloquearExpansao.current && event.target.matches(":focus-visible"))
+          setFocoNoMenu(true);
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocoNoMenu(false);
@@ -507,6 +508,9 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border">
         {compacto ? (
           <SidebarMenu>
+            <SidebarMenuItem className="flex justify-center py-(--space-2)">
+              <BrandIcon />
+            </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={alternarFixacao}
@@ -585,7 +589,7 @@ export function AppSidebar() {
                         aria-controls={contentId}
                         className={cn("text-sidebar-foreground/80", ativo && "text-primary")}
                       >
-                        <group.icon className="h-4 w-4" />
+                        <group.icon className={cn("h-4 w-4", ativo && "icone-neon")} />
                         <span className="flex-1 truncate">{group.label}</span>
                         <AvisosGrupo
                           group={group}

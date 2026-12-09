@@ -208,3 +208,9 @@
 .legal-doc table { width: 100%; border-collapse: collapse; }
 .legal-doc td, .legal-doc th { border-width: var(--border-width); border-style: solid; border-color: var(--border); padding: var(--space-4); vertical-align: top; text-align: left; }
 .legal-doc a { color: var(--primary); text-decoration: underline; }
+
+/* Brilho neon dos ícones em destaque (azul da marca). */
+@utility icone-neon {
+  filter: drop-shadow(0 0 var(--space-1) var(--primary))
+    drop-shadow(0 0 var(--space-3) color-mix(in oklab, var(--primary) 70%, transparent));
+}
