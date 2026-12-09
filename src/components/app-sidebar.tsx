@@ -57,13 +57,6 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
@@ -405,9 +398,14 @@ function ItemMenu({
         asChild
         isActive={active}
         tooltip={item.title}
-        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary group-data-[collapsible=icon]:!overflow-visible"
+        className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary group-data-[collapsible=icon]:!overflow-visible group-data-[collapsible=icon]:!size-(--control-sm) group-data-[collapsible=icon]:!p-(--space-2) group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:[&>svg]:!size-(--space-4)"
       >
-        <Link to={item.url} onClick={onNavigate} className="relative flex items-center gap-3">
+        <Link
+          to={item.url}
+          aria-label={item.title}
+          onClick={onNavigate}
+          className="relative flex items-center gap-3"
+        >
           <item.icon className="h-4 w-4" />
           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
           <AvisosItem item={item} avisos={avisos} />
@@ -544,44 +542,18 @@ export function AppSidebar() {
           return (
             <Fragment key={group.label}>
               <SidebarSeparator className="mx-3 my-1 w-auto" />
-              {compacto ? (
-                <SidebarGroup>
+              {compacto || sobreposto ? (
+                <SidebarGroup className="py-(--space-1)">
                   <SidebarMenu>
-                    <SidebarMenuItem>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <SidebarMenuButton
-                            isActive={ativo}
-                            tooltip={group.label}
-                            aria-label={`Abrir seção ${group.label}`}
-                            className="relative data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary group-data-[collapsible=icon]:!overflow-visible"
-                          >
-                            <group.icon className="h-4 w-4" />
-                            <AvisosGrupo group={group} avisos={avisos} aberto={aberto} compacto />
-                          </SidebarMenuButton>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent side="right" align="start" className="w-56">
-                          <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                          {group.items.map((item) => (
-                            <DropdownMenuItem asChild key={item.url}>
-                              <Link
-                                to={item.url}
-                                onClick={aoNavegar}
-                                className={cn(
-                                  "relative flex items-center gap-3",
-                                  itemEstaAtivo(item, pathname) &&
-                                    "bg-accent text-accent-foreground",
-                                )}
-                              >
-                                <item.icon className="h-4 w-4" />
-                                <span className="truncate">{item.title}</span>
-                                <AvisosItem item={item} avisos={avisos} />
-                              </Link>
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </SidebarMenuItem>
+                    {group.items.map((item) => (
+                      <ItemMenu
+                        key={item.url}
+                        item={item}
+                        pathname={pathname}
+                        avisos={avisos}
+                        onNavigate={aoNavegar}
+                      />
+                    ))}
                   </SidebarMenu>
                 </SidebarGroup>
               ) : (
