@@ -70,8 +70,13 @@ function EquipePage() {
   const numeroEnvio = numero || unico?.id || "";
   const statusModelo = templates.data?.find((n) => n.id === numeroEnvio)?.status ?? "";
   const gerarM = useMutation({
-    mutationFn: ({ id, enviar = false }: { id: string; enviar?: boolean }) => gerar({ data: { id, ...(enviar ? { phoneNumberId: numeroEnvio } : {}) } }),
-    onSuccess: (r) => { setAcesso(r); if (r.enviadoWhatsapp) toast.success("Convite aceito pelo WhatsApp para envio."); },
+    mutationFn: ({ id, enviar = false, email = false }: { id: string; enviar?: boolean; email?: boolean }) => gerar({ data: { id, ...(enviar ? { phoneNumberId: numeroEnvio } : {}), ...(email ? { enviarEmail: true } : {}) } }),
+    onSuccess: (r) => {
+      setAcesso(r);
+      if (r.enviadoWhatsapp) toast.success("Convite aceito pelo WhatsApp para envio.");
+      if (r.enviadoEmail === "enviado") toast.success(`Convite enviado para ${r.email}.`);
+      if (r.enviadoEmail === "bloqueado") toast.error("Este e-mail não recebe mais mensagens da Omniasyn. Envie o link por outro canal.");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -296,8 +301,10 @@ function EquipePage() {
               <EnvioCard className="equipe-convite-card">
                 <h3 className="equipe-convite-titulo"><Mail aria-hidden="true" />E-mail</h3>
                 <p className="equipe-convite-aviso">Enviar dados para finalizar registro pelo e-mail{acesso ? ` (${acesso.email})` : ""}.</p>
-                <p className="equipe-convite-aviso">Disponível depois que o domínio de envio da Omniasyn for configurado.</p>
-                <Button className="equipe-convite-acao" variant="outline" aria-label="Realizar envio por e-mail" disabled title="Disponível após configurar o domínio de envio">Realizar envio</Button>
+                <p className="equipe-convite-aviso">O colaborador recebe um e-mail da Omniasyn com o botão para criar a senha.</p>
+                <Button className="equipe-convite-acao" variant="outline" aria-label="Realizar envio por e-mail" disabled={!acesso || gerarM.isPending} onClick={() => acesso && gerarM.mutate({ id: acesso.id, email: true })}>
+                  {gerarM.isPending ? <Loader2 className="animate-spin" /> : null}Realizar envio
+                </Button>
               </EnvioCard>
             </div>
           </div>

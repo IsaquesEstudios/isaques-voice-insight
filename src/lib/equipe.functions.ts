@@ -175,7 +175,7 @@ export const excluirMembroEquipe = createServerFn({ method: "POST" })
 
 export const gerarConviteEquipe = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), phoneNumberId: z.string().optional() }).parse(input))
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), phoneNumberId: z.string().optional(), enviarEmail: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     exigirAdmin(context);
     const banco = await db();
@@ -208,7 +208,15 @@ export const gerarConviteEquipe = createServerFn({ method: "POST" })
       const { registrarNoChat } = await import("./whatsapp-disparos.server");
       await registrarNoChat({ userId: context.userId, phoneNumberId: numero.phone_number_id, telefone: contato.telefone, nome: membro.nome, texto: "Convite pessoal de acesso à equipe enviado pelo WhatsApp.", waMessageId: messageId });
     }
-    return { id: membro.id as string, nome: membro.nome as string, ...contato, link, enviadoWhatsapp: Boolean(numero) };
+    let enviadoEmail: "enviado" | "bloqueado" | null = null;
+    if (data.enviarEmail) {
+      const { sendTemplateEmail } = await import("./email-templates/send-email");
+      // Never log the error payload: it may echo the secret activation URL.
+      const r = await sendTemplateEmail("convite-equipe", contato.email, { templateData: { nome: membro.nome, link } })
+        .catch(() => { throw new Error("Não foi possível enviar o e-mail agora. Tente novamente em instantes ou copie o link."); });
+      enviadoEmail = r.sent ? "enviado" : "bloqueado";
+    }
+    return { id: membro.id as string, nome: membro.nome as string, ...contato, link, enviadoWhatsapp: Boolean(numero), enviadoEmail };
   });
 
 export const modelosConviteEquipe = createServerFn({ method: "POST" })

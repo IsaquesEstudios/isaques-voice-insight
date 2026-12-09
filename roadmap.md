@@ -2,7 +2,7 @@
 
 ## Infraestrutura de e-mail
 - [x] Preparar envio gerenciado para mail.omniasyn.com, registro de modelos e prévia protegida.
-- [ ] Liberar entrega — aguarda verificação DNS em More → Emails; convites e lembretes ainda precisam de integração de envio.
+- [x] Domínio verificado; convite da equipe e lembrete de reunião enviados por e-mail, com envio real de teste aceito.
 
 ## Armazenamento, TikTok e atividade recente
 - [x] Atividade recente mais compacta, com mais itens.
@@ -101,11 +101,12 @@
 - [x] IA só marca com nome, número e e-mail; dados guardados na reunião; consulta de agendamentos do cliente.
 - [x] Lembrete por WhatsApp com modelo criado automaticamente ao conectar a conta.
 - [ ] Ativar consulta e lembretes — aplicar docs/migrations/20261208_reunioes_clientes.sql no banco externo e publicar.
-- [ ] Lembrete por e-mail — depende de configurar um domínio de envio de e-mails.
+- [x] Lembrete por e-mail ligado ao mesmo momento do lembrete do WhatsApp.
 
 ## Equipe — convites e recuperação
 - [x] Exigir e-mail e WhatsApp e substituir senha provisória por link de ativação.
 - [x] Gerar novo link de senha e permitir envio WhatsApp somente com template aprovado; testes de criação/aprovação aprovados.
-- [ ] Envio de convite por e-mail — aguarda configuração do domínio de envio.
+- [x] Envio de convite por e-mail liberado no pop-up.
+- [ ] Conferir o botão de e-mail do convite pela tela com conta real — precisa de publicação e de um colaborador pendente.
 - [x] Onze testes passaram; cadastro, renovação, criação e redefinição de senha e rejeição de link usado conferidos no computador e celular com contas temporárias externas, removidas após os testes.
 - [ ] Conferir envio real do convite WhatsApp — depende de número conectado com template aprovado e destinatário autorizado para teste.

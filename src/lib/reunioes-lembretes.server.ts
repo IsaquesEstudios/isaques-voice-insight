@@ -1,17 +1,18 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
+import { enviarLembreteEmail } from "./reunioes-lembrete-email.server";
 import { MODELO_LEMBRETE_IDIOMA, MODELO_LEMBRETE_NOME, momentoLembrete, partesLembrete, telefoneParaWhatsapp } from "./agenda-ia";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const MAX_TENTATIVAS = 3;
 
-type Linha = { id: string; user_id: string; nome: string | null; telefone: string | null; inicio: string; created_at: string; lembrete_tentativas: number | null };
+type Linha = { id: string; user_id: string; nome: string | null; telefone: string | null; email: string | null; agente: string | null; inicio: string; created_at: string; lembrete_tentativas: number | null };
 
 /**
- * Envia ao cliente, pelo WhatsApp da própria conta, o lembrete das reuniões marcadas pela IA.
- * Cada reunião recebe um único lembrete; após 3 falhas a reunião deixa de ser tentada.
+ * Envia ao cliente, pelo WhatsApp da própria conta e por e-mail, o lembrete das reuniões marcadas pela IA.
+ * Basta um dos canais entregar para a reunião contar como lembrada; após 3 falhas a reunião deixa de ser tentada.
  */
 export async function processarLembretesReuniao(agora = new Date()) {
-  const { data, error } = await chatDb.from("reunioes_clientes").select("id, user_id, nome, telefone, inicio, created_at, lembrete_tentativas")
+  const { data, error } = await chatDb.from("reunioes_clientes").select("id, user_id, nome, telefone, email, agente, inicio, created_at, lembrete_tentativas")
     .is("lembrete_em", null).gt("inicio", new Date(agora.getTime() + 15 * 60_000).toISOString())
     .lt("inicio", new Date(agora.getTime() + 24 * 3600_000).toISOString()).lt("lembrete_tentativas", MAX_TENTATIVAS).limit(100);
   if (error) return { lembretesReuniao: 0 };
@@ -20,7 +21,9 @@ export async function processarLembretesReuniao(agora = new Date()) {
     const inicio = new Date(r.inicio);
     const quando = momentoLembrete(inicio, new Date(r.created_at));
     if (!quando || quando.getTime() > agora.getTime()) continue;
-    const ok = await enviar(r, inicio).catch(() => false);
+    const whatsapp = await enviar(r, inicio).catch(() => false);
+    const email = await enviarLembreteEmail(r, inicio);
+    const ok = whatsapp || email;
     await chatDb.from("reunioes_clientes").update(ok ? { lembrete_em: new Date().toISOString() } : { lembrete_tentativas: (r.lembrete_tentativas ?? 0) + 1 })
       .eq("id", r.id).eq("user_id", r.user_id);
     if (ok) enviados++;
