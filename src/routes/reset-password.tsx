@@ -5,8 +5,7 @@ import { KeyRound, Loader2 } from "lucide-react";
 
 import { getSupabaseBrowser } from "@/integrations/supabase/browser";
 import { translateError } from "@/lib/error-messages";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Input } from "@/design-system/the-cozy-codex-533835";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -32,28 +31,53 @@ export const Route = createFileRoute("/reset-password")({
   component: ResetPasswordPage,
 });
 
+// Deduplicate verification across Auth-triggered route remounts. Never persist the token.
+let validacaoAtual: { fragmento: string; promessa: Promise<string> } | null = null;
+
 function ResetPasswordPage() {
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [usuarioConvite, setUsuarioConvite] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
-    // O link de recuperação cria uma sessão temporária no cliente.
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        toast.error(
-          "Link de recuperação inválido ou expirado. Solicite um novo e-mail.",
-        );
+    let mounted = true;
+    const fragmento = window.location.hash;
+    const params = new URLSearchParams(fragmento.slice(1));
+    const type = params.get("type");
+    const token = params.get("token_hash");
+    const validar = async () => {
+      if (type !== "invite" && type !== "recovery") throw new Error("Link inválido.");
+      if (token) {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: token, type });
+        if (error) throw error;
+      } else {
+        const accessToken = params.get("access_token");
+        const refreshToken = params.get("refresh_token");
+        if (!accessToken || !refreshToken) throw new Error("Link inválido.");
+        const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (error) throw error;
       }
-      setReady(true);
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user) throw new Error("Link inválido ou expirado.");
+      return data.user.id;
+    };
+    if (validacaoAtual?.fragmento !== fragmento) validacaoAtual = { fragmento, promessa: validar() };
+    void validacaoAtual.promessa.then((id) => {
+      if (mounted) { setUsuarioConvite(id); setReady(true); }
+    }, () => {
+      if (mounted) { setInvalid(true); setReady(true); }
     });
+    return () => { mounted = false; };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (invalid) return;
     if (password !== confirm) {
       toast.error("As senhas não conferem.");
       return;
@@ -61,8 +85,12 @@ function ResetPasswordPage() {
     setLoading(true);
     try {
       const supabase = getSupabaseBrowser();
+      const { data: usuario, error: erroUsuario } = await supabase.auth.getUser();
+      if (erroUsuario || !usuarioConvite || usuario.user?.id !== usuarioConvite) throw new Error("A sessão do convite expirou. Solicite um novo link.");
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
+      validacaoAtual = null;
+      window.history.replaceState(null, "", window.location.pathname);
       toast.success("Senha atualizada com sucesso!");
       navigate({ to: "/dashboard", replace: true });
     } catch (err) {
@@ -79,6 +107,12 @@ function ResetPasswordPage() {
       </div>
     );
   }
+
+  if (invalid) return (
+    <div className="flex min-h-screen items-center justify-center bg-background">
+      <p role="alert">Link inválido ou expirado. Solicite um novo convite ao administrador ou use “Esqueci minha senha” na entrada.</p>
+    </div>
+  );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -110,7 +144,6 @@ function ResetPasswordPage() {
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="bg-background/50"
                 />
               </div>
               <div className="space-y-1.5">
@@ -125,10 +158,9 @@ function ResetPasswordPage() {
                   minLength={6}
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className="bg-background/50"
                 />
               </div>
-              <Button type="submit" disabled={loading} className="w-full gap-2 shadow-glow">
+              <Button type="submit" disabled={loading} className="w-full">
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 Salvar nova senha
               </Button>

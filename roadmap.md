@@ -98,3 +98,10 @@
 - [x] Lembrete por WhatsApp com modelo criado automaticamente ao conectar a conta.
 - [ ] Ativar consulta e lembretes — aplicar docs/migrations/20261208_reunioes_clientes.sql no banco externo e publicar.
 - [ ] Lembrete por e-mail — depende de configurar um domínio de envio de e-mails.
+
+## Equipe — convites e recuperação
+- [x] Exigir e-mail e WhatsApp e substituir senha provisória por link de ativação.
+- [x] Gerar novo link de senha e permitir envio WhatsApp somente com template aprovado; testes de criação/aprovação aprovados.
+- [ ] Envio de convite por e-mail — aguarda configuração do domínio de envio.
+- [x] Onze testes passaram; cadastro, renovação, criação e redefinição de senha e rejeição de link usado conferidos no computador e celular com contas temporárias externas, removidas após os testes.
+- [ ] Conferir envio real do convite WhatsApp — depende de número conectado com template aprovado e destinatário autorizado para teste.

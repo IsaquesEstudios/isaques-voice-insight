@@ -1,21 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Copy, KeyRound, Loader2, Mail, MessageCircle, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import "@/components/equipe-convite.css";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, Input, Select } from "@/design-system/the-cozy-codex-533835";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { contatoEquipeSchema, convitePodeEnviar } from "@/lib/equipe-convite";
 import { PAGINAS_EQUIPE, PERM_ADMIN, SECOES_EQUIPE } from "@/lib/equipe";
-import { excluirMembroEquipe, listarEquipe, salvarMembroEquipe, type MembroEquipe } from "@/lib/equipe.functions";
+import { excluirMembroEquipe, gerarConviteEquipe, modelosConviteEquipe, listarEquipe, salvarMembroEquipe, type MembroEquipe } from "@/lib/equipe.functions";
 
 export const Route = createFileRoute("/_authenticated/equipe")({
   head: () => ({
@@ -59,10 +60,16 @@ function EquipePage() {
   const salvar = useServerFn(salvarMembroEquipe);
   const excluir = useServerFn(excluirMembroEquipe);
   const [form, setForm] = useState<Form | null>(null);
-  const [acesso, setAcesso] = useState<{ email: string; senha: string } | null>(null);
-  const textoAcesso = acesso
-    ? `Seu acesso ao painel Omniasyn:\nLink: ${typeof window !== "undefined" ? window.location.origin : ""}\nE-mail: ${acesso.email}\nSenha provisória: ${acesso.senha}\n\nTroque a senha em Configurações depois de entrar.`
-    : "";
+  const gerar = useServerFn(gerarConviteEquipe);
+  const modelos = useServerFn(modelosConviteEquipe);
+  const [acesso, setAcesso] = useState<{ id: string; nome: string; email: string; telefone: string; link: string } | null>(null);
+  const [numero, setNumero] = useState("");
+  const templates = useQuery({ queryKey: ["equipe-convite-modelos"], queryFn: () => modelos(), enabled: Boolean(acesso), refetchInterval: acesso ? 15000 : false });
+  const gerarM = useMutation({
+    mutationFn: ({ id, enviar = false }: { id: string; enviar?: boolean }) => gerar({ data: { id, ...(enviar ? { phoneNumberId: numero } : {}) } }),
+    onSuccess: (r) => { setAcesso(r); if (r.enviadoWhatsapp) toast.success("Convite aceito pelo WhatsApp para envio."); },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const equipe = useQuery({ queryKey: ["equipe"], queryFn: () => listar() });
   const salvarM = useMutation({
@@ -76,11 +83,10 @@ function EquipePage() {
           telefone: f.telefone,
           permissoes: f.permissoes,
           ativo: f.ativo,
-          redirectTo: `${window.location.origin}/reset-password`,
         },
       }),
     onSuccess: (r) => {
-      if (r.senhaProvisoria && r.email) setAcesso({ email: r.email, senha: r.senhaProvisoria });
+      if (r.convite) { setAcesso(r.convite); setNumero(""); }
       else toast.success("Colaborador salvo.");
       setForm(null);
       qc.invalidateQueries({ queryKey: ["equipe"] });
@@ -135,6 +141,7 @@ function EquipePage() {
                       <p className="text-sm text-muted-foreground">{m.funcao}</p>
                     </div>
                     <div className="flex gap-1">
+                      <Button size="icon" variant="ghost" title="Gerar novo link de acesso" aria-label="Gerar novo link de acesso" disabled={!m.tem_acesso || !m.ativo || gerarM.isPending} onClick={() => { setNumero(""); gerarM.mutate({ id: m.id }); }}><KeyRound /></Button>
                       <Button size="icon" variant="ghost" aria-label="Editar colaborador" onClick={() => editar(m)}><Pencil /></Button>
                       <Button size="icon" variant="ghost" aria-label="Remover colaborador" disabled={excluirM.isPending} onClick={() => { if (confirm(`Remover ${m.nome}? O acesso dele ao painel será apagado.`)) excluirM.mutate(m.id); }}><Trash2 /></Button>
                     </div>
@@ -167,19 +174,19 @@ function EquipePage() {
           {form ? (
             <div className="grid gap-4 py-2">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5"><Label>Nome</Label><Input value={form.nome} placeholder="Maria Souza" onChange={(e) => setForm({ ...form, nome: e.target.value })} /></div>
-                <div className="space-y-1.5"><Label>Função</Label><Input value={form.funcao} placeholder="Atendimento" onChange={(e) => setForm({ ...form, funcao: e.target.value })} /></div>
+                <div className="space-y-1.5"><Label htmlFor="equipe-nome">Nome</Label><Input id="equipe-nome" value={form.nome} placeholder="Maria Souza" onChange={(e) => setForm({ ...form, nome: e.target.value })} /></div>
+                <div className="space-y-1.5"><Label htmlFor="equipe-funcao">Função</Label><Input id="equipe-funcao" value={form.funcao} placeholder="Atendimento" onChange={(e) => setForm({ ...form, funcao: e.target.value })} /></div>
                 <div className="space-y-1.5">
-                  <Label>WhatsApp <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">opcional</span></Label>
-                  <Input value={form.telefone} placeholder="+55 11 99999-9999" inputMode="tel" onChange={(e) => setForm({ ...form, telefone: mascaraTelefone(e.target.value) })} />
+                  <Label htmlFor="equipe-telefone">WhatsApp</Label>
+                  <Input id="equipe-telefone" required value={form.telefone} placeholder="+55 11 99999-9999" inputMode="tel" onChange={(e) => setForm({ ...form, telefone: mascaraTelefone(e.target.value) })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>E-mail <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">opcional</span></Label>
-                  <Input type="email" value={form.email} disabled={form.temAcesso} placeholder="maria@empresa.com" onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                  <Label htmlFor="equipe-email">E-mail</Label>
+                  <Input id="equipe-email" required type="email" value={form.email} disabled={form.temAcesso} placeholder="maria@empresa.com" onChange={(e) => setForm({ ...form, email: e.target.value })} />
                 </div>
               </div>
               <p className="-mt-2 text-xs text-muted-foreground">
-                {form.temAcesso ? "Este colaborador já tem login no painel." : "Com e-mail, o login é criado na hora com uma senha provisória para você enviar a ele. Sem e-mail, ele fica só registrado na equipe."}
+                {form.temAcesso ? "Este colaborador já tem login no painel." : "O colaborador define a própria senha pelo convite de acesso. Informe o WhatsApp com código do país e DDD."}
               </p>
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
                 <Checkbox
@@ -240,34 +247,37 @@ function EquipePage() {
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button>
-            <Button disabled={!form || salvarM.isPending || form.nome.trim().length < 2 || form.funcao.trim().length < 2} onClick={() => form && salvarM.mutate(form)}>
+            <Button disabled={!form || salvarM.isPending || form.nome.trim().length < 2 || form.funcao.trim().length < 2 || !contatoEquipeSchema.safeParse(form).success} onClick={() => form && salvarM.mutate(form)}>
               {salvarM.isPending ? <Loader2 className="animate-spin" /> : null}Salvar
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!acesso} onOpenChange={(o) => !o && setAcesso(null)}>
+      <Dialog open={Boolean(acesso)} onOpenChange={(o) => { if (!o) { setAcesso(null); setNumero(""); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Acesso criado</DialogTitle>
-            <DialogDescription>
-              Envie estes dados ao colaborador. A senha não será mostrada de novo.
-            </DialogDescription>
+            <DialogTitle>Convite de acesso</DialogTitle>
+            <DialogDescription>Link pessoal para {acesso?.nome} definir a própria senha. Se expirar, gere um novo na lista de colaboradores.</DialogDescription>
           </DialogHeader>
-          <pre className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted p-3 text-sm">{textoAcesso}</pre>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAcesso(null)}>Fechar</Button>
-            <Button
-              onClick={() => {
-                void navigator.clipboard?.writeText(textoAcesso).then(
-                  () => toast.success("Dados de acesso copiados."),
-                  () => toast.error("Não foi possível copiar. Selecione o texto e copie manualmente."),
-                );
-              }}
-            >
-              Copiar acesso
-            </Button>
-          </DialogFooter>
+          <div className="equipe-convite-campos">
+            <Label htmlFor="equipe-link">Link de acesso</Label>
+            <Input id="equipe-link" readOnly value={acesso?.link ?? ""} onFocus={(e) => e.target.select()} />
+            <Button variant="outline" onClick={() => {
+              if (!acesso) return;
+              void navigator.clipboard.writeText(acesso.link).then(() => toast.success("Link copiado."), () => toast.error("Não foi possível copiar. Selecione o link e copie."));
+            }}><Copy />Copiar link</Button>
+            <Label htmlFor="equipe-numero-envio">Enviar pelo WhatsApp</Label>
+            <Select id="equipe-numero-envio" value={numero} onChange={(e) => setNumero(e.target.value)}>
+              <option value="">Selecione seu número</option>
+              {(templates.data ?? []).map((n) => <option key={n.id} value={n.id}>{n.nome} — {n.status === "APPROVED" ? "Template aprovado" : n.status === "PENDING" ? "Aguardando aprovação" : n.status === "REJECTED" ? "Template recusado" : "Template indisponível"}</option>)}
+            </Select>
+            {templates.isFetching ? <p role="status">Consultando aprovação do template…</p> : null}
+            {templates.error ? <p role="alert">{templates.error.message}</p> : null}
+            <Button disabled={!acesso || gerarM.isPending || !convitePodeEnviar(templates.data?.find((n) => n.id === numero)?.status ?? "")} onClick={() => acesso && gerarM.mutate({ id: acesso.id, enviar: true })}><MessageCircle />Enviar por WhatsApp</Button>
+            <Button variant="outline" disabled title="Disponível após configurar o domínio de envio"><Mail />Enviar por e-mail</Button>
+            <p className="equipe-convite-aviso">O envio por e-mail aguarda a configuração do domínio da Omniasyn. O link copiado já pode ser compartilhado.</p>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setAcesso(null)}>Fechar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </DashboardShell>

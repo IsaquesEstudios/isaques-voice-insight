@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 import { normalizarPermissoes } from "@/lib/equipe";
+import { contatoEquipeSchema, linkConviteEquipe } from "./equipe-convite";
 
 export type MembroEquipe = {
   id: string;
@@ -82,11 +83,10 @@ const membroSchema = z.object({
   id: z.string().uuid().nullable(),
   nome: z.string().trim().min(2, "Informe o nome.").max(120),
   funcao: z.string().trim().min(2, "Informe a função.").max(80),
-  email: z.union([z.string().trim().email("E-mail inválido."), z.literal("")]).optional(),
-  telefone: z.string().trim().max(20).optional(),
+  email: contatoEquipeSchema.shape.email,
+  telefone: contatoEquipeSchema.shape.telefone,
   permissoes: z.array(z.string().max(60)).max(50).transform(normalizarPermissoes),
   ativo: z.boolean().default(true),
-  redirectTo: z.string().url().optional(),
 });
 
 export const salvarMembroEquipe = createServerFn({ method: "POST" })
@@ -95,8 +95,8 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     exigirAdmin(context);
     const banco = await db();
-    const email = data.email ? data.email.toLowerCase() : null;
-    const telefone = data.telefone ? data.telefone.replace(/\D/g, "") || null : null;
+    const email = data.email;
+    const telefone = data.telefone;
 
     let atual: { id: string; email: string | null; member_user_id: string | null } | null = null;
     if (data.id) {
@@ -110,41 +110,18 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
       atual = m;
     }
 
-    // Com e-mail, o login é criado direto (sem envio de e-mail) com uma senha provisória.
+    if (atual?.member_user_id && atual.email?.toLowerCase() !== email) throw new Error("O e-mail do acesso existente não pode ser alterado aqui.");
     let memberUserId = atual?.member_user_id ?? null;
-    let senhaProvisoria: string | null = null;
-    if (email && !memberUserId) {
-      // Perfis antigos sem login (órfãos) com o mesmo e-mail bloqueiam a criação do login: libera o e-mail deles.
-      const { data: perfis } = await banco.from("profiles").select("id").ilike("email", email);
-      for (const p of (perfis ?? []) as { id: string }[]) {
-        const { data: u } = await banco.auth.admin.getUserById(p.id);
-        if (!u?.user) await banco.from("profiles").update({ email: null }).eq("id", p.id);
-      }
-      const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-      const bytes = crypto.getRandomValues(new Uint8Array(10));
-      const senha = "Om@" + Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join("");
-      const { data: criado, error } = await banco.auth.admin.createUser({
-        email,
-        password: senha,
-        email_confirm: true,
-        user_metadata: { full_name: data.nome },
-      });
-      const msg = error ? String(error.message ?? "") : "";
-      const status = (error as { status?: number } | null)?.status;
-      if (error && (status === 422 || /already|registered|exists|duplicate|já\s*(está|foi)\s*(cadastrado|em\s*uso)/i.test(msg))) {
-        throw new Error(
-          `Este e-mail (${email}) já está cadastrado no painel. Use outro e-mail para o colaborador ou remova o acesso antigo antes de reutilizá-lo.`,
-        );
-      }
-      if (error || !criado?.user) {
-        console.error("createUser falhou", { status, msg });
-        throw new Error(`Não foi possível criar o acesso do colaborador${msg && msg !== "{}" ? `: ${msg}` : "."}`);
-      }
+    let convite: { link: string; email: string; telefone: string; nome: string; id: string } | null = null;
+    if (!memberUserId) {
+      const { data: criado, error } = await banco.auth.admin.generateLink({ type: "invite", email, options: { data: { full_name: data.nome } } });
+      if (error || !criado?.user || !criado.properties?.hashed_token) throw new Error("Não foi possível criar o convite. Confira se o e-mail já possui outra conta no painel.");
       memberUserId = criado.user.id;
-      senhaProvisoria = senha;
+      convite = { link: linkConviteEquipe("https://app.omniasyn.com", criado.properties.hashed_token, "invite"), email, telefone: data.telefone, nome: data.nome, id: data.id ?? crypto.randomUUID() };
     }
 
     const registro = {
+      ...(convite ? { id: convite.id } : {}),
       owner_id: context.userId,
       nome: data.nome,
       funcao: data.funcao,
@@ -157,8 +134,11 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
     const { error } = data.id
       ? await banco.from("equipe_membros").update(registro).eq("id", data.id).eq("owner_id", context.userId)
       : await banco.from("equipe_membros").insert(registro);
-    if (error) throw new Error(`Não foi possível salvar: ${error.message}`);
-    return { ok: true as const, email, senhaProvisoria };
+    if (error) {
+      if (convite) await banco.auth.admin.deleteUser(memberUserId);
+      throw new Error(`Não foi possível salvar: ${error.message}`);
+    }
+    return { ok: true as const, convite };
   });
 
 export const excluirMembroEquipe = createServerFn({ method: "POST" })
@@ -179,4 +159,62 @@ export const excluirMembroEquipe = createServerFn({ method: "POST" })
     // Remove também o login do colaborador.
     if (m.member_user_id) await banco.auth.admin.deleteUser(m.member_user_id).catch(() => null);
     return { ok: true as const };
+  });
+
+export const gerarConviteEquipe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), phoneNumberId: z.string().optional() }).parse(input))
+  .handler(async ({ data, context }) => {
+    exigirAdmin(context);
+    const banco = await db();
+    const { data: membro, error } = await banco.from("equipe_membros").select("id, nome, email, telefone, member_user_id, ativo").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
+    if (error || !membro?.member_user_id || !membro.ativo) throw new Error("Colaborador sem acesso ativo. Edite o cadastro para ativar o acesso.");
+    const contato = contatoEquipeSchema.parse(membro);
+    // Verify the linked identity before generating any credential.
+    const { data: usuario, error: erroUsuario } = await banco.auth.admin.getUserById(membro.member_user_id);
+    if (erroUsuario || usuario?.user?.email?.toLowerCase() !== contato.email) throw new Error("O e-mail não corresponde ao acesso deste colaborador.");
+    let numero: { phone_number_id: string; waba_id: string } | null = null;
+    let token: string | null = null;
+    if (data.phoneNumberId) {
+      const { data: n, error: ne } = await banco.from("whatsapp_numeros").select("phone_number_id, waba_id").eq("user_id", context.userId).eq("phone_number_id", data.phoneNumberId).maybeSingle();
+      if (ne || !n) throw new Error("Selecione um WhatsApp da sua conta.");
+      numero = n;
+      const { data: conta, error: ce } = await banco.from("whatsapp_accounts").select("access_token").eq("user_id", context.userId).eq("waba_id", n.waba_id).maybeSingle();
+      if (ce || !conta?.access_token) throw new Error("Conecte o WhatsApp novamente.");
+      token = conta.access_token;
+      const { modeloConvite } = await import("./equipe-convite.server");
+      if (await modeloConvite(conta.access_token, n.waba_id, false) !== "APPROVED") throw new Error("Aguarde a aprovação do template de convite pela Meta.");
+    }
+    const tipo = usuario.user.email_confirmed_at ? "recovery" as const : "invite" as const;
+    const { data: gerado, error: ge } = await banco.auth.admin.generateLink({ type: tipo, email: contato.email });
+    if (ge || !gerado?.properties?.hashed_token || gerado.user?.id !== membro.member_user_id) throw new Error("Não foi possível gerar um novo link de acesso.");
+    const link = linkConviteEquipe("https://app.omniasyn.com", gerado.properties.hashed_token, tipo);
+    if (numero && token) {
+      const { enviarConviteMeta } = await import("./equipe-convite.server");
+      const messageId = await enviarConviteMeta(token, numero.phone_number_id, numero.waba_id, contato.telefone, membro.nome, link);
+      // Store only an acknowledgement, never a bearer invitation token in the chat history.
+      const { registrarNoChat } = await import("./whatsapp-disparos.server");
+      await registrarNoChat({ userId: context.userId, phoneNumberId: numero.phone_number_id, telefone: contato.telefone, nome: membro.nome, texto: "Convite pessoal de acesso à equipe enviado pelo WhatsApp.", waMessageId: messageId });
+    }
+    return { id: membro.id as string, nome: membro.nome as string, ...contato, link, enviadoWhatsapp: Boolean(numero) };
+  });
+
+export const modelosConviteEquipe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    exigirAdmin(context);
+    const banco = await db();
+    const { data: numeros, error } = await banco.from("whatsapp_numeros").select("phone_number_id, waba_id, nome, display_phone_number").eq("user_id", context.userId);
+    if (error) throw new Error("Não foi possível consultar os números do WhatsApp.");
+    const { data: contas, error: ce } = await banco.from("whatsapp_accounts").select("waba_id, access_token").eq("user_id", context.userId);
+    if (ce) throw new Error("Não foi possível consultar a conexão do WhatsApp.");
+    const { modeloConvite } = await import("./equipe-convite.server");
+    const estados = new Map<string, string>();
+    for (const conta of contas ?? []) {
+      if (!conta.access_token) continue;
+      try { estados.set(conta.waba_id, await modeloConvite(conta.access_token, conta.waba_id, true)); }
+      catch { estados.set(conta.waba_id, "ERRO"); }
+    }
+    const lista = (numeros ?? []) as { phone_number_id: string; waba_id: string; nome: string | null; display_phone_number: string | null }[];
+    return lista.map((n) => ({ id: n.phone_number_id, nome: n.nome || n.display_phone_number || n.phone_number_id, status: estados.get(n.waba_id) ?? "SEM_CONEXAO" }));
   });

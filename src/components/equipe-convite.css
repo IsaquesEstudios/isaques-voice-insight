@@ -1,0 +1,2 @@
+.equipe-convite-campos { display: grid; gap: var(--space-3); min-width: 0; }
+.equipe-convite-aviso { color: var(--muted-foreground); font-size: var(--text-sm); margin: 0; }
