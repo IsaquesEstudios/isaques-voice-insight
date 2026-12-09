@@ -20,6 +20,7 @@ import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenti
 import { Route as AuthenticatedCampanhasRouteImport } from './routes/_authenticated/campanhas'
 import { Route as AuthenticatedChavesApiRouteImport } from './routes/_authenticated/chaves-api'
 import { Route as AuthenticatedCobrancaRouteImport } from './routes/_authenticated/cobranca'
+import { Route as AuthenticatedComeceAquiRouteImport } from './routes/_authenticated/comece-aqui'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -105,6 +106,11 @@ const AuthenticatedChavesApiRoute = AuthenticatedChavesApiRouteImport.update({
 const AuthenticatedCobrancaRoute = AuthenticatedCobrancaRouteImport.update({
   id: '/cobranca',
   path: '/cobranca',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedComeceAquiRoute = AuthenticatedComeceAquiRouteImport.update({
+  id: '/comece-aqui',
+  path: '/comece-aqui',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedConfiguracoesRoute =
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/campanhas': typeof AuthenticatedCampanhasRoute
   '/chaves-api': typeof AuthenticatedChavesApiRoute
   '/cobranca': typeof AuthenticatedCobrancaRoute
+  '/comece-aqui': typeof AuthenticatedComeceAquiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByTo {
   '/campanhas': typeof AuthenticatedCampanhasRoute
   '/chaves-api': typeof AuthenticatedChavesApiRoute
   '/cobranca': typeof AuthenticatedCobrancaRoute
+  '/comece-aqui': typeof AuthenticatedComeceAquiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -372,6 +380,7 @@ export interface FileRoutesById {
   '/_authenticated/campanhas': typeof AuthenticatedCampanhasRoute
   '/_authenticated/chaves-api': typeof AuthenticatedChavesApiRoute
   '/_authenticated/cobranca': typeof AuthenticatedCobrancaRoute
+  '/_authenticated/comece-aqui': typeof AuthenticatedComeceAquiRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -416,6 +425,7 @@ export interface FileRouteTypes {
     | '/campanhas'
     | '/chaves-api'
     | '/cobranca'
+    | '/comece-aqui'
     | '/configuracoes'
     | '/crm'
     | '/dashboard'
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/campanhas'
     | '/chaves-api'
     | '/cobranca'
+    | '/comece-aqui'
     | '/configuracoes'
     | '/crm'
     | '/dashboard'
@@ -501,6 +512,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campanhas'
     | '/_authenticated/chaves-api'
     | '/_authenticated/cobranca'
+    | '/_authenticated/comece-aqui'
     | '/_authenticated/configuracoes'
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
@@ -627,6 +639,13 @@ declare module '@tanstack/react-router' {
       path: '/cobranca'
       fullPath: '/cobranca'
       preLoaderRoute: typeof AuthenticatedCobrancaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/comece-aqui': {
+      id: '/_authenticated/comece-aqui'
+      path: '/comece-aqui'
+      fullPath: '/comece-aqui'
+      preLoaderRoute: typeof AuthenticatedComeceAquiRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/configuracoes': {
@@ -849,6 +868,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCampanhasRoute: typeof AuthenticatedCampanhasRoute
   AuthenticatedChavesApiRoute: typeof AuthenticatedChavesApiRoute
   AuthenticatedCobrancaRoute: typeof AuthenticatedCobrancaRoute
+  AuthenticatedComeceAquiRoute: typeof AuthenticatedComeceAquiRoute
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
@@ -879,6 +899,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCampanhasRoute: AuthenticatedCampanhasRoute,
   AuthenticatedChavesApiRoute: AuthenticatedChavesApiRoute,
   AuthenticatedCobrancaRoute: AuthenticatedCobrancaRoute,
+  AuthenticatedComeceAquiRoute: AuthenticatedComeceAquiRoute,
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,

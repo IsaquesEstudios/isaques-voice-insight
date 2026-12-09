@@ -1,4 +1,4 @@
-import { CreditCard, LogOut, Search, Settings, UserRound } from "lucide-react";
+import { CreditCard, LogOut, Rocket, Search, Settings, UserRound } from "lucide-react";
 import { NotificationsBell } from "@/components/dashboard/notifications-bell";
 
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -75,6 +75,14 @@ export function Topbar() {
 
       <div className="ml-auto flex items-center gap-2">
         <ThemeToggle />
+        <Link
+          to="/comece-aqui"
+          aria-label="Comece por aqui"
+          className="inline-flex h-(--control-md) shrink-0 items-center gap-(--space-2) rounded-(--radius-md) border border-success/40 bg-success/10 px-(--space-3) text-sm font-semibold text-success transition-colors hover:bg-success/20 focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none"
+        >
+          <Rocket aria-hidden="true" className="size-(--space-4)" />
+          <span className="hidden sm:inline">Comece por aqui</span>
+        </Link>
         <NotificationsBell />
 
 

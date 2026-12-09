@@ -120,3 +120,6 @@
 - [ ] Conferir o botão de e-mail do convite pela tela com conta real — precisa de publicação e de um colaborador pendente.
 - [x] Onze testes passaram; cadastro, renovação, criação e redefinição de senha e rejeição de link usado conferidos no computador e celular com contas temporárias externas, removidas após os testes.
 - [ ] Conferir envio real do convite WhatsApp — depende de número conectado com template aprovado e destinatário autorizado para teste.
+
+## Comece por aqui — primeiros passos
+- [x] Página própria com seis passos (canais, assistente, agenda, equipe, faturamento, primeiro teste) e botão verde ao lado do sino; colaborador vê só os passos liberados.
