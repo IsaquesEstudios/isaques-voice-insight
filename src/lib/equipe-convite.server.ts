@@ -1,16 +1,24 @@
-import { MODELO_CONVITE_EQUIPE, convitePodeEnviar } from "./equipe-convite";
+import { MODELO_CONVITE_CORPO, MODELO_CONVITE_EQUIPE, convitePodeEnviar } from "./equipe-convite";
 const GRAPH = "https://graph.facebook.com/v26.0";
 export async function modeloConvite(token: string, wabaId: string, criar: boolean) {
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-  const r = await fetch(`${GRAPH}/${wabaId}/message_templates?name=${MODELO_CONVITE_EQUIPE}&fields=name,status,language`, { headers });
+  const components = [{ type: "BODY", text: MODELO_CONVITE_CORPO, example: { body_text: [["Maria Souza", "https://app.omniasyn.com/reset-password"]] } }];
+  const r = await fetch(`${GRAPH}/${wabaId}/message_templates?name=${MODELO_CONVITE_EQUIPE}&fields=id,name,status,language,components`, { headers });
   if (!r.ok) throw new Error("Não foi possível consultar o template de convite na Meta.");
-  const j = await r.json() as { data?: { name: string; status: string; language: string }[] };
+  const j = await r.json() as { data?: { id?: string; name: string; status: string; language: string; components?: { type: string; text?: string }[] }[] };
   const atual = j.data?.find((t) => t.name === MODELO_CONVITE_EQUIPE && t.language === "pt_BR");
-  if (atual) return atual.status;
+  if (atual) {
+    const corpo = atual.components?.find((c) => c.type === "BODY")?.text;
+    // Um modelo rejeitado com o texto antigo é corrigido no lugar e volta para análise da Meta.
+    if (!criar || atual.status !== "REJECTED" || !atual.id || corpo === MODELO_CONVITE_CORPO) return atual.status;
+    const e = await fetch(`${GRAPH}/${atual.id}`, { method: "POST", headers, body: JSON.stringify({ components }) });
+    if (!e.ok) throw new Error(`A Meta recusou a correção do template de convite (${e.status}). Confira os templates do seu WhatsApp.`);
+    return "PENDING";
+  }
   if (!criar) return "NAO_CRIADO";
   const c = await fetch(`${GRAPH}/${wabaId}/message_templates`, {
     method: "POST", headers,
-    body: JSON.stringify({ name: MODELO_CONVITE_EQUIPE, language: "pt_BR", category: "UTILITY", components: [{ type: "BODY", text: "Olá, {{1}}. Você recebeu um convite de acesso à equipe no painel Omniasyn. Para concluir seu cadastro ou redefinir sua senha, abra este link pessoal: {{2}}. Não compartilhe este convite com outras pessoas. Se o link expirar, solicite um novo ao administrador da sua equipe.", example: { body_text: [["Maria Souza", "https://app.omniasyn.com/reset-password"]] } }] }),
+    body: JSON.stringify({ name: MODELO_CONVITE_EQUIPE, language: "pt_BR", category: "UTILITY", components }),
   });
   if (!c.ok) throw new Error(`A Meta recusou a criação do template de convite (${c.status}). Confira os templates do seu WhatsApp.`);
   const criado = await c.json() as { status?: string };

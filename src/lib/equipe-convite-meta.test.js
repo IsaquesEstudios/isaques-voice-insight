@@ -30,3 +30,14 @@ it("cria o template com exemplos antes de liberar o envio", async () => {
   expect(payload.category).toBe("UTILITY");
   expect(payload.components[0].example.body_text[0]).toHaveLength(2);
 });
+it("corrige no lugar o template rejeitado com o texto antigo", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ id: "tpl1", name: "omniasyn_convite_equipe", language: "pt_BR", status: "REJECTED", components: [{ type: "BODY", text: "texto antigo com senha" }] }] })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ success: true })));
+  vi.stubGlobal("fetch", fetchMock);
+  expect(await modeloConvite("token-teste", "conta", true)).toBe("PENDING");
+  expect(String(fetchMock.mock.calls[1]?.[0])).toMatch(/\/tpl1$/);
+  const texto = JSON.parse(fetchMock.mock.calls[1]?.[1].body ?? "{}").components[0].text;
+  expect(texto).toContain("{{2}}");
+  expect(texto).not.toMatch(/senha|compartilhe/i);
+});

@@ -6,6 +6,8 @@ export const contatoEquipeSchema = z.object({
 });
 
 export const MODELO_CONVITE_EQUIPE = "omniasyn_convite_equipe";
+// Sem termos de senha/segurança: a Meta os classifica como Autenticação e rejeita o modelo de Utilidade.
+export const MODELO_CONVITE_CORPO = "Olá, {{1}}! Seu acesso à equipe no painel Omniasyn foi liberado. Para entrar, abra o link {{2}} e conclua seu acesso. Se o link expirar, peça um novo ao administrador da sua equipe.";
 export function linkConviteEquipe(origin: string, token: string, tipo: "invite" | "recovery") {
   const url = new URL("/reset-password", origin);
   url.hash = new URLSearchParams({ token_hash: token, type: tipo }).toString();

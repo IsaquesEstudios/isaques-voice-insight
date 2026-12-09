@@ -105,6 +105,9 @@ export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
         if (wabaId) throw new Error("Conecte o WhatsApp novamente para consultar os modelos.");
         continue;
       }
+      // Os modelos padrão do sistema são conferidos (e criados, se faltarem) antes de listar.
+      const { garantirModeloNotificacao } = await import("./whatsapp-modelo-notificacao.server");
+      await garantirModeloNotificacao(conta.access_token, conta.waba_id);
       let cursor: string | undefined;
       do {
         const res = await fetch(

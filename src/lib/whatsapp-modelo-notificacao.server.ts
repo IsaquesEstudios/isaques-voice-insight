@@ -20,6 +20,13 @@ async function consultar(token: string, wabaId: string): Promise<StatusModelo | 
 export async function garantirModeloNotificacao(token: string, wabaId: string): Promise<StatusModelo> {
   // O lembrete de reunião ao cliente é criado junto, sem afetar o resultado deste modelo.
   await garantirModeloLembrete(token, wabaId);
+  // O convite de equipe também é um modelo padrão: cria ou corrige o rejeitado.
+  try {
+    const { modeloConvite } = await import("./equipe-convite.server");
+    await modeloConvite(token, wabaId, true);
+  } catch (e) {
+    console.error("modelo convite", wabaId, e instanceof Error ? e.message : e);
+  }
   try {
     const atual = await consultar(token, wabaId);
     if (atual) return atual;
