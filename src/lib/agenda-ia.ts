@@ -1,4 +1,5 @@
 /** Regras de agendamento automático pela IA (lógica pura, sem acesso a rede/banco). */
+import { normalizarLinkReuniao } from "./reuniao-link";
 
 export type ReuniaoConfig = {
   ativo: boolean;
@@ -12,6 +13,7 @@ export type ReuniaoConfig = {
   antecedenciaHoras: number;
   /** Intervalo livre exigido antes e depois de outros compromissos, em minutos. */
   intervalo: number;
+  linkPadrao?: string;
 };
 
 export const REUNIAO_PADRAO: ReuniaoConfig = { ativo: false, duracao: 60, dias: [1, 2, 3, 4, 5], inicio: "09:00", fim: "18:00", antecedenciaHoras: 2, intervalo: 0 };
@@ -41,6 +43,7 @@ export function normalizarReuniao(v: unknown): ReuniaoConfig {
     fim: minutos(fimBruto) > minutos(inicio) ? fimBruto : REUNIAO_PADRAO.fim,
     antecedenciaHoras: num(o["antecedenciaHoras"], 0, 168, REUNIAO_PADRAO.antecedenciaHoras),
     intervalo: num(o["intervalo"], 0, 240, REUNIAO_PADRAO.intervalo),
+    linkPadrao: normalizarLinkReuniao(o["linkPadrao"]),
   };
 }
 

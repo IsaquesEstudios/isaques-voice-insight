@@ -1,4 +1,5 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
+import { confirmarComLink, normalizarLinkReuniao } from "./reuniao-link";
 import { horarioLivre, horariosLivres, identificadoresDoCliente, normalizarReuniao, reunioesDoCliente, rotuloHorario, type DadosReuniao, type Ocupado, type ReuniaoCliente, type ReuniaoConfig } from "./agenda-ia";
 
 /** Configuração de reuniões automáticas do assistente (desligada se a coluna ainda não existir). */
@@ -23,7 +24,7 @@ export async function horariosLivresAgenda(userId: string, cfg: ReuniaoConfig, a
   return horariosLivres(cfg, await ocupados(userId, agora, ate), agora);
 }
 
-export type ResultadoReuniao = "agendado" | "ocupado" | "pendente" | "falhou";
+export type ResultadoReuniao = "agendado" | "agendado-local" | "ocupado" | "pendente" | "falhou";
 
 /** Confere de novo a disponibilidade e cria o compromisso. */
 export async function registrarReuniao(input: {
@@ -69,16 +70,18 @@ export async function registrarReuniao(input: {
       return r.error ? "falhou" : "pendente";
     }
   }
-  const r = await chatDb.from("agenda_eventos").insert({ ...ev, contato: input.contato, origem: "ia", visto: false, user_id: userId });
+  const link = normalizarLinkReuniao(cfg.linkPadrao);
+  const r = await chatDb.from("agenda_eventos").insert({ ...ev, descricao: link ? `${descricao}\nLink da reunião: ${link}` : descricao, contato: input.contato, origem: "ia", visto: false, user_id: userId });
   if (r.error) {
     console.error("agenda ia: agenda interna", r.error.message);
     return "falhou";
   }
   await guardar();
-  return "agendado";
+  return "agendado-local";
 }
 
-export function respostaResultado(r: ResultadoReuniao, resposta: string, inicio: Date, livres: Date[]) {
+export function respostaResultado(r: ResultadoReuniao, resposta: string, inicio: Date, livres: Date[], linkPadrao = "") {
+  if (r === "agendado-local") return confirmarComLink(resposta, linkPadrao);
   if (r === "agendado") return resposta;
   if (r === "ocupado") {
     const outros = livres.filter((l) => l.getTime() !== inicio.getTime()).slice(0, 4).map(rotuloHorario).join("; ");

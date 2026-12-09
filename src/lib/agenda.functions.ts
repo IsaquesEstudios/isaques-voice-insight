@@ -114,3 +114,18 @@ export const marcarAgendaVista = createServerFn({ method: "POST" })
     await chatDb.from("agenda_eventos").update({ visto: true }).eq("user_id", context.userId).eq("visto", false);
     return { ok: true };
   });
+
+/** Somente reuniões futuras da conta dona, sem ler credenciais no navegador. */
+export const avisoSalaAgenda = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { tokenGoogle } = await import("./google-agenda.server");
+    if (await tokenGoogle(context.userId)) return null;
+    const chatDb = await db();
+    const { data: eventos, error } = await chatDb.from("agenda_eventos").select("id, descricao")
+      .eq("user_id", context.userId).eq("origem", "ia").gt("inicio", new Date().toISOString())
+      .order("inicio").limit(100);
+    if (error) throw new Error("Não foi possível conferir os links das reuniões.");
+    const { avisoSalaReuniao } = await import("./reuniao-link");
+    return avisoSalaReuniao(false, eventos ?? []);
+  });

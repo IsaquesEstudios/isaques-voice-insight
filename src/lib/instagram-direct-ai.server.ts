@@ -97,7 +97,7 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
             if (decisao.acao === "propor") await salvarProposta("instagram_direct_controles", chaveCtrl, "user_id,ig_id,igsid", decisao.inicio);
             else if (decisao.acao === "agendar") {
               const resultado = await registrarReuniao({ userId, cfg: cfgReuniao, inicio: decisao.inicio, contatoNome: null, contato: `Instagram (ID ${igsid})`, canal: "Instagram", agenteNome: agente.data.name ?? null, contatoId: igsid, dados: decisao.dados });
-              texto = respostaResultado(resultado, texto, decisao.inicio, livresReuniao);
+              texto = respostaResultado(resultado, texto, decisao.inicio, livresReuniao, cfgReuniao.linkPadrao);
               await salvarProposta("instagram_direct_controles", chaveCtrl, "user_id,ig_id,igsid", null);
             } else if (decisao.proposta === "limpar" && propostaReuniao) await salvarProposta("instagram_direct_controles", chaveCtrl, "user_id,ig_id,igsid", null);
             resposta = lerMarcadores(texto).limpo || resposta;

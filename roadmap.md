@@ -1,5 +1,10 @@
 # Ajustes WhatsApp e atendimento
 
+## Reuniões — link padrão e sino superior
+- [x] Link padrão por assistente para reuniões locais sem Google, na confirmação e nos lembretes.
+- [x] Aviso de reuniões sem Google no sino superior, sem ícone inferior novo.
+- [ ] Conferir salvamento, agendamento e aviso com sessão externa real — acesso autenticado externo necessário.
+
 ## Infraestrutura de e-mail
 - [x] Preparar envio gerenciado para mail.omniasyn.com, registro de modelos e prévia protegida.
 - [x] Domínio verificado; convite da equipe e lembrete de reunião enviados por e-mail, com envio real de teste aceito.

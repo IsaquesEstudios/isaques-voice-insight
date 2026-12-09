@@ -15,6 +15,7 @@ import { PERCENTUAL_AVISO, percentualUso, precisaAvisar } from "@/lib/armazename
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
+import { avisoSalaAgenda } from "@/lib/agenda.functions";
 
 type Tipo = "aprovado" | "atualizacao" | "configuracao";
 type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string; conversaId?: string; hash?: string };
@@ -38,6 +39,9 @@ export function NotificationsBell() {
   const geminiFn = useServerFn(getGeminiCredentialStatus);
   const recuperacaoFn = useServerFn(avisosRecuperacao);
   const armazenamentoFn = useServerFn(obterArmazenamento);
+  const salaFn = useServerFn(avisoSalaAgenda);
+  const verAgenda = !!acesso.data && podeAcessar("/agenda", acesso.data);
+  const sala = useQuery({ queryKey: ["agenda-sala-aviso"], queryFn: () => salaFn(), enabled: verAgenda, retry: false, refetchInterval: 30_000 });
   const verConfiguracoes = !!acesso.data && podeAcessar("/configuracoes", acesso.data);
   const armazenamento = useQuery({ queryKey: ["armazenamento"], queryFn: () => armazenamentoFn(), enabled: verConfiguracoes, retry: false, staleTime: 60_000, refetchInterval: 600_000 });
 
@@ -67,6 +71,11 @@ export function NotificationsBell() {
   }, [recuperacao.data]);
 
   const avisos: Aviso[] = [];
+  if (sala.data) {
+    const { id, semLink, total } = sala.data;
+    const verAssistentes = !!acesso.data && podeAcessar("/assistentes", acesso.data);
+    avisos.push({ id, tipo: semLink ? "atualizacao" : "configuracao", title: semLink ? "Reuniões sem link de sala" : "Reuniões sem Google conectado", description: semLink ? `${semLink} reunião(ões) ainda sem link. Defina o link padrão nas opções do assistente para os próximos agendamentos; os atuais podem ser editados na Agenda.` : `${total} reunião(ões) na agenda do painel com link de sala. O Google Agenda não está conectado.`, to: semLink && verAssistentes ? "/assistentes" : "/agenda" });
+  }
   if (armazenamento.data?.disponivel && precisaAvisar(armazenamento.data.usadoBytes)) {
     const usado = Math.floor(percentualUso(armazenamento.data.usadoBytes));
     // Reaparece a cada nova faixa de 10% acima do limite de aviso.

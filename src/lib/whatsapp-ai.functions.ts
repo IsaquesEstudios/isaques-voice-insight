@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { normalizarLinkReuniao } from "./reuniao-link";
 
 const agentSchema = z.object({
   id: z.string().uuid().nullable(),
@@ -32,6 +33,7 @@ const agentSchema = z.object({
     fim: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido."),
     antecedenciaHoras: z.number().int().min(0).max(168),
     intervalo: z.number().int().min(0).max(240),
+    linkPadrao: z.string().trim().max(2000).refine((v) => !v || !!normalizarLinkReuniao(v), "Informe um link de reunião válido com https://.").default(""),
   }).refine((r) => !r.ativo || (r.dias.length > 0 && r.fim > r.inicio), "Para reuniões automáticas, escolha ao menos um dia e um horário final depois do inicial.").optional(),
   assuntos: z.array(z.object({ nome: z.string().trim().min(1, "Informe o nome do assunto.").max(80), gatilhos: z.string().trim().max(500), instrucoes: z.string().trim().min(1, "Preencha as instruções do assunto.").max(20000) })).max(20).default([]),
 });

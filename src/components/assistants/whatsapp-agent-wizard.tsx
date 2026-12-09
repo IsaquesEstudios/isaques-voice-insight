@@ -346,6 +346,11 @@ export function AgentWizardDialog({
                           <div className="grid gap-1"><Label htmlFor="reuniao-antecedencia">Antecedência mínima (horas)</Label><Input id="reuniao-antecedencia" type="number" min={0} max={168} value={form.reunioes.antecedenciaHoras} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, antecedenciaHoras: Math.min(168, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} /></div>
                           <div className="grid gap-1"><Label htmlFor="reuniao-intervalo">Intervalo entre compromissos (minutos)</Label><Input id="reuniao-intervalo" type="number" min={0} max={240} step={5} value={form.reunioes.intervalo} onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, intervalo: Math.min(240, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} /></div>
                         </div>
+                        <div style={{ display: "grid", gap: "var(--space-2)" }}>
+                          <label htmlFor="reuniao-link-padrao" style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)" }}>Link padrão da reunião</label>
+                          <PromptInput id="reuniao-link-padrao" type="url" maxLength={2000} value={form.reunioes.linkPadrao ?? ""} placeholder="https://meet.google.com/..." onChange={(e) => setForm({ ...form, reunioes: { ...form.reunioes, linkPadrao: e.target.value } })} />
+                          <p style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}>Sem o Google Agenda conectado, este link será enviado na confirmação e nos lembretes. Use uma sala própria do Meet, Zoom ou Teams que permita reutilizar o link.</p>
+                        </div>
                       </div>
                     ) : null}
                   </div>

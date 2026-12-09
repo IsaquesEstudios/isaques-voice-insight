@@ -349,7 +349,7 @@ async function responderComIa(input: {
       } else if (decisao.acao === "agendar") {
         const contatoRes = await chatDb.from("whatsapp_conversas").select("contato_nome").eq("id", input.conversationId).maybeSingle<{ contato_nome: string | null }>();
         const resultado = await agendaIa.registrarReuniao({ userId: input.userId, cfg: cfgReuniao, inicio: decisao.inicio, contatoNome: contatoRes.data?.contato_nome ?? null, contato: telefoneCliente, canal: "WhatsApp", agenteNome: agent.name ?? null, contatoId: input.contactWaId, dados: decisao.dados });
-        texto = agendaIa.respostaResultado(resultado, texto, decisao.inicio, livresReuniao);
+        texto = agendaIa.respostaResultado(resultado, texto, decisao.inicio, livresReuniao, cfgReuniao.linkPadrao);
         await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, null);
       } else if (decisao.proposta === "limpar" && propostaReuniao) {
         await agendaIa.salvarProposta("whatsapp_ai_conversation_controls", filtroControle, null, null);

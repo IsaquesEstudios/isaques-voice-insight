@@ -1,6 +1,7 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { enviarLembreteEmail } from "./reunioes-lembrete-email.server";
 import { MODELO_LEMBRETE_IDIOMA, MODELO_LEMBRETE_NOME, momentoLembrete, partesLembrete, telefoneParaWhatsapp } from "./agenda-ia";
+import { linkNaDescricao } from "./reuniao-link";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const MAX_TENTATIVAS = 3;
@@ -21,8 +22,11 @@ export async function processarLembretesReuniao(agora = new Date()) {
     const inicio = new Date(r.inicio);
     const quando = momentoLembrete(inicio, new Date(r.created_at));
     if (!quando || quando.getTime() > agora.getTime()) continue;
-    const whatsapp = await enviar(r, inicio).catch(() => false);
-    const email = await enviarLembreteEmail(r, inicio);
+    const { data: evento } = await chatDb.from("agenda_eventos").select("descricao").eq("user_id", r.user_id)
+      .eq("origem", "ia").eq("inicio", r.inicio).limit(1).maybeSingle<{ descricao: string | null }>();
+    const link = linkNaDescricao(evento?.descricao);
+    const whatsapp = await enviar(r, inicio, link).catch(() => false);
+    const email = await enviarLembreteEmail({ ...r, link }, inicio);
     const ok = whatsapp || email;
     await chatDb.from("reunioes_clientes").update(ok ? { lembrete_em: new Date().toISOString() } : { lembrete_tentativas: (r.lembrete_tentativas ?? 0) + 1 })
       .eq("id", r.id).eq("user_id", r.user_id);
@@ -31,7 +35,7 @@ export async function processarLembretesReuniao(agora = new Date()) {
   return { lembretesReuniao: enviados };
 }
 
-async function enviar(r: Linha, inicio: Date) {
+async function enviar(r: Linha, inicio: Date, link: string) {
   const to = r.telefone ? telefoneParaWhatsapp(r.telefone) : null;
   if (!to) return false;
   const { data: numero } = await chatDb.from("whatsapp_numeros").select("phone_number_id, waba_id").eq("user_id", r.user_id).limit(1)
@@ -48,7 +52,7 @@ async function enviar(r: Linha, inicio: Date) {
     body: JSON.stringify({
       messaging_product: "whatsapp", to, type: "template",
       template: { name: MODELO_LEMBRETE_NOME, language: { code: MODELO_LEMBRETE_IDIOMA },
-        components: [{ type: "body", parameters: [nome, dia, hora].map((text) => ({ type: "text", text })) }] },
+        components: [{ type: "body", parameters: [nome, dia, link ? `${hora} (link da reunião: ${link})` : hora].map((text) => ({ type: "text", text })) }] },
     }),
   });
   if (!res.ok) console.error("lembrete reuniao", res.status, await res.text().catch(() => ""));

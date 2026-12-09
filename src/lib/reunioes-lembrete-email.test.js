@@ -28,3 +28,8 @@ test('reunião sem e-mail válido não gera envio', async () => {
   expect(await enviarLembreteEmail({ id: 'r3', nome: 'João', email: 'sem-arroba', agente: null }, inicio)).toBe(false)
   expect(sends.length).toBe(antes)
 })
+
+test('lembrete inclui o link guardado na reunião', async () => {
+  expect(await enviarLembreteEmail({ id: 'r4', nome: 'Maria', email: 'maria@example.com', agente: 'Clara', link: 'https://meet.google.com/abc-defg-hij' }, inicio)).toBe(true)
+  expect(sends.at(-1).text).toContain('https://meet.google.com/abc-defg-hij')
+})
