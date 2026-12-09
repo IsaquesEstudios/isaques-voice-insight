@@ -1,5 +1,9 @@
 # Ajustes WhatsApp e atendimento
 
+## Infraestrutura de e-mail
+- [x] Preparar envio gerenciado para mail.omniasyn.com, registro de modelos e prévia protegida.
+- [ ] Liberar entrega — aguarda verificação DNS em More → Emails; convites e lembretes ainda precisam de integração de envio.
+
 ## Armazenamento, TikTok e atividade recente
 - [x] Atividade recente mais compacta, com mais itens.
 - [x] Remover páginas, menu e integração do TikTok.

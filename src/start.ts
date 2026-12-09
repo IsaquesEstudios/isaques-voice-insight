@@ -6,6 +6,9 @@ import { attachSupabaseAuth } from "./lib/supabase-auth-attacher";
 const errorMiddleware = createMiddleware().server(async (opts) => {
   const { next } = opts;
   const request = (opts as { request?: Request }).request;
+  if (request && new URL(request.url).pathname.startsWith("/lovable/")) {
+    return next();
+  }
   try {
     return await next();
   } catch (error) {
