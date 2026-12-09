@@ -65,10 +65,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { BrandLogo } from "@/components/brand-logo";
+import { Button } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { cn } from "@/lib/utils";
-import { alternarGrupo, grupoDaRota, itemEstaAtivo } from "@/components/app-sidebar-navigation";
+import {
+  alternarGrupo,
+  estadoVisualMenu,
+  grupoDaRota,
+  itemEstaAtivo,
+} from "@/components/app-sidebar-navigation";
 
 type NavItem = {
   title: string;
@@ -439,7 +445,9 @@ export function AppSidebar() {
   const avisos = { conversasPendentes, naoLidasInstagram, integracaoPendente, agenda };
   const grupoAtual = grupoDaRota(visiveis, pathname);
   const [grupoAberto, setGrupoAberto] = useState<string | null>(grupoAtual);
-  const compacto = !isMobile && !open;
+  const [mouseNoMenu, setMouseNoMenu] = useState(false);
+  const [focoNoMenu, setFocoNoMenu] = useState(false);
+  const { compacto, sobreposto } = estadoVisualMenu(open, mouseNoMenu || focoNoMenu, isMobile);
 
   useEffect(() => {
     setGrupoAberto(grupoAtual);
@@ -448,17 +456,41 @@ export function AppSidebar() {
   const aoNavegar = () => {
     if (isMobile) setOpenMobile(false);
   };
+  const alternarFixacao = () => {
+    setMouseNoMenu(false);
+    setFocoNoMenu(false);
+    toggleSidebar();
+  };
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+    <Sidebar
+      collapsible="icon"
+      expandedOverlay={sobreposto}
+      className="border-r border-sidebar-border"
+      onMouseEnter={() => setMouseNoMenu(true)}
+      onMouseLeave={() => setMouseNoMenu(false)}
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible")) setFocoNoMenu(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocoNoMenu(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && sobreposto) {
+          setMouseNoMenu(false);
+          setFocoNoMenu(false);
+        }
+      }}
+    >
       <SidebarHeader className="border-b border-sidebar-border">
         {compacto ? (
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
-                onClick={toggleSidebar}
-                tooltip="Abrir menu"
-                aria-label="Abrir menu"
+                onClick={alternarFixacao}
+                tooltip="Fixar menu aberto"
+                aria-label="Fixar menu aberto"
+                aria-pressed={open}
               >
                 <ChevronRight className="h-4 w-4" />
               </SidebarMenuButton>
@@ -470,15 +502,21 @@ export function AppSidebar() {
               <BrandLogo className="h-5" />
               <p className="mt-0.5 truncate text-xs text-muted-foreground">AI Voice</p>
             </div>
-            <button
+            <Button
               type="button"
-              onClick={toggleSidebar}
-              aria-label={isMobile ? "Fechar menu" : "Recolher menu"}
-              title={isMobile ? "Fechar menu" : "Recolher menu"}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              variant="ghost"
+              size="icon"
+              onClick={alternarFixacao}
+              aria-label={isMobile ? "Fechar menu" : open ? "Recolher menu" : "Fixar menu aberto"}
+              title={isMobile ? "Fechar menu" : open ? "Recolher menu" : "Fixar menu aberto"}
+              aria-pressed={!isMobile && open}
             >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
+              {open || isMobile ? (
+                <ChevronLeft className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+            </Button>
           </div>
         )}
       </SidebarHeader>

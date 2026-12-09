@@ -156,6 +156,7 @@ const Sidebar = React.forwardRef<
     side?: "left" | "right";
     variant?: "sidebar" | "floating" | "inset";
     collapsible?: "offcanvas" | "icon" | "none";
+    expandedOverlay?: boolean;
   }
 >(
   (
@@ -163,6 +164,7 @@ const Sidebar = React.forwardRef<
       side = "left",
       variant = "sidebar",
       collapsible = "offcanvas",
+      expandedOverlay = false,
       className,
       children,
       ...props
@@ -170,6 +172,8 @@ const Sidebar = React.forwardRef<
     ref,
   ) => {
     const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+    const overlay = expandedOverlay && state === "collapsed";
+    const visualState = overlay ? "expanded" : state;
 
     if (collapsible === "none") {
       return (
@@ -214,8 +218,9 @@ const Sidebar = React.forwardRef<
       <div
         ref={ref}
         className="group peer hidden text-sidebar-foreground md:block"
-        data-state={state}
-        data-collapsible={state === "collapsed" ? collapsible : ""}
+        data-state={visualState}
+        data-overlay={overlay || undefined}
+        data-collapsible={visualState === "collapsed" ? collapsible : ""}
         data-variant={variant}
         data-side={side}
       >
@@ -228,6 +233,7 @@ const Sidebar = React.forwardRef<
             variant === "floating" || variant === "inset"
               ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4))]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+            overlay && "w-(--sidebar-width-icon)",
           )}
         />
         <div
@@ -241,6 +247,7 @@ const Sidebar = React.forwardRef<
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+2px)]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
             className,
+            "motion-reduce:transition-none",
           )}
           {...props}
         >

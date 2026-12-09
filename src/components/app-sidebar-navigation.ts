@@ -21,3 +21,8 @@ export function grupoDaRota<T extends { label: string; items: ItemRota[] }>(
 export function alternarGrupo(atual: string | null, label: string) {
   return atual === label ? null : label;
 }
+
+export function estadoVisualMenu(fixo: boolean, interagindo: boolean, mobile: boolean) {
+  const sobreposto = !mobile && !fixo && interagindo;
+  return { sobreposto, compacto: !mobile && !fixo && !sobreposto };
+}
