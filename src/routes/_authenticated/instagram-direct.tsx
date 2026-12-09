@@ -3,12 +3,12 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Bot, Send, MessageCircle, ArrowLeft, Pin, PinOff, Settings2, Trash2 } from "lucide-react";
+import { Bot, Send, MessageCircle, ArrowLeft, Pin, PinOff, Settings2, Trash2, CircleCheck } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Alert, Avatar, Button, Input } from "@/design-system/the-cozy-codex-533835";
 import { useInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
-import { configuracaoIaDirect, alternarIaContatoDirect, reiniciarAtendimentoDirect } from "@/lib/instagram-direct.functions";
+import { configuracaoIaDirect, alternarIaContatoDirect, reiniciarAtendimentoDirect, encerrarAtendimentoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
 import { abrirDirectPendente, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
@@ -40,6 +40,7 @@ function DirectPage() {
   const listar = useServerFn(listarDirectInstagram), enviarFn = useServerFn(enviarDirectInstagram);
   const configFn = useServerFn(configuracaoIaDirect), alternarFn = useServerFn(alternarIaContatoDirect);
   const reiniciarFn = useServerFn(reiniciarAtendimentoDirect);
+  const encerrarFn = useServerFn(encerrarAtendimentoDirect);
   const [ativaId, setAtivaId] = useState("");
   const [texto, setTexto] = useState("");
   const [busca, setBusca] = useState("");
@@ -53,6 +54,9 @@ function DirectPage() {
   const [exclusoes, setExclusoes] = useState<{ chave: string | null; itens: ExclusoesDirect }>({ chave: null, itens: {} });
   const [excluirId, setExcluirId] = useState<string | null>(null);
   const confirmarExclusao = useRef<HTMLDialogElement>(null);
+  const [encerrarId, setEncerrarId] = useState<string | null>(null);
+  const [encerrando, setEncerrando] = useState(false);
+  const confirmarEncerramento = useRef<HTMLDialogElement>(null);
   const mensagens = useRef<HTMLDivElement>(null);
   const config = useQuery({ queryKey: ["instagram-direct-config", ig.conexao?.igId], enabled: Boolean(ig.conexao), staleTime: 60_000, refetchInterval: 60_000,
     queryFn: () => { if (!ig.conexao) throw new Error("Instagram não conectado."); return configFn({ data: ig.conexao }); },
@@ -94,6 +98,8 @@ function DirectPage() {
   useEffect(() => {
     if (excluirId && !confirmarExclusao.current?.open) confirmarExclusao.current?.showModal();
     if (!excluirId) confirmarExclusao.current?.close();
+    if (encerrarId && !confirmarEncerramento.current?.open) confirmarEncerramento.current?.showModal();
+    if (!encerrarId) confirmarEncerramento.current?.close();
   }, [excluirId]);
   useEffect(() => { setAtivaId(""); setPerfil(null); setTexto(""); }, [ig.conexao?.igId]);
   useEffect(() => {
@@ -152,6 +158,18 @@ function DirectPage() {
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível alterar a IA."); }
     finally { setAlterando(false); }
   }
+  async function encerrarAtendimento() {
+    const conversa = consulta.data?.find((c) => c.id === encerrarId);
+    if (!conversa?.clienteId || !ig.conexao || encerrando) { setEncerrarId(null); return; }
+    setEncerrando(true);
+    try {
+      const r = await encerrarFn({ data: { ...ig.conexao, igsid: conversa.clienteId } });
+      if (r.avisado) toast.success("Atendimento encerrado e cliente avisado.");
+      else toast.warning("Atendimento encerrado, mas o Instagram não aceitou o aviso ao cliente.");
+      await Promise.all([atualizarConversas(), queryClient.invalidateQueries({ queryKey: ["whatsapp-redirecionamentos"] })]);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível encerrar o atendimento."); }
+    finally { setEncerrando(false); setEncerrarId(null); }
+  }
   async function enviar() {
     const t = texto.trim();
     if (!t || !ativa?.clienteId || !ig.conexao || enviando) return;
@@ -192,7 +210,7 @@ function DirectPage() {
           <header className="instagram-direct-header">
             {mobile ? <Button variant="ghost" size="icon" onClick={() => setAtivaId("")} aria-label="Voltar às conversas" title="Voltar às conversas"><ArrowLeft /></Button> : null}
             <Button variant="ghost" size="lg" disabled={!ativa.clienteId} onClick={() => setPerfil(ativa)} title="Ver perfil do contato" aria-label={`Ver perfil de ${ativa.nome}`}><span className="instagram-direct-header-person"><Avatar size="sm">{ativa.nome.slice(0, 2).toUpperCase()}</Avatar><span><strong>{ativa.usuario || ativa.nome}</strong></span></span></Button>
-            <div className="instagram-direct-header-actions"><Button size="sm" variant={ativa.iaAtiva ? "destructive" : "primary"} disabled={alterando || enviando || !ativa.clienteId || !config.data?.automatico} onClick={() => alterarAtendimento(ativa.iaAtiva)} aria-label={ativa.iaAtiva ? "Desativar atendimento por IA" : "Ativar atendimento por IA"} title={!config.data?.automatico ? "Ative o atendimento automático e selecione uma IA em Configurações." : ativa.iaAtiva ? "Desativar atendimento por IA nesta conversa" : "Ativar atendimento por IA nesta conversa"}><Bot aria-hidden="true" />{alterando ? "Aguarde…" : ativa.iaAtiva ? "IA: OFF" : "IA: ON"}</Button><Button size="icon" variant="destructive" disabled={enviando || alterando || !chaveExclusoes} aria-label="Excluir conversa" title="Excluir conversa" onClick={() => setExcluirId(ativa.id)}><Trash2 aria-hidden="true" /></Button></div>
+            <div className="instagram-direct-header-actions"><Button size="sm" variant={ativa.iaAtiva ? "destructive" : "primary"} disabled={alterando || enviando || !ativa.clienteId || !config.data?.automatico} onClick={() => alterarAtendimento(ativa.iaAtiva)} aria-label={ativa.iaAtiva ? "Desativar atendimento por IA" : "Ativar atendimento por IA"} title={!config.data?.automatico ? "Ative o atendimento automático e selecione uma IA em Configurações." : ativa.iaAtiva ? "Desativar atendimento por IA nesta conversa" : "Ativar atendimento por IA nesta conversa"}><Bot aria-hidden="true" />{alterando ? "Aguarde…" : ativa.iaAtiva ? "IA: OFF" : "IA: ON"}</Button><Button size={mobile ? "icon" : "sm"} variant="outline" disabled={encerrando || enviando || alterando || !ativa.clienteId} aria-label="Encerrar atendimento" title="Encerrar atendimento" onClick={() => setEncerrarId(ativa.id)}><CircleCheck aria-hidden="true" />{mobile ? null : encerrando ? "Aguarde…" : "Finalizar"}</Button><Button size="icon" variant="destructive" disabled={enviando || alterando || !chaveExclusoes} aria-label="Excluir conversa" title="Excluir conversa" onClick={() => setExcluirId(ativa.id)}><Trash2 aria-hidden="true" /></Button></div>
           </header>
           {!ativa.iaAtiva ? <Alert variant="warning" role="status">{!config.data?.automatico ? "O atendimento automático está desligado. Ative e selecione uma IA em Configurações." : ativa.finalizada ? "Este atendimento foi finalizado. Ative a IA nesta conversa para retomar." : "A IA está pausada nesta conversa por atendimento humano. Ative a IA para retomar as respostas."}</Alert> : null}
           <div ref={mensagens} className="instagram-direct-messages">{ativa.msgs.map((m, i) => <div key={m.id || i} className={`instagram-direct-message ${m.de !== "cliente" ? "instagram-direct-message--outgoing" : ""}`}><div className="instagram-direct-bubble group relative"><MenuMensagem texto={m.texto} />{m.de === "ia" ? <p><Bot aria-hidden="true" /> Assistente IA</p> : null}<p>{m.texto}</p><p className="instagram-direct-time">{m.hora}</p></div></div>)}</div>
@@ -206,6 +224,13 @@ function DirectPage() {
       <div className="instagram-contact-content">
         <p id="excluir-direct-descricao">A conversa será removida da lista neste navegador, sem apagar as mensagens no Instagram nem alterar a IA. Se a pessoa mandar uma nova mensagem, a conversa volta sem o histórico anterior.</p>
         <div className="instagram-direct-header-actions"><Button variant="outline" onClick={() => setExcluirId(null)} autoFocus>Cancelar</Button><Button variant="destructive" onClick={excluirConversa}><Trash2 aria-hidden="true" />Excluir conversa</Button></div>
+      </div>
+    </dialog>
+    <dialog ref={confirmarEncerramento} className="instagram-direct-dialog is-bottom" aria-labelledby="encerrar-direct-titulo" aria-describedby="encerrar-direct-descricao" onCancel={() => setEncerrarId(null)} onClose={() => setEncerrarId(null)}>
+      <div className="instagram-direct-dialog-heading"><h2 id="encerrar-direct-titulo">Encerrar este atendimento?</h2></div>
+      <div className="instagram-contact-content">
+        <p id="encerrar-direct-descricao">O cliente receberá uma mensagem informando que o atendimento foi encerrado, com o nome do atendente e a área. Se ele escrever de novo, a IA volta a atender.</p>
+        <div className="instagram-direct-header-actions"><Button variant="outline" onClick={() => setEncerrarId(null)} disabled={encerrando} autoFocus>Cancelar</Button><Button variant="primary" onClick={encerrarAtendimento} disabled={encerrando}><CircleCheck aria-hidden="true" />{encerrando ? "Encerrando…" : "Encerrar"}</Button></div>
       </div>
     </dialog>
   </div></DashboardShell>;

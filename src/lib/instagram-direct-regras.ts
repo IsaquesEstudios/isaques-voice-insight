@@ -49,3 +49,22 @@ export type PerfilContatoInstagram = {
   biography?: string; website?: string; posts?: PostContatoInstagram[];
   metricas?: ReturnType<typeof calcularMetricasContato>;
 };
+const AREAS_ASSISTENTE: Record<string, string> = { suporte: "Suporte", vendas: "Vendas", educacao: "Educação" };
+
+/** Quem assina o encerramento: o assistente quando a IA estava atendendo; senão, a pessoa da equipe. */
+export function atendenteEncerramento(e: {
+  iaAtendendo: boolean;
+  agente: { name?: string | null; area?: string | null } | null;
+  membro: { nome?: string | null; funcao?: string | null };
+}) {
+  if (e.iaAtendendo && e.agente?.name) {
+    const area = e.agente.area ?? "";
+    return { nome: e.agente.name, area: AREAS_ASSISTENTE[area] ?? (area || "Atendimento") };
+  }
+  return { nome: e.membro.nome || "nossa equipe", area: e.membro.funcao || "Atendimento" };
+}
+
+/** Mesmo aviso de encerramento usado no WhatsApp. */
+export function mensagemEncerramento(atendente: string, area: string) {
+  return `✅ Atendimento encerrado.\nVocê foi atendido(a) por ${atendente} — ${area}.\nObrigado pelo contato! Se precisar de algo, é só enviar uma nova mensagem.`;
+}

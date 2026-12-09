@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cachePerfilValido, calcularMetricasContato, correspondeDirect } from "./instagram-direct-regras";
+import { atendenteEncerramento, cachePerfilValido, calcularMetricasContato, correspondeDirect, mensagemEncerramento } from "./instagram-direct-regras";
 
 test("busca respeita o filtro exclusivo: IA automática versus atendimento pendente", () => {
   expect(correspondeDirect("ia", true, false, "joao", "João Silva")).toBe(true);
@@ -43,4 +43,14 @@ test("melhor formato usa média, e frequência usa timestamps dos posts retornad
     { like_count: 12, comments_count: 2, media_type: "IMAGE", timestamp: "2026-11-15T12:00:00Z" },
   ], 1000);
   expect(m.best_format).toBe("VIDEO"); expect(m.posts_per_week).toBe(1.5);
+});
+test("encerramento é assinado pelo assistente só quando a IA estava atendendo", () => {
+  const agente = { name: "Lia", area: "vendas" };
+  const membro = { nome: "Carla", funcao: "Suporte" };
+  expect(atendenteEncerramento({ iaAtendendo: true, agente, membro })).toEqual({ nome: "Lia", area: "Vendas" });
+  expect(atendenteEncerramento({ iaAtendendo: false, agente, membro })).toEqual({ nome: "Carla", area: "Suporte" });
+  expect(atendenteEncerramento({ iaAtendendo: false, agente: null, membro: { nome: null, funcao: null } })).toEqual({ nome: "nossa equipe", area: "Atendimento" });
+});
+test("aviso de encerramento informa quem atendeu e a área", () => {
+  expect(mensagemEncerramento("Carla", "Suporte")).toBe("✅ Atendimento encerrado.\nVocê foi atendido(a) por Carla — Suporte.\nObrigado pelo contato! Se precisar de algo, é só enviar uma nova mensagem.");
 });

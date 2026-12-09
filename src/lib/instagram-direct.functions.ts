@@ -80,6 +80,52 @@ export const reiniciarAtendimentoDirect = createServerFn({ method: "POST" })
     return { ok: true, corte: !corte.error };
   });
 
+/**
+ * Encerra o atendimento: registra a conclusão, religa a IA para a próxima mensagem do contato
+ * e avisa o cliente quem atendeu. Se a Meta recusar o aviso, o encerramento continua valendo.
+ */
+export const encerrarAtendimentoDirect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.parse(input))
+  .handler(async ({ data, context }) => {
+    const { validarContatoDirect, graphDirect } = await import("./instagram-direct.server");
+    const cred = await validarContatoDirect(context.userId, data, data.igsid);
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { atendenteEncerramento, mensagemEncerramento } = await import("./instagram-direct-regras");
+    const ctx = context as typeof context & { memberName?: string | null; memberRole?: string | null };
+    const chave = { user_id: context.userId, ig_id: data.igId, igsid: data.igsid };
+    const [controle, conta] = await Promise.all([
+      chatDb.from("instagram_direct_controles").select("manual").match(chave).maybeSingle(),
+      chatDb.from("instagram_conexoes").select("ia_automatica, ia_agent_id").eq("user_id", context.userId).eq("ig_id", data.igId).maybeSingle(),
+    ]);
+    const iaAtendendo = Boolean(conta.data?.ia_automatica && conta.data.ia_agent_id && !controle.data?.manual);
+    const agente = iaAtendendo
+      ? (await chatDb.from("whatsapp_ai_agents").select("name, area").eq("user_id", context.userId).eq("id", String(conta.data?.ia_agent_id)).maybeSingle()).data
+      : null;
+    const quem = atendenteEncerramento({ iaAtendendo, agente: agente ? { name: String(agente.name ?? ""), area: String(agente.area ?? "") } : null,
+      membro: { nome: ctx.memberName ?? null, funcao: ctx.memberRole ?? null } });
+
+    const agora = new Date().toISOString();
+    // A lista reconhece o atendimento finalizado por um registro "concluded" posterior à última mensagem do cliente.
+    const registro = await chatDb.from("instagram_direct_ai_runs").insert({ ...chave, message_id: `encerramento:${data.igsid}:${Date.now()}`, status: "concluded" });
+    if (registro.error) throw new Error("Não foi possível encerrar o atendimento. Tente novamente.");
+    const baixa = await chatDb.from("instagram_direct_ai_runs").update({ status: "sent" }).match({ ...chave, status: "transferred" });
+    if (baixa.error) console.error("instagram direct: não foi possível baixar a transferência pendente");
+    // Próximo contato do cliente volta a ser atendido pela IA, sem proposta de reunião pendente.
+    const religar = await chatDb.from("instagram_direct_controles").upsert({ ...chave, manual: false, reuniao_proposta: null,
+      reuniao_proposta_em: null, updated_at: agora }, { onConflict: "user_id,ig_id,igsid" });
+    if (religar.error) {
+      const simples = await chatDb.from("instagram_direct_controles").upsert({ ...chave, manual: false, updated_at: agora }, { onConflict: "user_id,ig_id,igsid" });
+      if (simples.error) console.error("instagram direct: não foi possível religar a IA após o encerramento");
+    }
+
+    let avisado = true;
+    try {
+      await graphDirect(`/${cred.pageId}/messages`, cred.token, { recipient: { id: data.igsid }, messaging_type: "RESPONSE",
+        message: { text: mensagemEncerramento(quem.nome, quem.area) } });
+    } catch { avisado = false; console.error("instagram direct: aviso de encerramento recusado pela Meta"); }
+    return { ok: true as const, avisado };
+  });
+
 export const perfilContatoInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.extend({ force_refresh: z.boolean().default(false) }).parse(input))
   .handler(async ({ data, context }) => {

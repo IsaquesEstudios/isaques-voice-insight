@@ -39,4 +39,5 @@
 - Assistant capture is configured in Options; disabling saves an empty capture-field list through the existing contract, retaining drafts only while editing. Why: keep optional capture compatible with existing agents without changing the database.
 - Instagram Direct transfers are recorded as run status `transferred`; the shared "Aguardando atendente" list reads them for 24h and they clear on a human reply (panel or Instagram echo) or when the AI is re-enabled; the team WhatsApp notice is sent from the owner's own WhatsApp number. Why: one alert for every channel without a new table.
 
+
 - Isolate SidebarInset stacking. Why: keep search behind sidebar.

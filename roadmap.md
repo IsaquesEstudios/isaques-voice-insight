@@ -128,3 +128,8 @@
 
 ## Comece por aqui — primeiros passos
 - [x] Página própria com seis passos (canais, assistente, agenda, equipe, faturamento, primeiro teste) e botão verde ao lado do sino; colaborador vê só os passos liberados.
+
+## Atendimento — encerrar no Instagram e fila por canal
+- [x] Botão Finalizar no Direct com confirmação, aviso ao cliente e IA religada para a próxima mensagem.
+- [x] Botão verde com bolinha e número separados para WhatsApp e Instagram, e ícone do canal em cada contato.
+- [ ] Conferir o encerramento em uma conversa real do Instagram — precisa de conta conectada e contato dentro do prazo de resposta da Meta.
