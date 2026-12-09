@@ -1,2 +1,10 @@
 .equipe-convite-campos { display: grid; gap: var(--space-3); min-width: 0; }
+.equipe-convite-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.equipe-convite-card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.equipe-convite-titulo { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.equipe-convite-titulo svg { width: var(--space-4); height: var(--space-4); color: var(--primary); }
+.equipe-convite-acao { margin-top: auto; }
 .equipe-convite-aviso { color: var(--muted-foreground); font-size: var(--text-sm); margin: 0; }
+.equipe-convite-pendente { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-full); }
+.equipe-convite-pendente:disabled { cursor: progress; }
+.equipe-convite-pendente svg { width: var(--space-3); height: var(--space-3); }

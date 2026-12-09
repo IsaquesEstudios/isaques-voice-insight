@@ -14,6 +14,7 @@ export type MembroEquipe = {
   permissoes: string[];
   ativo: boolean;
   tem_acesso: boolean;
+  aguardando_ativacao: boolean;
   avaliacao_media: number | null;
   avaliacao_total: number;
   created_at: string;
@@ -64,13 +65,24 @@ export const listarEquipe = createServerFn({ method: "GET" })
       const a = soma.get(r.membro_id) ?? { s: 0, n: 0 };
       a.s += r.nota; a.n += 1; soma.set(r.membro_id, a);
     }
-    const itens = ((data ?? []) as (MembroEquipe & { member_user_id: string | null })[]).map(
+    const linhas = (data ?? []) as (MembroEquipe & { member_user_id: string | null })[];
+    // Pending activation = the invited login has not confirmed its link yet.
+    const pendentes = new Set<string>();
+    await Promise.all(linhas.map(async (m) => {
+      if (!m.member_user_id) return;
+      try {
+        const { data: u } = await banco.auth.admin.getUserById(m.member_user_id);
+        if (u?.user && !u.user.email_confirmed_at) pendentes.add(m.id);
+      } catch { /* unknown status is shown as active access */ }
+    }));
+    const itens = linhas.map(
       ({ member_user_id, ...m }) => {
         const a = soma.get(m.id);
         return {
           ...m,
           permissoes: normalizarPermissoes(m.permissoes ?? []),
           tem_acesso: Boolean(member_user_id),
+          aguardando_ativacao: pendentes.has(m.id),
           avaliacao_media: a ? Math.round((a.s / a.n) * 10) / 10 : null,
           avaliacao_total: a?.n ?? 0,
         };

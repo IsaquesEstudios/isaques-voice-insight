@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, KeyRound, Loader2, Mail, MessageCircle, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Clock, Copy, KeyRound, Loader2, Mail, MessageCircle, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import "@/components/equipe-convite.css";
 
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Badge } from "@/components/ui/badge";
-import { Button, Input, Select } from "@/design-system/the-cozy-codex-533835";
+import { Badge as StatusBadge, Button, Card as EnvioCard, Input, Select } from "@/design-system/the-cozy-codex-533835";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -64,9 +64,13 @@ function EquipePage() {
   const modelos = useServerFn(modelosConviteEquipe);
   const [acesso, setAcesso] = useState<{ id: string; nome: string; email: string; telefone: string; link: string } | null>(null);
   const [numero, setNumero] = useState("");
+  const fecharAcesso = () => { setAcesso(null); setNumero(""); void qc.invalidateQueries({ queryKey: ["equipe"] }); };
   const templates = useQuery({ queryKey: ["equipe-convite-modelos"], queryFn: () => modelos(), enabled: Boolean(acesso), refetchInterval: acesso ? 15000 : false });
+  const unico = templates.data?.length === 1 ? templates.data[0] : undefined;
+  const numeroEnvio = numero || unico?.id || "";
+  const statusModelo = templates.data?.find((n) => n.id === numeroEnvio)?.status ?? "";
   const gerarM = useMutation({
-    mutationFn: ({ id, enviar = false }: { id: string; enviar?: boolean }) => gerar({ data: { id, ...(enviar ? { phoneNumberId: numero } : {}) } }),
+    mutationFn: ({ id, enviar = false }: { id: string; enviar?: boolean }) => gerar({ data: { id, ...(enviar ? { phoneNumberId: numeroEnvio } : {}) } }),
     onSuccess: (r) => { setAcesso(r); if (r.enviadoWhatsapp) toast.success("Convite aceito pelo WhatsApp para envio."); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -152,7 +156,11 @@ function EquipePage() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {m.permissoes.includes(PERM_ADMIN) ? <Badge variant="outline">Administrador</Badge> : null}
-                    {!m.ativo ? <Badge variant="destructive">Desativado</Badge> : m.tem_acesso ? <Badge>Com acesso ao painel</Badge> : <Badge variant="secondary">Sem login (sem e-mail)</Badge>}
+                    {!m.ativo ? <Badge variant="destructive">Desativado</Badge> : m.aguardando_ativacao ? (
+                      <button type="button" className="equipe-convite-pendente" title="Reabrir convite de acesso" disabled={gerarM.isPending} onClick={() => { setNumero(""); gerarM.mutate({ id: m.id }); }}>
+                        <StatusBadge variant="warning"><Clock aria-hidden="true" />Aguardando ativação</StatusBadge>
+                      </button>
+                    ) : m.tem_acesso ? <Badge>Com acesso ao painel</Badge> : <Badge variant="secondary">Sem login (sem e-mail)</Badge>}
                   </div>
                   {m.avaliacao_media !== null ? <p className="text-xs font-medium text-foreground">Avaliação média: {m.avaliacao_media.toLocaleString("pt-BR")}/10 ({m.avaliacao_total})</p> : null}
                   <p className="text-xs text-muted-foreground">
@@ -253,31 +261,47 @@ function EquipePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(acesso)} onOpenChange={(o) => { if (!o) { setAcesso(null); setNumero(""); } }}>
-        <DialogContent>
+      <Dialog open={Boolean(acesso)} onOpenChange={(o) => { if (!o) fecharAcesso(); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Convite de acesso</DialogTitle>
-            <DialogDescription>Link pessoal para {acesso?.nome} definir a própria senha. Se expirar, gere um novo na lista de colaboradores.</DialogDescription>
+            <DialogDescription>Link pessoal para {acesso?.nome} definir a própria senha. Enquanto a senha não for criada, reabra este convite em "Aguardando ativação".</DialogDescription>
           </DialogHeader>
           <div className="equipe-convite-campos">
             <Label htmlFor="equipe-link">Link de acesso</Label>
-            <Input id="equipe-link" readOnly value={acesso?.link ?? ""} onFocus={(e) => e.target.select()} />
-            <Button variant="outline" onClick={() => {
-              if (!acesso) return;
-              void navigator.clipboard.writeText(acesso.link).then(() => toast.success("Link copiado."), () => toast.error("Não foi possível copiar. Selecione o link e copie."));
-            }}><Copy />Copiar link</Button>
-            <Label htmlFor="equipe-numero-envio">Enviar pelo WhatsApp</Label>
-            <Select id="equipe-numero-envio" value={numero} onChange={(e) => setNumero(e.target.value)}>
-              <option value="">Selecione seu número</option>
-              {(templates.data ?? []).map((n) => <option key={n.id} value={n.id}>{n.nome} — {n.status === "APPROVED" ? "Template aprovado" : n.status === "PENDING" ? "Aguardando aprovação" : n.status === "REJECTED" ? "Template recusado" : "Template indisponível"}</option>)}
-            </Select>
-            {templates.isFetching ? <p role="status">Consultando aprovação do template…</p> : null}
-            {templates.error ? <p role="alert">{templates.error.message}</p> : null}
-            <Button disabled={!acesso || gerarM.isPending || !convitePodeEnviar(templates.data?.find((n) => n.id === numero)?.status ?? "")} onClick={() => acesso && gerarM.mutate({ id: acesso.id, enviar: true })}><MessageCircle />Enviar por WhatsApp</Button>
-            <Button variant="outline" disabled title="Disponível após configurar o domínio de envio"><Mail />Enviar por e-mail</Button>
-            <p className="equipe-convite-aviso">O envio por e-mail aguarda a configuração do domínio da Omniasyn. O link copiado já pode ser compartilhado.</p>
+            <div className="equipe-convite-link">
+              <Input id="equipe-link" readOnly value={acesso?.link ?? ""} onFocus={(e) => e.target.select()} />
+              <Button variant="outline" onClick={() => {
+                if (!acesso) return;
+                void navigator.clipboard.writeText(acesso.link).then(() => toast.success("Link copiado."), () => toast.error("Não foi possível copiar. Selecione o link e copie."));
+              }}><Copy />Copiar link</Button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <EnvioCard className="equipe-convite-card">
+                <h3 className="equipe-convite-titulo"><MessageCircle aria-hidden="true" />WhatsApp</h3>
+                <p className="equipe-convite-aviso">Enviar dados para finalizar registro pelo WhatsApp{acesso ? ` (${mascaraTelefone(acesso.telefone)})` : ""}.</p>
+                <Label htmlFor="equipe-numero-envio">Número que envia</Label>
+                <Select id="equipe-numero-envio" value={numeroEnvio} onChange={(e) => setNumero(e.target.value)}>
+                  <option value="">Selecione seu número</option>
+                  {(templates.data ?? []).map((n) => <option key={n.id} value={n.id}>{n.nome} — {n.status === "APPROVED" ? "Modelo aprovado" : n.status === "PENDING" ? "Aguardando aprovação" : n.status === "REJECTED" ? "Modelo recusado" : "Modelo indisponível"}</option>)}
+                </Select>
+                {templates.isLoading ? <p className="equipe-convite-aviso" role="status">Consultando aprovação do modelo…</p> : null}
+                {templates.error ? <p className="equipe-convite-aviso" role="alert">{templates.error.message}</p> : null}
+                {templates.data && templates.data.length === 0 ? <p className="equipe-convite-aviso">Conecte um número de WhatsApp para enviar por aqui.</p> : null}
+                {numeroEnvio && !templates.isLoading && !convitePodeEnviar(statusModelo) ? <p className="equipe-convite-aviso">O envio é liberado quando a Meta aprovar o modelo de convite.</p> : null}
+                <Button className="equipe-convite-acao" aria-label="Realizar envio pelo WhatsApp" disabled={!acesso || gerarM.isPending || !convitePodeEnviar(statusModelo)} onClick={() => acesso && gerarM.mutate({ id: acesso.id, enviar: true })}>
+                  {gerarM.isPending ? <Loader2 className="animate-spin" /> : null}Realizar envio
+                </Button>
+              </EnvioCard>
+              <EnvioCard className="equipe-convite-card">
+                <h3 className="equipe-convite-titulo"><Mail aria-hidden="true" />E-mail</h3>
+                <p className="equipe-convite-aviso">Enviar dados para finalizar registro pelo e-mail{acesso ? ` (${acesso.email})` : ""}.</p>
+                <p className="equipe-convite-aviso">Disponível depois que o domínio de envio da Omniasyn for configurado.</p>
+                <Button className="equipe-convite-acao" variant="outline" aria-label="Realizar envio por e-mail" disabled title="Disponível após configurar o domínio de envio">Realizar envio</Button>
+              </EnvioCard>
+            </div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setAcesso(null)}>Fechar</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={fecharAcesso}>Fechar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </DashboardShell>
