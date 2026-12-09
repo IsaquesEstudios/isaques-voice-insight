@@ -1,5 +1,10 @@
 # Ajustes WhatsApp e atendimento
 
+## Menu — balões, busca e recolhimento
+- [x] Remover balões dos itens do menu e manter a barra de pesquisa atrás da expansão lateral.
+- [x] Recolher o menu ao clicar fora ou no botão, sem reabrir imediatamente pelo foco.
+- [x] Conferir os três comportamentos com apresentação isolada e dados temporários; 7 testes passaram e build OK. A conta externa real não foi acessível nesta conferência.
+
 ## Reuniões — link padrão e sino superior
 - [x] Link padrão por assistente para reuniões locais sem Google, na confirmação e nos lembretes.
 - [x] Aviso de reuniões sem Google no sino superior, sem ícone inferior novo.

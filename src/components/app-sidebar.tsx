@@ -397,7 +397,6 @@ function ItemMenu({
       <SidebarMenuButton
         asChild
         isActive={active}
-        tooltip={item.title}
         className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-primary group-data-[collapsible=icon]:!overflow-visible group-data-[collapsible=icon]:!size-(--control-sm) group-data-[collapsible=icon]:!p-(--space-2) group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:[&>svg]:!size-(--space-4)"
       >
         <Link
@@ -417,7 +416,9 @@ function ItemMenu({
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
-  const { open, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
+  const { open, setOpen, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const bloquearExpansao = useRef(false);
   const acesso = useMeuAcesso();
   const conversasPendentes = useNaoLidasWhatsapp(
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
@@ -451,32 +452,55 @@ export function AppSidebar() {
     setGrupoAberto(grupoAtual);
   }, [grupoAtual]);
 
+  useEffect(() => {
+    if (isMobile || compacto) return;
+    const aoClicarFora = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || menuRef.current?.contains(event.target)) return;
+      setMouseNoMenu(false);
+      setFocoNoMenu(false);
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", aoClicarFora);
+    return () => document.removeEventListener("pointerdown", aoClicarFora);
+  }, [compacto, isMobile, setOpen]);
+
   const aoNavegar = () => {
     if (isMobile) setOpenMobile(false);
   };
   const alternarFixacao = () => {
+    bloquearExpansao.current = true;
     setMouseNoMenu(false);
     setFocoNoMenu(false);
-    toggleSidebar();
+    if (isMobile) setOpenMobile(false);
+    else if (!compacto) setOpen(false);
+    else toggleSidebar();
   };
 
   return (
     <Sidebar
+      ref={menuRef}
       collapsible="icon"
       expandedOverlay={sobreposto}
       className="border-r border-sidebar-border"
-      onMouseEnter={() => setMouseNoMenu(true)}
-      onMouseLeave={() => setMouseNoMenu(false)}
+      onMouseEnter={() => {
+        if (!bloquearExpansao.current) setMouseNoMenu(true);
+      }}
+      onMouseLeave={() => {
+        bloquearExpansao.current = false;
+      }}
       onFocus={(event) => {
-        if (event.target.matches(":focus-visible")) setFocoNoMenu(true);
+        if (!bloquearExpansao.current && event.target.matches(":focus-visible")) setFocoNoMenu(true);
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocoNoMenu(false);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && sobreposto) {
+        if (event.key === "Escape") {
+          bloquearExpansao.current = true;
           setMouseNoMenu(false);
           setFocoNoMenu(false);
+          if (isMobile) setOpenMobile(false);
+          else setOpen(false);
         }
       }}
     >
@@ -486,7 +510,6 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={alternarFixacao}
-                tooltip="Fixar menu aberto"
                 aria-label="Fixar menu aberto"
                 aria-pressed={open}
               >
@@ -505,15 +528,11 @@ export function AppSidebar() {
               variant="ghost"
               size="icon"
               onClick={alternarFixacao}
-              aria-label={isMobile ? "Fechar menu" : open ? "Recolher menu" : "Fixar menu aberto"}
-              title={isMobile ? "Fechar menu" : open ? "Recolher menu" : "Fixar menu aberto"}
+              aria-label={isMobile ? "Fechar menu" : "Recolher menu"}
+              title={isMobile ? "Fechar menu" : "Recolher menu"}
               aria-pressed={!isMobile && open}
             >
-              {open || isMobile ? (
-                <ChevronLeft className="h-4 w-4" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
-              )}
+              <ChevronLeft className="h-4 w-4" />
             </Button>
           </div>
         )}
