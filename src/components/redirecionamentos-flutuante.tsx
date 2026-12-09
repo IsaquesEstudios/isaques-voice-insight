@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Headset } from "lucide-react";
+import { CircleHelp, Headset } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
 import { Button } from "@/components/ui/button";
+import { Button as BotaoAjuda } from "@/design-system/the-cozy-codex-533835";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { abrirConversaPendente, abrirDirectPendente, EVENTO_ABRIR_CONVERSA, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { listarRedirecionamentos } from "@/lib/whatsapp-ai.functions";
@@ -23,6 +24,7 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
   const itens = (lista.data ?? []).filter((r) => (r.canal === "instagram" ? instagram : whatsapp));
   const [posicao, setPosicao] = useState<{ x: number; y: number } | null>(null);
   const [arrastando, setArrastando] = useState(false);
+  const [ajudaAberta, setAjudaAberta] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const arraste = useRef<{ id: number; x: number; y: number; left: number; top: number; moveu: boolean } | null>(null);
   const limitar = (x: number, y: number) => ({
@@ -53,7 +55,7 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
 
   if (!itens.length) return null;
   return (
-    <Popover>
+    <Popover onOpenChange={(aberto) => { if (!aberto) setAjudaAberta(false); }}>
       <PopoverTrigger asChild>
         <Button
           ref={botao}
@@ -101,8 +103,29 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
       </PopoverTrigger>
       <PopoverContent side="top" align="end" className="w-80 p-0">
         <div className="border-b border-border px-4 py-3">
-          <p className="text-sm font-semibold">Aguardando atendente</p>
+          <div className="flex items-center justify-between gap-(--space-2)">
+            <p className="text-sm font-semibold">Aguardando atendente</p>
+            <BotaoAjuda
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Entender a fila de atendimento"
+              title="Entender a fila de atendimento"
+              aria-expanded={ajudaAberta}
+              aria-controls="ajuda-fila-atendimento"
+              onClick={() => setAjudaAberta((aberta) => !aberta)}
+            >
+              <CircleHelp className="size-(--space-4)" aria-hidden="true" />
+            </BotaoAjuda>
+          </div>
           <p className="text-xs text-muted-foreground">Conversas que a IA redirecionou para você.</p>
+          {ajudaAberta ? (
+            <div id="ajuda-fila-atendimento" className="mt-(--space-3) space-y-(--space-2) text-xs text-muted-foreground">
+              <p>Esta fila reúne conversas do WhatsApp e do Instagram em que a IA transferiu o atendimento para uma pessoa, por solicitação do cliente ou por uma regra do assistente.</p>
+              <p>O número no botão mostra quantas conversas estão aguardando atendimento humano, não quantas notificações existem no sino.</p>
+              <p>Clique em um contato abaixo para abrir a conversa e assumir o atendimento. Ao enviar uma resposta humana, essa conversa sai da fila após a atualização da lista.</p>
+            </div>
+          ) : null}
         </div>
         <ul className="max-h-80 overflow-y-auto">
           {itens.map((r) => (

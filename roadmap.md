@@ -1,5 +1,10 @@
 # Ajustes WhatsApp e atendimento
 
+## Menu compacto e ajuda do atendimento
+- [x] Remover a seta de expansão do menu compacto, mantendo a abertura ao passar o mouse.
+- [x] Adicionar ajuda “?” ao lado do título da fila de atendimento, com explicação ao clicar.
+- [x] Ajuda abre e fecha ao clicar; seta ausente; expansão, clique fora e celular conferidos com dados temporários, sem erros; 7 testes do menu passaram. Conta externa real não utilizada nesta conferência visual.
+
 ## Menu — balões, busca e recolhimento
 - [x] Remover balões dos itens do menu e manter a barra de pesquisa atrás da expansão lateral.
 - [x] Recolher o menu ao clicar fora ou no botão, sem reabrir imediatamente pelo foco.

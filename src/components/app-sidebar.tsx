@@ -40,7 +40,6 @@ import {
   Rocket,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 import {
@@ -510,15 +509,6 @@ export function AppSidebar() {
           <SidebarMenu>
             <SidebarMenuItem className="flex justify-center py-(--space-2)">
               <BrandIcon />
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                onClick={alternarFixacao}
-                aria-label="Fixar menu aberto"
-                aria-pressed={open}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         ) : (
