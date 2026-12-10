@@ -17,13 +17,14 @@ type CampoChaveProps = {
   titulo: string;
   descricao?: string;
   placeholder: string;
+  link: string;
   sucesso: string;
   queryKeys: string[];
   consultar: () => Promise<{ configured: boolean }>;
   salvar: (input: { data: { apiKey: string } }) => Promise<unknown>;
 };
 
-function CampoChave({ id, titulo, descricao, placeholder, sucesso, queryKeys, consultar, salvar }: CampoChaveProps) {
+function CampoChave({ id, titulo, descricao, placeholder, link, sucesso, queryKeys, consultar, salvar }: CampoChaveProps) {
   const queryClient = useQueryClient();
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -68,14 +69,21 @@ function CampoChave({ id, titulo, descricao, placeholder, sucesso, queryKeys, co
           autoComplete="new-password"
           data-lpignore="true"
           data-1p-ignore="true"
-          {...(descricao ? { "aria-describedby": `${id}-descricao` } : {})}
+          aria-describedby={`${id}-descricao`}
         />
         <Button type="submit" disabled={!apiKey?.trim() || save.isPending || status.isPending}>
           {save.isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Check aria-hidden="true" />}
           Salvar
         </Button>
       </div>
-      {descricao ? <p id={`${id}-descricao`} className="text-(length:--text-sm) text-muted-foreground">{descricao}</p> : null}
+      <p id={`${id}-descricao`} className="text-(length:--text-sm) text-muted-foreground">
+        {descricao ? `${descricao} ` : null}
+        Para conseguir a chave da API, acesse{" "}
+        <a href={link} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4 hover:no-underline">
+          este link
+        </a>{" "}
+        e cadastre sua chave API.
+      </p>
     </form>
   );
 }
@@ -92,6 +100,7 @@ export function ApiKeysSection() {
         id="gemini-key"
         titulo="Google Gemini"
         placeholder="Cole sua chave do Google AI Studio"
+        link="https://aistudio.google.com/apikey"
         sucesso="Chave Gemini salva com segurança."
         queryKeys={["gemini-credential", "gemini-credential-status"]}
         consultar={getGemini}
@@ -102,6 +111,7 @@ export function ApiKeysSection() {
         titulo="ChatGPT (reserva)"
         descricao="Opcional. Responde aos clientes no lugar do Gemini quando ele estiver fora do ar."
         placeholder="Cole sua chave da OpenAI"
+        link="https://platform.openai.com/api-keys"
         sucesso="Chave do ChatGPT salva com segurança."
         queryKeys={["openai-credential"]}
         consultar={getOpenAi}
