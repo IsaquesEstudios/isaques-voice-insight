@@ -1127,8 +1127,8 @@ function WhatsappPage() {
       <div className="-mt-2 flex flex-col gap-2 md:-mt-4 lg:-mt-5">
         <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
         {listaNumeros.length > 0 ? (
-          <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/60 pt-2.5 pb-1.5">
-            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pt-3 pr-2 pb-1">
+          <div className="whatsapp-numeros-faixa">
+            <div className="whatsapp-numeros-opcoes">
 
             {[...listaNumeros]
               .sort((a, b) => Number(b.phone_number_id === fixado) - Number(a.phone_number_id === fixado))
