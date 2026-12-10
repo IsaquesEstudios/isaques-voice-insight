@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { atendenteEncerramento, cachePerfilValido, calcularMetricasContato, correspondeDirect, mensagemEncerramento } from "./instagram-direct-regras";
+import { atendenteEncerramento, cachePerfilValido, calcularMetricasContato, correspondeDirect, mensagemEncerramento, pausaDirectAtiva } from "./instagram-direct-regras";
 
 test("busca respeita o filtro exclusivo: IA automática versus atendimento pendente", () => {
   expect(correspondeDirect("ia", true, false, "joao", "João Silva")).toBe(true);
@@ -53,4 +53,13 @@ test("encerramento é assinado pelo assistente só quando a IA estava atendendo"
 });
 test("aviso de encerramento informa quem atendeu e a área", () => {
   expect(mensagemEncerramento("Carla", "Suporte")).toBe("✅ Atendimento encerrado.\nVocê foi atendido(a) por Carla — Suporte.\nObrigado pelo contato! Se precisar de algo, é só enviar uma nova mensagem.");
+});
+
+test("pausa da IA no Direct vale 24h; depois a IA volta a atender sozinha", () => {
+  const agora = Date.parse("2026-12-10T12:00:00Z");
+  expect(pausaDirectAtiva(true, "2026-12-09T12:00:01Z", agora)).toBe(true);
+  expect(pausaDirectAtiva(true, "2026-12-09T12:00:00Z", agora)).toBe(false);
+  expect(pausaDirectAtiva(true, "2026-12-01T12:00:00Z", agora)).toBe(false);
+  expect(pausaDirectAtiva(false, "2026-12-10T11:59:00Z", agora)).toBe(false);
+  expect(pausaDirectAtiva(null, null, agora)).toBe(false);
 });

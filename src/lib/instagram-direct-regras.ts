@@ -10,6 +10,16 @@ export function correspondeDirect(filtro: FiltroDirect, automatico: boolean, man
   return (filtro === "todos" || (filtro === "ia" ? ia : !ia && !finalizada)) && normalizar(nome).includes(normalizar(busca.trim()));
 }
 
+/** Pausa da IA em uma conversa (atendente assumiu, transferência ou conclusão) vale por este tempo. */
+export const PAUSA_DIRECT_MS = 24 * 60 * 60 * 1000;
+
+/** A pausa só segura a IA por 24h desde a última ação da equipe; depois, a IA volta a atender sozinha. */
+export function pausaDirectAtiva(manual: boolean | null | undefined, atualizadoEm: string | null | undefined, agora = Date.now()) {
+  if (!manual) return false;
+  const t = Date.parse(atualizadoEm ?? "");
+  return Number.isNaN(t) || agora - t < PAUSA_DIRECT_MS;
+}
+
 export function cachePerfilValido(atualizado: string, agora = Date.now()) {
   const idade = agora - Date.parse(atualizado);
   return idade >= 0 && idade < 24 * 60 * 60 * 1000;

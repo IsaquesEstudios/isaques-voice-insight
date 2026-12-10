@@ -188,6 +188,9 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
         const { chatDb } = await import("@/integrations/supabase/chat-db.server");
         await chatDb.from("instagram_direct_ai_runs").update({ status: "sent" }).eq("user_id", context.userId).eq("ig_id", data.igId)
           .eq("igsid", data.recipientId).eq("status", "transferred");
+        // Renova o prazo da pausa: a IA só reassume 24h depois da última resposta da equipe.
+        await chatDb.from("instagram_direct_controles").update({ updated_at: new Date().toISOString() }).eq("user_id", context.userId).eq("ig_id", data.igId)
+          .eq("igsid", data.recipientId).eq("manual", true);
       } catch { console.error("instagram direct: não foi possível baixar a transferência pendente"); }
     }
     return { ok: true };

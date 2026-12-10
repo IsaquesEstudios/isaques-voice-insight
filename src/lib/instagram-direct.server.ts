@@ -1,6 +1,6 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { obterCredencialInstagram } from "@/lib/instagram-conexao.server";
-import { cachePerfilValido, type PerfilContatoInstagram } from "./instagram-direct-regras";
+import { cachePerfilValido, pausaDirectAtiva, type PerfilContatoInstagram } from "./instagram-direct-regras";
 import { avisoFalhaDirect, classificarErroMeta, type FalhaDirect } from "./instagram-direct-erros";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
@@ -42,7 +42,7 @@ export async function estadosDirect(userId: string, igId: string, ids: string[])
   const config = await lerConfiguracaoDirect(userId, igId);
   if (!ids.length) return { config, manuais: new Set<string>(), respostasIa: new Set<string>(), finalizadas: new Map<string, string>(), falhas: new Map<string, string>() };
   const [controles, runs] = await Promise.all([
-    chatDb.from("instagram_direct_controles").select("igsid, manual").eq("user_id", userId).eq("ig_id", igId).in("igsid", ids).limit(100),
+    chatDb.from("instagram_direct_controles").select("igsid, manual, updated_at").eq("user_id", userId).eq("ig_id", igId).in("igsid", ids).limit(100),
     chatDb.from("instagram_direct_ai_runs").select("igsid, reply_id, status, created_at").eq("user_id", userId).eq("ig_id", igId).in("igsid", ids).order("created_at", { ascending: false }).limit(200),
   ]);
   if (controles.error || runs.error) throw new Error("Não foi possível consultar o estado dos atendimentos por IA do Direct.");
@@ -53,7 +53,7 @@ export async function estadosDirect(userId: string, igId: string, ids: string[])
     if (!vistos.has(id)) { const recente = Date.now() - new Date(String(run.created_at)).getTime() < 24 * 60 * 60 * 1000; const aviso = recente ? avisoFalhaDirect(String(run.status)) : null; if (aviso) falhas.set(id, aviso); vistos.add(id); }
     if (run.status === "concluded" && !finalizadas.has(String(run.igsid))) finalizadas.set(String(run.igsid), String(run.created_at));
   }
-  return { config, manuais: new Set<string>((controles.data ?? []).filter((c) => c.manual).map((c) => String(c.igsid))),
+  return { config, manuais: new Set<string>((controles.data ?? []).filter((c) => pausaDirectAtiva(c.manual, c.updated_at ? String(c.updated_at) : null)).map((c) => String(c.igsid))),
     finalizadas, falhas, respostasIa: new Set<string>((runs.data ?? []).flatMap((r) => r.reply_id ? [String(r.reply_id)] : [])) };
 }
 

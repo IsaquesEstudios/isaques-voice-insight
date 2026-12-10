@@ -8,6 +8,7 @@ import { graphDirect, ErroMetaDirect } from "./instagram-direct.server";
 import type { FalhaDirect } from "./instagram-direct-erros";
 import { notificarTransferenciaInstagram } from "./notificacoes-atendimento.server";
 import { historicoAposCorte } from "./instagram-direct-exclusao";
+import { pausaDirectAtiva } from "./instagram-direct-regras";
 
 import { descreverEventoDirect, descreverMensagemGraph, entradaAutomatizavel, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS,
   type EventoDirect, type MensagemGraphDirect } from "./instagram-eventos";
@@ -38,8 +39,11 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
         const entrada = descreverEventoDirect(evento);
         if (!entrada) continue;
         const igsid = evento.sender.id;
-        const controle = await chatDb.from("instagram_direct_controles").select("manual").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle();
-        if (controle.error || controle.data?.manual) continue;
+        const controle = await chatDb.from("instagram_direct_controles").select("manual, updated_at").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle();
+        if (controle.error || pausaDirectAtiva(controle.data?.manual, controle.data?.updated_at ? String(controle.data.updated_at) : null)) continue;
+        // Pausa vencida (24h sem ação da equipe): a IA reassume a conversa.
+        if (controle.data?.manual) await chatDb.from("instagram_direct_controles").update({ manual: false, updated_at: new Date().toISOString() })
+          .eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid);
         const claim = await chatDb.from("instagram_direct_ai_runs").insert({ user_id: userId, ig_id: igId, igsid, message_id: entrada.mid });
         if (claim.error) continue; // A chave composta impede respostas duplicadas em reenvios da Meta.
         const finalizar = async (status: string, replyId?: string) => {
@@ -83,11 +87,11 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           // Revalida depois da geração: o atendente pode ter assumido ou desligado a IA neste intervalo.
           const [atual, ctrl, recentes] = await Promise.all([
             chatDb.from("instagram_conexoes").select("ia_automatica, ia_agent_id").eq("user_id", userId).eq("ig_id", igId).maybeSingle(),
-            chatDb.from("instagram_direct_controles").select("manual").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle(),
+            chatDb.from("instagram_direct_controles").select("manual, updated_at").eq("user_id", userId).eq("ig_id", igId).eq("igsid", igsid).maybeSingle(),
             graphDirect<{ messages?: { data: Mensagem[] } }>(`/${conversa.id}?fields=messages.limit(1){id,from{id},created_time}`, token),
           ]);
           const ultima = recentes.messages?.data[0];
-          if (atual.error || ctrl.error || !atual.data?.ia_automatica || atual.data.ia_agent_id !== conta.ia_agent_id || ctrl.data?.manual || (ultima && ultima.id !== entrada.mid && Date.parse(ultima.created_time) > (evento.timestamp ?? 0))) {
+          if (atual.error || ctrl.error || !atual.data?.ia_automatica || atual.data.ia_agent_id !== conta.ia_agent_id || pausaDirectAtiva(ctrl.data?.manual, ctrl.data?.updated_at ? String(ctrl.data.updated_at) : null) || (ultima && ultima.id !== entrada.mid && Date.parse(ultima.created_time) > (evento.timestamp ?? 0))) {
             await finalizar("skipped"); continue;
           }
           let resposta = transferir ? "Vou te transferir para um atendente, só um momento." : marc.limpo;

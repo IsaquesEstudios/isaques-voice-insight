@@ -90,14 +90,14 @@ export const encerrarAtendimentoDirect = createServerFn({ method: "POST" })
     const { validarContatoDirect, graphDirect } = await import("./instagram-direct.server");
     const cred = await validarContatoDirect(context.userId, data, data.igsid);
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-    const { atendenteEncerramento, mensagemEncerramento } = await import("./instagram-direct-regras");
+    const { atendenteEncerramento, mensagemEncerramento, pausaDirectAtiva } = await import("./instagram-direct-regras");
     const ctx = context as typeof context & { memberName?: string | null; memberRole?: string | null };
     const chave = { user_id: context.userId, ig_id: data.igId, igsid: data.igsid };
     const [controle, conta] = await Promise.all([
-      chatDb.from("instagram_direct_controles").select("manual").match(chave).maybeSingle(),
+      chatDb.from("instagram_direct_controles").select("manual, updated_at").match(chave).maybeSingle(),
       chatDb.from("instagram_conexoes").select("ia_automatica, ia_agent_id").eq("user_id", context.userId).eq("ig_id", data.igId).maybeSingle(),
     ]);
-    const iaAtendendo = Boolean(conta.data?.ia_automatica && conta.data.ia_agent_id && !controle.data?.manual);
+    const iaAtendendo = Boolean(conta.data?.ia_automatica && conta.data.ia_agent_id && !pausaDirectAtiva(controle.data?.manual, controle.data?.updated_at ? String(controle.data.updated_at) : null));
     const agente = iaAtendendo
       ? (await chatDb.from("whatsapp_ai_agents").select("name, area").eq("user_id", context.userId).eq("id", String(conta.data?.ia_agent_id)).maybeSingle()).data
       : null;
