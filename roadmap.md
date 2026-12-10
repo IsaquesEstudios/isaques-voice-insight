@@ -1,5 +1,13 @@
 # Ajustes WhatsApp e atendimento
 
+## Contas extras — assinatura flexível
+- [x] Preços mensais de R$ 50 por canal criados na Stripe real, sem cobrar clientes.
+- [x] Confirmação com valor atual, adicional, novo total mensal e proporcional; cotação assinada, expiração e proteção contra duplicidade/pagamento pendente.
+- [x] Limites contratados aplicados às conexões dos dois canais; cobrança detalha adicionais e preço do Direct Instagram.
+- [x] 25 testes passaram; confirmação e cancelamento conferidos no computador e celular com dados temporários, sem cobrança real.
+- [ ] Ativar várias contas de Instagram — executar docs/migrations/20261210_contas_extras.sql no banco externo; execução SQL externa indisponível. Compra bloqueada até a preparação.
+- [ ] Conferir contratação em assinatura real pela interface — sessão externa do titular indisponível; nenhuma assinatura real foi alterada neste teste.
+
 ## Menu — controle de expansão e espaço do conteúdo
 - [x] Restaurar o botão para expandir e recolher o menu compacto.
 - [x] Confirmar que o menu fixado aberto reajusta a página, sem cobrir o conteúdo; teste isolado mediu a largura antes, depois e ao recolher, sem erros. A conta externa real não foi acessada.

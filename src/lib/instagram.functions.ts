@@ -57,9 +57,11 @@ export const conectarInstagram = createServerFn({ method: "POST" })
     const falha = "Não foi possível salvar o Instagram na sua conta. A tabela de conexões precisa estar configurada no banco externo.";
     const atuais = await chatDb.from("instagram_conexoes").select("ig_id").eq("user_id", context.userId);
     if (atuais.error) throw new Error(falha);
+    const { limitesContasDoDono } = await import("./contas-extras.server");
+    const limite = (await limitesContasDoDono(context.userId)).instagram;
     const plano = planejarConexoes(((atuais.data ?? []) as { ig_id: string }[]).map((l) => String(l.ig_id)),
-      comIg.map((p) => p.instagram_business_account?.id ?? ""), LIMITE_INSTAGRAM);
-    if (!plano.atualizar.length && !plano.adicionar.length) throw new Error(avisoLimiteInstagram(LIMITE_INSTAGRAM));
+      comIg.map((p) => p.instagram_business_account?.id ?? ""), limite);
+    if (!plano.atualizar.length && !plano.adicionar.length) throw new Error(avisoLimiteInstagram(limite));
     const { assinarMensagensDirect } = await import("./instagram-direct.server");
     const feitas = new Set<string>();
     let adicionada: Conn & { username: string } | null = null, renovada: Conn & { username: string } | null = null;
@@ -92,8 +94,11 @@ export const statusConexaoInstagram = createServerFn({ method: "GET" })
       .eq("user_id", context.userId).order("username", { ascending: true });
     const contas = error ? [] : ((data ?? []) as { page_id: string; ig_id: string; username: string }[])
       .map((l) => ({ pageId: String(l.page_id), igId: String(l.ig_id), username: String(l.username) }));
-    return { conexao: contas[0] ?? null, contas, limite: LIMITE_INSTAGRAM, usuarioId: context.authUserId,
-      aviso: error ? "A conexão permanente do Instagram ainda não foi habilitada no banco externo." : null };
+    const { limitesContasDoDono } = await import("./contas-extras.server");
+    const limites = await limitesContasDoDono(context.userId).catch(() => null);
+    const limite = limites?.instagram ?? LIMITE_INSTAGRAM;
+    return { conexao: contas[0] ?? null, contas, limite, usuarioId: context.authUserId,
+      aviso: error ? "A conexão permanente do Instagram ainda não foi habilitada no banco externo." : !limites ? "Não foi possível consultar as vagas contratadas. Suas contas conectadas continuam disponíveis." : null };
   });
 
 export const desconectarInstagram = createServerFn({ method: "POST" })

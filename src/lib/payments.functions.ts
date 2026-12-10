@@ -79,6 +79,10 @@ export type MinhaAssinatura = {
   priceId: string;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  extrasWhatsapp?: number;
+  extrasInstagram?: number;
+  mensalCentavos?: number;
+  avisoExtras?: string;
 } | null;
 
 export const getMinhaAssinatura = createServerFn({ method: "POST" })
@@ -96,11 +100,17 @@ export const getMinhaAssinatura = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) return null;
     if (!row) return null;
+    const { assinaturaStripeDoDono } = await import("./contas-extras.server");
+    const { resumoItensExtras } = await import("./contas-extras");
+    const conta = await assinaturaStripeDoDono(context.userId, data.environment).catch(() => null);
+    const resumo = conta ? resumoItensExtras(conta.subscription.items.data, conta.subscription.status) : null;
     return {
-      status: row.status,
+      status: conta?.subscription.status ?? row.status,
       priceId: row.price_id,
       currentPeriodEnd: row.current_period_end,
       cancelAtPeriodEnd: !!row.cancel_at_period_end,
+      ...(resumo ? { extrasWhatsapp: resumo.whatsapp, extrasInstagram: resumo.instagram, mensalCentavos: resumo.mensalCentavos } : {}),
+      ...(!conta ? { avisoExtras: "Não foi possível consultar os adicionais na Stripe. Tente novamente mais tarde." } : {}),
     };
   });
 

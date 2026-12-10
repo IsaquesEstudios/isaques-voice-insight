@@ -17,13 +17,15 @@ export function valorPlano(priceId: string | null | undefined) {
 export const REF_STORAGE_KEY = "omniasyn_ref";
 
 export const VALOR_NUMERO_EXTRA = 50;
+export const VALOR_CONTA_INSTAGRAM_EXTRA = 50;
+export const PRECOS_EXTRAS = { whatsapp: "omniasyn_whatsapp_extra_mensal", instagram: "omniasyn_instagram_extra_mensal" } as const;
 
 /** Quantas contas do Instagram cada assinatura pode manter conectadas. */
 export const LIMITE_INSTAGRAM = 1;
 
 export const RECURSOS_PLANO = [
   "1 número de WhatsApp (+ R$ 50 por número extra)",
-  "1 Direct do Instagram",
+  "1 Direct do Instagram (+R$ 50 por conta extra)",
   "Coexistência: WhatsApp Business no celular funcionando no sistema",
   "Backup semanal de mensagens",
   "2 agentes de IA",

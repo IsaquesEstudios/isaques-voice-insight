@@ -3,6 +3,8 @@ import { planejarConexoes, resumoContasPlano } from "./instagram-contas";
 import { LIMITE_INSTAGRAM } from "./planos";
 let userId = "owner-a";
 let rows = [];
+let limite = 1;
+mock.module("@/lib/contas-extras.server", () => ({ limitesContasDoDono: async () => ({ instagram: limite, whatsapp: 1 }) }));
 mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   let validate = (x) => x;
   const chain = { middleware: () => chain, inputValidator: (fn) => { validate = fn; return chain; },
@@ -36,7 +38,7 @@ const oldId = process.env["META_APP_ID"];
 const oldSecret = process.env["META_APP_SECRET"];
 const pagina = (n) => ({ id: `page-${n}`, name: `Profile ${n}`, access_token: `page-token-${n}`, instagram_business_account: { id: `ig-${n}`, username: `profile${n}` } });
 const meta = (paginas) => { globalThis.fetch = mock(async (url) => Response.json(String(url).includes("/oauth/") ? { access_token: "long-token" } : { data: paginas })); };
-beforeEach(() => { rows = []; userId = "owner-a"; process.env["META_APP_ID"] = "test-id"; process.env["META_APP_SECRET"] = "test-secret"; });
+beforeEach(() => { rows = []; limite = 1; userId = "owner-a"; process.env["META_APP_ID"] = "test-id"; process.env["META_APP_SECRET"] = "test-secret"; });
 afterEach(() => {
   globalThis.fetch = originalFetch;
   if (oldId === undefined) delete process.env["META_APP_ID"]; else process.env["META_APP_ID"] = oldId;
@@ -87,4 +89,13 @@ test("com limite maior, novas contas entram até completar as vagas", () => {
   expect(planejarConexoes(["a"], ["a", "b", "c", "b"], 2)).toEqual({ atualizar: ["a"], adicionar: ["b"], foraDoPlano: 1 });
   expect(planejarConexoes([], ["a"], 1)).toEqual({ atualizar: [], adicionar: ["a"], foraDoPlano: 0 });
   expect(resumoContasPlano(1, 1)).toBe("1 de 1 conta do Instagram incluída no seu plano.");
+});
+test("Instagram permite duas contas após contratar um adicional e recusa a terceira", async () => {
+  limite = 2;
+  meta([pagina(1), pagina(2)]);
+  await conectarInstagram({ data: { accessToken: "short-token" } });
+  expect(rows.map((r) => r.ig_id)).toEqual(["ig-1", "ig-2"]);
+  expect((await statusConexaoInstagram()).limite).toBe(2);
+  meta([pagina(3)]);
+  await expect(conectarInstagram({ data: { accessToken: "short-token" } })).rejects.toThrow("2 contas");
 });

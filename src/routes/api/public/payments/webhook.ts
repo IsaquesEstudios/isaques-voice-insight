@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { type StripeEnv, verifyWebhook } from "@/lib/stripe.server";
+import { PLANO_PADRAO } from "@/lib/planos";
 
 async function db() {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -11,7 +12,7 @@ function toIso(seconds?: number | null) {
 }
 
 function campos(subscription: any) {
-  const item = subscription.items?.data?.[0];
+  const item = subscription.items?.data?.find((i: { price?: { lookup_key?: string } }) => i.price?.lookup_key === PLANO_PADRAO) ?? subscription.items?.data?.[0];
   const priceId =
     item?.price?.lookup_key || item?.price?.metadata?.lovable_external_id || item?.price?.id;
   const periodStart = item?.current_period_start ?? subscription.current_period_start;

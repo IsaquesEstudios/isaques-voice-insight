@@ -14,6 +14,8 @@ import { createPortalSession, getMinhaAssinatura } from "@/lib/payments.function
 import { getStripeEnvironment } from "@/lib/stripe";
 import { ListaRecursosPlano } from "@/components/plano-boas-vindas";
 import { PLANO_PADRAO, nomePlano, valorPlano } from "@/lib/planos";
+import { ContaExtraButton } from "@/components/conta-extra-button";
+import { moedaExtra } from "@/lib/contas-extras";
 
 function ambiente() {
   try {
@@ -35,7 +37,7 @@ export function FaturamentoSection() {
 
   const assinatura = useQuery({
     queryKey: ["minha-assinatura", env],
-    queryFn: () => assinaturaFn({ data: { environment: env! } }),
+    queryFn: () => { if (!env) throw new Error("Pagamentos indisponíveis."); return assinaturaFn({ data: { environment: env } }); },
     enabled: !!env,
     staleTime: 0,
     // Após o pagamento, o Stripe avisa o servidor em alguns segundos: consulta até liberar.
@@ -71,7 +73,7 @@ export function FaturamentoSection() {
           <div>
             <p className="text-sm font-medium">{nomePlano(PLANO_PADRAO)}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {valorPlano(PLANO_PADRAO).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês
+              {assinatura.data?.avisoExtras ? "Valor mensal indisponível no momento" : `${assinatura.data?.mensalCentavos != null ? moedaExtra(assinatura.data.mensalCentavos) : valorPlano(PLANO_PADRAO).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês`}
               {ativa && assinatura.data?.currentPeriodEnd
                 ? ` · ${assinatura.data.cancelAtPeriodEnd ? "termina" : "renova"} em ${new Date(assinatura.data.currentPeriodEnd).toLocaleDateString("pt-BR")}`
                 : ""}
@@ -88,6 +90,13 @@ export function FaturamentoSection() {
           )}
         </div>
         <ListaRecursosPlano />
+        {ativa ? <section className="contas-extras-cobranca" aria-label="Contas adicionais">
+          <h3>Contas adicionais</h3>
+          {assinatura.data?.avisoExtras ? <p role="status">{assinatura.data.avisoExtras}</p> : null}
+          <div className="contas-extras-canal"><div><p>WhatsApp</p><p>{assinatura.data?.extrasWhatsapp != null ? `${assinatura.data.extrasWhatsapp} adicional(is) contratado(s) · ` : ""}+R$ 50/mês por conta extra</p></div><ContaExtraButton canal="whatsapp" /></div>
+          <div className="contas-extras-canal"><div><p>Direct Instagram</p><p>{assinatura.data?.extrasInstagram != null ? `${assinatura.data.extrasInstagram} adicional(is) contratado(s) · ` : ""}+R$ 50/mês por conta extra</p></div><ContaExtraButton canal="instagram" /></div>
+          <p>Desconectar contas não cancela os adicionais. Consulte sua fatura e gerencie alterações em Gerenciar assinatura.</p>
+        </section> : null}
         {checkout && !ativa ? createPortal(
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"

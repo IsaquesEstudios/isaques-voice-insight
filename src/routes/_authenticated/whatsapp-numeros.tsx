@@ -46,6 +46,8 @@ import {
 } from "@/lib/whatsapp.functions";
 import { PerfilWhatsappDialog } from "@/components/whatsapp/perfil-whatsapp-dialog";
 import { bindWhatsappNumberAgent, listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
+import { ContaExtraButton } from "@/components/conta-extra-button";
+import { consultarLimitesContas } from "@/lib/contas-extras.functions";
 
 export const Route = createFileRoute("/_authenticated/whatsapp-numeros")({
   head: () => ({
@@ -138,6 +140,8 @@ function WhatsappNumerosPage() {
   const [perfilNumero, setPerfilNumero] = useState<{ id: string; titulo: string } | null>(null);
   const queryClient = useQueryClient();
   const carregarConfig = useServerFn(obterConfigWhatsapp);
+  const limitesFn = useServerFn(consultarLimitesContas);
+  const limites = useQuery({ queryKey: ["contas-limites"], queryFn: () => limitesFn(), staleTime: 30_000 });
   const carregarNumeros = useServerFn(listarNumerosWhatsapp);
   const conectar = useServerFn(conectarWhatsapp);
   const remover = useServerFn(removerNumeroWhatsapp);
@@ -432,14 +436,14 @@ function WhatsappNumerosPage() {
             </p>
           </div>
           <div className="shrink-0">
-            <Button onClick={() => setCadastroAberto(true)} disabled={ocupado}>
+            {lista.length >= (limites.data?.whatsapp ?? 1) ? <ContaExtraButton canal="whatsapp" onContratada={() => setCadastroAberto(true)}>Conectar WhatsApp (+R$ 50/mês)</ContaExtraButton> : <Button onClick={() => setCadastroAberto(true)} disabled={ocupado || limites.isPending || numeros.isPending}>
               {ocupado ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Plus className="mr-2 h-4 w-4" />
               )}
               Conectar WhatsApp
-            </Button>
+            </Button>}
           </div>
         </div>
         </RedesSociaisFaixa>

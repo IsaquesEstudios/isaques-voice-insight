@@ -8,6 +8,7 @@ import { obterConfigWhatsapp } from "@/lib/whatsapp.functions";
 import { conectarInstagram, statusConexaoInstagram, desconectarInstagram } from "@/lib/instagram.functions";
 import { resumoContasPlano } from "@/lib/instagram-contas";
 import "@/lib/instagram-conexao.css";
+import { ContaExtraButton } from "@/components/conta-extra-button";
 
 export type ConexaoInstagram = { pageId: string; igId: string; username: string };
 const CHAVE = "omniasyn_instagram";
@@ -128,7 +129,7 @@ export function BarraConexaoInstagram({ ig }: { ig: ReturnType<typeof useInstagr
       </div>
       {ig.conexao ? (
         <div className="instagram-conexao-acoes">
-          {ig.podeAdicionar ? <Button variant="outline" onClick={ig.conectar} disabled={ig.carregando}>Conectar outra conta</Button> : null}
+          {ig.podeAdicionar ? <Button variant="outline" onClick={ig.conectar} disabled={ig.carregando}>Conectar outra conta</Button> : <ContaExtraButton canal="instagram">Conectar outra conta (+R$ 50/mês)</ContaExtraButton>}
           <Button variant="outline" onClick={ig.desconectar} disabled={ig.carregando}>Desconectar</Button>
         </div>
       ) : (

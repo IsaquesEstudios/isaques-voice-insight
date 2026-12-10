@@ -391,6 +391,12 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
       }
     }
 
+    const { limitesContasDoDono } = await import("./contas-extras.server");
+    const { selecionarContasPermitidas } = await import("./contas-extras");
+    const limite = (await limitesContasDoDono(context.userId)).whatsapp;
+    const existentes = await supabaseAdmin.from("whatsapp_numeros").select("phone_number_id").eq("user_id", context.userId);
+    if (existentes.error) throw new Error("Não foi possível verificar os números já conectados.");
+    const ids = new Set((existentes.data ?? []).map((n) => String(n.phone_number_id)));
     let total = 0;
     for (const [wabaId, token] of pares) {
       const res = await fetch(
@@ -409,7 +415,8 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
         error?: { message?: string };
       };
       if (!res.ok) continue;
-      const lista = json.data ?? [];
+      const permitidos = new Set(selecionarContasPermitidas([...ids], (json.data ?? []).map((n) => n.id), limite));
+      const lista = (json.data ?? []).filter((n) => permitidos.has(n.id));
       if (lista.length === 0) continue;
 
       await supabaseAdmin.from("whatsapp_accounts").upsert(
@@ -433,6 +440,7 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
         { onConflict: "phone_number_id" }
       );
       if (error) throw new Error(error.message);
+      lista.forEach((n) => ids.add(n.id));
       total += lista.length;
     }
 
@@ -754,6 +762,16 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
       };
     }
 
+    const { limitesContasDoDono } = await import("./contas-extras.server");
+    const { selecionarContasPermitidas } = await import("./contas-extras");
+    const limite = (await limitesContasDoDono(context.userId)).whatsapp;
+    const existentes = await supabaseAdmin.from("whatsapp_numeros").select("phone_number_id").eq("user_id", context.userId);
+    if (existentes.error) throw new Error("Não foi possível verificar os números já conectados.");
+    const permitidos = new Set(selecionarContasPermitidas((existentes.data ?? []).map((n) => String(n.phone_number_id)), lista.map((n) => n.id), limite));
+    const excedeu = lista.some((n) => !permitidos.has(n.id));
+    lista = lista.filter((n) => permitidos.has(n.id));
+    if (!lista.length) throw new Error(`Seu plano permite ${limite} número(s) de WhatsApp. Contrate uma conta extra por R$ 50/mês antes de conectar outro número.`);
+
     const { error } = await supabaseAdmin.from("whatsapp_numeros").upsert(
       lista.map((n) => ({
         user_id: context.userId,
@@ -779,7 +797,7 @@ export const conectarWhatsapp = createServerFn({ method: "POST" })
       }
     }));
 
-    let aviso: string | null = null;
+    let aviso: string | null = excedeu ? "Alguns números não foram conectados porque ultrapassam as vagas contratadas. Cada número adicional custa R$ 50/mês." : null;
     if (data.nome) {
       const escolhido = lista.find((n) => n.id === data.phoneNumberId) ?? (lista.length === 1 ? lista[0] : undefined);
       if (escolhido) {
@@ -866,6 +884,13 @@ export const cadastrarNumeroWhatsapp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const token = await tokenDaConta(context.userId, data.wabaId);
 
+    const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
+    const { limitesContasDoDono } = await import("./contas-extras.server");
+    const limite = (await limitesContasDoDono(context.userId)).whatsapp;
+    const existentes = await supabaseAdmin.from("whatsapp_numeros").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+    if (existentes.error) throw new Error("Não foi possível verificar os números já conectados.");
+    if ((existentes.count ?? 0) >= limite) throw new Error("Contrate uma conta extra por R$ 50/mês antes de cadastrar outro número.");
+
     const criarRes = await fetch(`${GRAPH}/${data.wabaId}/phone_numbers`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -881,7 +906,6 @@ export const cadastrarNumeroWhatsapp = createServerFn({ method: "POST" })
     }
     const phoneNumberId = criarJson.id;
 
-    const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
     await supabaseAdmin.from("whatsapp_numeros").upsert(
       {
         user_id: context.userId,
