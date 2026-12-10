@@ -38,7 +38,6 @@ import {
   Layers3,
   Share2,
   Rocket,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -53,7 +52,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -62,7 +60,7 @@ import { Button } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { cn } from "@/lib/utils";
-import { alternarGrupo, grupoDaRota, itemEstaAtivo } from "@/components/app-sidebar-navigation";
+import { itemEstaAtivo } from "@/components/app-sidebar-navigation";
 
 type NavItem = {
   title: string;
@@ -321,60 +319,6 @@ function AvisosItem({ item, avisos }: { item: NavItem; avisos: AvisosNavegacao }
   );
 }
 
-function AvisosGrupo({
-  group,
-  avisos,
-  aberto,
-  compacto,
-}: {
-  group: NavGroup;
-  avisos: AvisosNavegacao;
-  aberto: boolean;
-  compacto: boolean;
-}) {
-  if (aberto && !compacto) return null;
-  const avisoAmarelo = group.items.some(
-    (item) =>
-      (item.url === "/whatsapp" && avisos.conversasPendentes > 0) ||
-      (item.url === "/instagram-direct" && avisos.naoLidasInstagram) ||
-      (item.url === "/chaves-api" && avisos.integracaoPendente),
-  );
-  const novos = group.items.some((item) => item.url === "/agenda") ? avisos.agenda.novos : 0;
-  const hoje = group.items.some((item) => item.url === "/agenda") ? avisos.agenda.hoje : 0;
-  if (!avisoAmarelo && novos === 0 && hoje === 0) return null;
-
-  return (
-    <span
-      className={cn("flex shrink-0 items-center gap-1", compacto && "absolute -right-1 -top-1")}
-    >
-      {novos > 0 ? (
-        <span
-          title="Novos agendamentos"
-          className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
-        >
-          {novos > 99 ? "99+" : novos}
-        </span>
-      ) : null}
-      {hoje > 0 ? (
-        <span
-          title="Reuniões hoje"
-          className="flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-xs font-semibold text-warning-foreground"
-        >
-          {hoje}
-        </span>
-      ) : null}
-      {avisoAmarelo ? (
-        <span
-          role="img"
-          aria-label="Há avisos nesta seção"
-          title="Há avisos nesta seção"
-          className="h-2.5 w-2.5 rounded-full bg-warning"
-        />
-      ) : null}
-    </span>
-  );
-}
-
 function ItemMenu({
   item,
   pathname,
@@ -435,13 +379,7 @@ export function AppSidebar() {
     }))
     .filter((group) => group.items.length > 0);
   const avisos = { conversasPendentes, naoLidasInstagram, integracaoPendente, agenda };
-  const grupoAtual = grupoDaRota(visiveis, pathname);
-  const [grupoAberto, setGrupoAberto] = useState<string | null>(grupoAtual);
   const compacto = !isMobile && !open;
-
-  useEffect(() => {
-    setGrupoAberto(grupoAtual);
-  }, [grupoAtual]);
 
   const aoNavegar = () => {
     if (isMobile) setOpenMobile(false);
@@ -498,74 +436,31 @@ export function AppSidebar() {
           </SidebarGroup>
         ) : null}
 
-        {visiveis.map((group, index) => {
-          const aberto = grupoAberto === group.label;
-          const ativo = grupoAtual === group.label;
-          const contentId = `sidebar-group-${index}`;
-          return (
-            <Fragment key={group.label}>
-              <SidebarSeparator className="mx-3 my-1 w-auto" />
-              {compacto ? (
-                <SidebarGroup className="py-(--space-1)">
-                  <SidebarMenu>
-                    {group.items.map((item) => (
-                      <ItemMenu
-                        key={item.url}
-                        item={item}
-                        pathname={pathname}
-                        avisos={avisos}
-                        onNavigate={aoNavegar}
-                      />
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroup>
-              ) : (
-                <SidebarGroup>
-                  <SidebarMenu>
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        onClick={() => setGrupoAberto((atual) => alternarGrupo(atual, group.label))}
-                        aria-expanded={aberto}
-                        aria-controls={contentId}
-                        className={cn("text-sidebar-foreground/80", ativo && "text-primary")}
-                      >
-                        <group.icon className={cn("h-4 w-4", ativo && "icone-neon")} />
-                        <span className="flex-1 truncate">{group.label}</span>
-                        <AvisosGrupo
-                          group={group}
-                          avisos={avisos}
-                          aberto={aberto}
-                          compacto={false}
-                        />
-                        <ChevronDown
-                          className={cn(
-                            "ml-1 h-4 w-4 transition-transform",
-                            aberto && "rotate-180",
-                          )}
-                        />
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  </SidebarMenu>
-                  {aberto ? (
-                    <SidebarGroupContent id={contentId} role="region" aria-label={group.label}>
-                      <SidebarMenuSub>
-                        {group.items.map((item) => (
-                          <ItemMenu
-                            key={item.url}
-                            item={item}
-                            pathname={pathname}
-                            avisos={avisos}
-                            onNavigate={aoNavegar}
-                          />
-                        ))}
-                      </SidebarMenuSub>
-                    </SidebarGroupContent>
-                  ) : null}
-                </SidebarGroup>
-              )}
-            </Fragment>
-          );
-        })}
+        {visiveis.map((group) => (
+          <Fragment key={group.label}>
+            <SidebarSeparator className="mx-3 my-1 w-auto" />
+            <SidebarGroup className="py-(--space-1)">
+              {!compacto ? (
+                <h2 className="px-(--space-2) py-(--space-1) text-xs text-muted-foreground">
+                  {group.label}
+                </h2>
+              ) : null}
+              <SidebarGroupContent role="region" aria-label={group.label}>
+                <SidebarMenu>
+                  {group.items.map((item) => (
+                    <ItemMenu
+                      key={item.url}
+                      item={item}
+                      pathname={pathname}
+                      avisos={avisos}
+                      onNavigate={aoNavegar}
+                    />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </Fragment>
+        ))}
       </SidebarContent>
 
       <SidebarFooter className="mt-auto border-t border-sidebar-border">
