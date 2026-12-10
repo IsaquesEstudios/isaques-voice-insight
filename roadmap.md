@@ -137,3 +137,10 @@
 - [x] Botão Finalizar no Direct com confirmação, aviso ao cliente e IA religada para a próxima mensagem.
 - [x] Botão verde com bolinha e número separados para WhatsApp e Instagram, e ícone do canal em cada contato.
 - [ ] Conferir o encerramento em uma conversa real do Instagram — precisa de conta conectada e contato dentro do prazo de resposta da Meta.
+
+## Equipe — convite e nome nas mensagens
+- [x] Botões de envio por WhatsApp e por e-mail com a mesma cor no convite.
+- [x] E-mail de convite mostra o e-mail cadastrado e o link para salvar a senha.
+- [x] Opção "Nome no topo das mensagens" no cadastro do colaborador, ativa por padrão.
+- [ ] Permitir desligar o nome de um colaborador — aplicar docs/migrations/20261210_equipe_assinar_nome.sql no banco externo.
+- [ ] Nome no começo da conversa que não aparece — aguardando o usuário dizer em qual tela/canal.

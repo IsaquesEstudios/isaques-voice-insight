@@ -13,6 +13,7 @@ export type MembroEquipe = {
   telefone: string | null;
   permissoes: string[];
   ativo: boolean;
+  assinar_nome: boolean;
   tem_acesso: boolean;
   aguardando_ativacao: boolean;
   avaliacao_media: number | null;
@@ -45,11 +46,11 @@ export const listarEquipe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     exigirAdmin(context);
-    const { data, error } = await (await db())
-      .from("equipe_membros")
-      .select("id, nome, funcao, email, telefone, permissoes, ativo, member_user_id, created_at")
-      .eq("owner_id", context.userId)
-      .order("created_at", { ascending: true });
+    const campos = "id, nome, funcao, email, telefone, permissoes, ativo, member_user_id, created_at";
+    const consultar = async (c: string) => (await db()).from("equipe_membros").select(c).eq("owner_id", context.userId).order("created_at", { ascending: true });
+    let { data, error } = await consultar(`${campos}, assinar_nome`);
+    // Coluna da opção de nome ainda não criada: lista sem ela (vale como ativa).
+    if (error && /assinar_nome/.test(error.message ?? "")) ({ data, error } = await consultar(campos));
     if (error) {
       if (/equipe_membros/.test(error.message)) return { pendenteSql: true as const, itens: [] as MembroEquipe[] };
       throw new Error(error.message);
@@ -81,6 +82,7 @@ export const listarEquipe = createServerFn({ method: "GET" })
         return {
           ...m,
           permissoes: normalizarPermissoes(m.permissoes ?? []),
+          assinar_nome: m.assinar_nome !== false,
           tem_acesso: Boolean(member_user_id),
           aguardando_ativacao: pendentes.has(m.id),
           avaliacao_media: a ? Math.round((a.s / a.n) * 10) / 10 : null,
@@ -99,6 +101,7 @@ const membroSchema = z.object({
   telefone: contatoEquipeSchema.shape.telefone,
   permissoes: z.array(z.string().max(60)).max(50).transform(normalizarPermissoes),
   ativo: z.boolean().default(true),
+  assinarNome: z.boolean().default(true),
 });
 
 export const salvarMembroEquipe = createServerFn({ method: "POST" })
@@ -143,9 +146,18 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
       ativo: data.ativo,
       member_user_id: memberUserId,
     };
-    const { error } = data.id
-      ? await banco.from("equipe_membros").update(registro).eq("id", data.id).eq("owner_id", context.userId)
-      : await banco.from("equipe_membros").insert(registro);
+    const gravar = (r: Record<string, unknown>) => data.id
+      ? banco.from("equipe_membros").update(r).eq("id", data.id).eq("owner_id", context.userId)
+      : banco.from("equipe_membros").insert(r);
+    let { error } = await gravar({ ...registro, assinar_nome: data.assinarNome });
+    if (error && /assinar_nome/.test(error.message ?? "")) {
+      // Sem a coluna, o nome no topo já vale como ativo; só desligar exige a atualização do banco.
+      if (!data.assinarNome) {
+        if (convite) await banco.auth.admin.deleteUser(memberUserId);
+        throw new Error("Para desligar o nome no topo das mensagens, rode no banco externo o SQL docs/migrations/20261210_equipe_assinar_nome.sql.");
+      }
+      ({ error } = await gravar(registro));
+    }
     if (error) {
       if (convite) await banco.auth.admin.deleteUser(memberUserId);
       throw new Error(`Não foi possível salvar: ${error.message}`);
@@ -212,7 +224,7 @@ export const gerarConviteEquipe = createServerFn({ method: "POST" })
     if (data.enviarEmail) {
       const { sendTemplateEmail } = await import("./email-templates/send-email");
       // Never log the error payload: it may echo the secret activation URL.
-      const r = await sendTemplateEmail("convite-equipe", contato.email, { templateData: { nome: membro.nome, link } })
+      const r = await sendTemplateEmail("convite-equipe", contato.email, { templateData: { nome: membro.nome, email: contato.email, link } })
         .catch(() => { throw new Error("Não foi possível enviar o e-mail agora. Tente novamente em instantes ou copie o link."); });
       enviadoEmail = r.sent ? "enviado" : "bloqueado";
     }

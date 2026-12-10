@@ -41,10 +41,11 @@ type Form = {
   permissoes: string[];
   secoes: string[];
   ativo: boolean;
+  assinarNome: boolean;
   temAcesso: boolean;
 };
 
-const vazio: Form = { id: null, nome: "", funcao: "", email: "", telefone: "", permissoes: ["whatsapp.conversas"], secoes: ["whatsapp"], ativo: true, temAcesso: false };
+const vazio: Form = { id: null, nome: "", funcao: "", email: "", telefone: "", permissoes: ["whatsapp.conversas"], secoes: ["whatsapp"], ativo: true, assinarNome: true, temAcesso: false };
 
 function mascaraTelefone(v: string) {
   const d = v.replace(/\D/g, "").slice(0, 13);
@@ -92,6 +93,7 @@ function EquipePage() {
           telefone: f.telefone,
           permissoes: f.permissoes,
           ativo: f.ativo,
+          assinarNome: f.assinarNome,
         },
       }),
     onSuccess: (r) => {
@@ -112,7 +114,7 @@ function EquipePage() {
   });
 
   const editar = (m: MembroEquipe) =>
-    setForm({ id: m.id, nome: m.nome, funcao: m.funcao, email: m.email ?? "", telefone: m.telefone ? mascaraTelefone(m.telefone) : "", permissoes: m.permissoes, secoes: SECOES_EQUIPE.filter((sec) => sec.paginas.some((pg) => m.permissoes.includes(pg.id))).map((sec) => sec.id), ativo: m.ativo, temAcesso: m.tem_acesso });
+    setForm({ id: m.id, nome: m.nome, funcao: m.funcao, email: m.email ?? "", telefone: m.telefone ? mascaraTelefone(m.telefone) : "", permissoes: m.permissoes, secoes: SECOES_EQUIPE.filter((sec) => sec.paginas.some((pg) => m.permissoes.includes(pg.id))).map((sec) => sec.id), ativo: m.ativo, assinarNome: m.assinar_nome, temAcesso: m.tem_acesso });
 
   return (
     <DashboardShell>
@@ -250,6 +252,13 @@ function EquipePage() {
                 </div>
               </div>
               ) : null}
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-border/60 p-3 text-sm">
+                <span>
+                  Nome no topo das mensagens
+                  <span className="block text-xs text-muted-foreground">O cliente vê o nome e a função do colaborador no começo de cada mensagem enviada pelo painel.</span>
+                </span>
+                <Switch checked={form.assinarNome} onCheckedChange={(v) => setForm({ ...form, assinarNome: v })} />
+              </label>
               {form.id ? (
                 <label className="flex items-center justify-between rounded-lg border border-border/60 p-3 text-sm">
                   Acesso ativo
@@ -302,7 +311,7 @@ function EquipePage() {
                 <h3 className="equipe-convite-titulo"><Mail aria-hidden="true" />E-mail</h3>
                 <p className="equipe-convite-aviso">Enviar dados para finalizar registro pelo e-mail{acesso ? ` (${acesso.email})` : ""}.</p>
                 <p className="equipe-convite-aviso">O colaborador recebe um e-mail da Omniasyn com o botão para criar a senha.</p>
-                <Button className="equipe-convite-acao" variant="outline" aria-label="Realizar envio por e-mail" disabled={!acesso || gerarM.isPending} onClick={() => acesso && gerarM.mutate({ id: acesso.id, email: true })}>
+                <Button className="equipe-convite-acao" aria-label="Realizar envio por e-mail" disabled={!acesso || gerarM.isPending} onClick={() => acesso && gerarM.mutate({ id: acesso.id, email: true })}>
                   {gerarM.isPending ? <Loader2 className="animate-spin" /> : null}Realizar envio
                 </Button>
               </EnvioCard>

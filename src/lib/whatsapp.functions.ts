@@ -1321,21 +1321,25 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
     }
 
     // Assinatura em negrito: nome da conta (dono) ou "Nome - função" (colaborador).
-    let assinatura = "";
+    const { assinaturaMensagem } = await import("./assinatura-mensagem");
+    let nomeConta = "";
+    let assinar = true;
     if (context.isPrincipal) {
       const { data: perfil } = await context.supabase
         .from("profiles")
         .select("full_name, company")
         .eq("id", context.authUserId)
         .maybeSingle();
-      assinatura = (perfil?.full_name || perfil?.company || "").trim();
-    } else if (context.memberName) {
-      assinatura = context.memberRole ? `${context.memberName} - ${context.memberRole}` : context.memberName;
+      nomeConta = perfil?.full_name || perfil?.company || "";
+    } else {
+      // Opção do colaborador; se a coluna ainda não existir, vale o padrão (ativo).
+      const { supabaseAdmin: bancoEquipe } = await import("@/integrations/supabase/admin.server");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const opcao = await (bancoEquipe as any).from("equipe_membros").select("assinar_nome").eq("member_user_id", context.authUserId).maybeSingle();
+      assinar = opcao.error ? true : (opcao.data as { assinar_nome?: boolean | null } | null)?.assinar_nome !== false;
     }
-    assinatura = assinatura
-      .toLocaleLowerCase("pt-BR")
-      .replace(/(^|[\s\-(])(\p{L})/gu, (_m, p, l: string) => p + l.toLocaleUpperCase("pt-BR"));
-    const corpo = assinatura ? `*${assinatura.replace(/\*/g, "")}*\n\n${data.texto}` : data.texto;
+    const assinatura = assinaturaMensagem({ principal: context.isPrincipal, nomeConta, membroNome: context.memberName, membroFuncao: context.memberRole, assinar });
+    const corpo = assinatura ? `*${assinatura}*\n\n${data.texto}` : data.texto;
 
     const envioRes = await fetch(`${GRAPH}/${conversa.phone_number_id}/messages`, {
       method: "POST",
