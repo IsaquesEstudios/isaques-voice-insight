@@ -1182,7 +1182,7 @@ function WhatsappPage() {
             <CardContent className="flex h-[calc(100dvh-12.5rem)] min-h-[360px] flex-col gap-3 p-3">
               <div className="whatsapp-filtros" role="group" aria-label="Filtro de conversas">
                 {(["todos", "ia", "pendente"] as const).map((filtro) => (
-                  <ActionButton key={filtro} size="sm" variant={filtroConversa === filtro ? "primary" : "outline"}
+                  <ActionButton key={filtro} size="sm" variant="outline"
                     aria-pressed={filtroConversa === filtro} onClick={() => setFiltroConversa(filtro)}>
                     {filtro === "todos" ? "Todos" : filtro === "ia" ? "IA" : "Responder"}
                   </ActionButton>
