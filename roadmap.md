@@ -143,4 +143,5 @@
 - [x] E-mail de convite mostra o e-mail cadastrado e o link para salvar a senha.
 - [x] Opção "Nome no topo das mensagens" no cadastro do colaborador, ativa por padrão.
 - [ ] Permitir desligar o nome de um colaborador — aplicar docs/migrations/20261210_equipe_assinar_nome.sql no banco externo.
-- [ ] Nome no começo da conversa que não aparece — aguardando o usuário dizer em qual tela/canal.
+- [x] Nome no começo das mensagens também no Instagram: respostas da IA (opção do assistente) e da equipe (opção do cadastro).
+- [ ] Conferir o nome em uma conversa real do Instagram — precisa de conta conectada e contato dentro do prazo de resposta da Meta.

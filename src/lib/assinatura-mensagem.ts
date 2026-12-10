@@ -15,3 +15,10 @@ export function assinaturaMensagem(e: {
     .toLocaleLowerCase("pt-BR")
     .replace(/(^|[\s\-(])(\p{L})/gu, (_m, p: string, l: string) => p + l.toLocaleUpperCase("pt-BR"));
 }
+
+/** Instagram não tem negrito: o nome vai sozinho na primeira linha, e some se estourar o limite de caracteres da Meta. */
+export function comNomeNoTopoDirect(nome: string | null | undefined, texto: string, limite = 1000) {
+  const limpo = (nome ?? "").replace(/\*/g, "").trim();
+  const corpo = limpo ? `${limpo}\n\n${texto}` : texto;
+  return corpo.length <= limite ? corpo : texto;
+}

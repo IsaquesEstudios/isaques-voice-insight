@@ -9,6 +9,7 @@ import type { FalhaDirect } from "./instagram-direct-erros";
 import { notificarTransferenciaInstagram } from "./notificacoes-atendimento.server";
 import { historicoAposCorte } from "./instagram-direct-exclusao";
 import { pausaDirectAtiva } from "./instagram-direct-regras";
+import { comNomeNoTopoDirect } from "./assinatura-mensagem";
 
 import { descreverEventoDirect, descreverMensagemGraph, entradaAutomatizavel, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS,
   type EventoDirect, type MensagemGraphDirect } from "./instagram-eventos";
@@ -108,6 +109,9 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           }
           if (!resposta) { await finalizar("skipped"); continue; }
           if (resposta.length > 1000) { await finalizar("failed_length"); continue; }
+          // Nome do assistente no topo, quando a opção está ativa; coluna ausente ou erro seguem sem nome.
+          const assinar = await chatDb.from("whatsapp_ai_agents").select("name, assinar_nome").eq("user_id", userId).eq("id", conta.ia_agent_id).maybeSingle();
+          if (!assinar.error && assinar.data?.assinar_nome) resposta = comNomeNoTopoDirect(String(assinar.data.name ?? agente.data.name ?? ""), resposta);
           etapa = "failed_meta";
           const enviado = await graphDirect<{ message_id: string }>(`/${conta.page_id}/messages`, token, {
             recipient: { id: igsid }, messaging_type: "RESPONSE", message: { text: resposta },

@@ -18,6 +18,7 @@ mock.module("@/lib/instagram-conexao.server", () => ({
     return { pageId: reference.pageId, igId: reference.igId, username: "omniasyn", token: "server-token" };
   },
 }));
+mock.module("@/lib/assinatura-mensagem.server", () => ({ assinaturaDoRemetente: async () => "Ana - Vendas" }));
 mock.module("@/lib/instagram-direct.server", () => ({
   estadosDirect: async () => ({ config: { automatico: false }, manuais: new Set(), respostasIa: new Set(), finalizadas: new Map(), falhas: new Map() }),
 }));
@@ -76,5 +77,6 @@ test("envia resposta ao IGSID com messaging_type RESPONSE", async () => {
   await enviarDirectInstagram({ data: { ...conn, recipientId: "client-igsid", texto: " Olá " } });
   expect(body.recipient).toEqual({ id: "client-igsid" });
   expect(body.messaging_type).toBe("RESPONSE");
-  expect(body.message.text).toBe("Olá");
+  // O nome de quem responde pelo painel vai na primeira linha.
+  expect(body.message.text).toBe("Ana - Vendas\n\nOlá");
 });

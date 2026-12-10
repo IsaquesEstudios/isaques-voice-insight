@@ -173,12 +173,19 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
   .handler(async ({ data: entrada, context }) => {
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
     const data = { ...entrada, ...await obterCredencialInstagram(context.userId, entrada) };
+    // No Direct, o nome de quem responde vai na primeira linha (dono ou colaborador com a opção ativa).
+    let corpo = data.texto.trim();
+    if (data.recipientId && !data.commentId) {
+      const { assinaturaDoRemetente } = await import("./assinatura-mensagem.server");
+      const { comNomeNoTopoDirect } = await import("./assinatura-mensagem");
+      corpo = comNomeNoTopoDirect(await assinaturaDoRemetente(context).catch(() => ""), corpo);
+    }
     await graph(`/${data.pageId}/messages`, data.token, {
       method: "POST",
       body: {
         recipient: data.commentId ? { comment_id: data.commentId } : { id: data.recipientId },
         ...(data.commentId ? {} : { messaging_type: "RESPONSE" }),
-        message: { text: data.texto.trim() },
+        message: { text: corpo },
       },
     });
     if (data.recipientId) {
