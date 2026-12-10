@@ -1,5 +1,9 @@
 # Ajustes WhatsApp e atendimento
 
+## Menu — controle de expansão e espaço do conteúdo
+- [x] Restaurar o botão para expandir e recolher o menu compacto.
+- [x] Confirmar que o menu fixado aberto reajusta a página, sem cobrir o conteúdo; teste isolado mediu a largura antes, depois e ao recolher, sem erros. A conta externa real não foi acessada.
+
 ## Menu compacto e ajuda do atendimento
 - [x] Remover a seta de expansão do menu compacto, mantendo a abertura ao passar o mouse.
 - [x] Adicionar ajuda “?” ao lado do título da fila de atendimento, com explicação ao clicar.
