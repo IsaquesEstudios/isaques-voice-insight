@@ -17,17 +17,17 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 // Lembra se o menu lateral foi aberto, mesmo trocando de página.
 let menuAberto: boolean | null = null;
-const CHAVE_MENU = "omniasyn-menu-aberto";
+const CHAVE_MENU = "omniasyn-menu-expandido";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (l) => l.pathname });
   const protegido = pathname.startsWith("/whatsapp");
   const acesso = useMeuAcesso();
   const liberado = podeAcessar(pathname, acesso.data);
-  const [aberto, setAberto] = useState(menuAberto ?? false);
+  const [aberto, setAberto] = useState(menuAberto ?? true);
   useEffect(() => {
     if (menuAberto === null) {
-      menuAberto = localStorage.getItem(CHAVE_MENU) === "1";
+      menuAberto = localStorage.getItem(CHAVE_MENU) !== "0";
       setAberto(menuAberto);
     }
   }, []);

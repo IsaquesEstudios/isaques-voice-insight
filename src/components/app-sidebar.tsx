@@ -62,12 +62,7 @@ import { Button } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { cn } from "@/lib/utils";
-import {
-  alternarGrupo,
-  estadoVisualMenu,
-  grupoDaRota,
-  itemEstaAtivo,
-} from "@/components/app-sidebar-navigation";
+import { alternarGrupo, grupoDaRota, itemEstaAtivo } from "@/components/app-sidebar-navigation";
 
 type NavItem = {
   title: string;
@@ -416,9 +411,7 @@ function ItemMenu({
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
-  const { open, setOpen, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
-  const menuRef = useRef<HTMLDivElement>(null);
-  const bloquearExpansao = useRef(false);
+  const { open, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
   const acesso = useMeuAcesso();
   const conversasPendentes = useNaoLidasWhatsapp(
     !!acesso.data && podeAcessar("/whatsapp", acesso.data),
@@ -444,85 +437,27 @@ export function AppSidebar() {
   const avisos = { conversasPendentes, naoLidasInstagram, integracaoPendente, agenda };
   const grupoAtual = grupoDaRota(visiveis, pathname);
   const [grupoAberto, setGrupoAberto] = useState<string | null>(grupoAtual);
-  const [mouseNoMenu, setMouseNoMenu] = useState(false);
-  const [focoNoMenu, setFocoNoMenu] = useState(false);
-  const { compacto, sobreposto } = estadoVisualMenu(open, mouseNoMenu || focoNoMenu, isMobile);
+  const compacto = !isMobile && !open;
 
   useEffect(() => {
     setGrupoAberto(grupoAtual);
   }, [grupoAtual]);
 
-  useEffect(() => {
-    if (isMobile || compacto) return;
-    const aoClicarFora = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || menuRef.current?.contains(event.target)) return;
-      setMouseNoMenu(false);
-      setFocoNoMenu(false);
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", aoClicarFora);
-    return () => document.removeEventListener("pointerdown", aoClicarFora);
-  }, [compacto, isMobile, setOpen]);
-
   const aoNavegar = () => {
     if (isMobile) setOpenMobile(false);
   };
-  const alternarFixacao = () => {
-    bloquearExpansao.current = true;
-    setMouseNoMenu(false);
-    setFocoNoMenu(false);
+  const alternarMenu = () => {
     if (isMobile) setOpenMobile(false);
-    else if (!compacto) setOpen(false);
     else toggleSidebar();
   };
 
   return (
-    <Sidebar
-      ref={menuRef}
-      collapsible="icon"
-      expandedOverlay={sobreposto}
-      className="border-r border-sidebar-border"
-      onMouseEnter={() => {
-        if (!bloquearExpansao.current) setMouseNoMenu(true);
-      }}
-      onMouseLeave={() => {
-        bloquearExpansao.current = false;
-      }}
-      onFocus={(event) => {
-        if (!bloquearExpansao.current && event.target.matches(":focus-visible"))
-          setFocoNoMenu(true);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setFocoNoMenu(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          bloquearExpansao.current = true;
-          setMouseNoMenu(false);
-          setFocoNoMenu(false);
-          if (isMobile) setOpenMobile(false);
-          else setOpen(false);
-        }
-      }}
-    >
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarHeader className="border-b border-sidebar-border">
         {compacto ? (
           <SidebarMenu>
             <SidebarMenuItem className="flex justify-center py-(--space-2)">
               <BrandIcon />
-            </SidebarMenuItem>
-            <SidebarMenuItem className="flex justify-center">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={alternarFixacao}
-                aria-label="Expandir menu"
-                title="Expandir menu"
-                aria-pressed={false}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
             </SidebarMenuItem>
           </SidebarMenu>
         ) : (
@@ -531,17 +466,18 @@ export function AppSidebar() {
               <BrandLogo className="h-5" />
               <p className="mt-0.5 truncate text-xs text-muted-foreground">AI Voice</p>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={alternarFixacao}
-              aria-label={isMobile ? "Fechar menu" : "Recolher menu"}
-              title={isMobile ? "Fechar menu" : "Recolher menu"}
-              aria-pressed={!isMobile && open}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
+            {isMobile ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={alternarMenu}
+                aria-label="Fechar menu"
+                title="Fechar menu"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+            ) : null}
           </div>
         )}
       </SidebarHeader>
@@ -569,7 +505,7 @@ export function AppSidebar() {
           return (
             <Fragment key={group.label}>
               <SidebarSeparator className="mx-3 my-1 w-auto" />
-              {compacto || sobreposto ? (
+              {compacto ? (
                 <SidebarGroup className="py-(--space-1)">
                   <SidebarMenu>
                     {group.items.map((item) => (
@@ -634,6 +570,24 @@ export function AppSidebar() {
 
       <SidebarFooter className="mt-auto border-t border-sidebar-border">
         <SidebarMenu>
+          {isMobile ? null : (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={alternarMenu}
+                aria-label={compacto ? "Expandir menu" : "Recolher menu"}
+                title={compacto ? "Expandir menu" : "Recolher menu"}
+                aria-expanded={!compacto}
+                className="group-data-[collapsible=icon]:!size-(--control-sm) group-data-[collapsible=icon]:!p-(--space-2) group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:[&>svg]:!size-(--space-4)"
+              >
+                {compacto ? (
+                  <ChevronRight className="h-4 w-4" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" />
+                )}
+                <span className="group-data-[collapsible=icon]:hidden">Recolher menu</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {podeAcessar("/configuracoes", acesso.data) ? (
             <ItemMenu
               item={{ title: "Configurações", url: "/configuracoes", icon: Settings }}
