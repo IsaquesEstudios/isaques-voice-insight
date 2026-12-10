@@ -32,6 +32,11 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "instagram.configuracoes", nome: "Configurações do Instagram", paths: ["/instagram-configuracoes"] },
     ],
   },
+  { id: "facebook", nome: "Facebook", paginas: [
+    { id: "facebook.messenger", nome: "Messenger do Facebook", paths: ["/facebook-messenger"] },
+    { id: "facebook.metricas", nome: "Métricas do Facebook", paths: ["/facebook-metricas"] },
+    { id: "facebook.configuracoes", nome: "Configurações do Facebook", paths: ["/facebook-configuracoes"] },
+  ] },
   {
     id: "outros",
     nome: "Gestão",

@@ -33,7 +33,7 @@ export async function registrarReuniao(input: {
   inicio: Date;
   contatoNome: string | null;
   contato: string;
-  canal: "WhatsApp" | "Instagram";
+  canal: "WhatsApp" | "Instagram" | "Facebook";
   agenteNome: string | null;
   /** Identificador do contato no canal (número do WhatsApp ou ID do Instagram). */
   contatoId: string;
@@ -90,7 +90,7 @@ export function respostaResultado(r: ResultadoReuniao, resposta: string, inicio:
   return `Recebi sua confirmação para ${rotuloHorario(inicio)}. Nossa equipe vai confirmar o horário com você em instantes.`;
 }
 
-type TabelaControle = "whatsapp_ai_conversation_controls" | "instagram_direct_controles";
+type TabelaControle = "whatsapp_ai_conversation_controls" | "instagram_direct_controles" | "facebook_direct_controles";
 
 export async function lerProposta(tabela: TabelaControle, filtro: Record<string, string>) {
   let q = chatDb.from(tabela).select("reuniao_proposta, reuniao_proposta_em");
@@ -112,7 +112,7 @@ export async function salvarProposta(tabela: TabelaControle, chave: Record<strin
  * Próximas reuniões deste cliente: mesmo contato do canal, ou telefone/e-mail que ele informou na conversa.
  * Devolve lista vazia se a tabela ainda não existir.
  */
-export async function reunioesMarcadasDoCliente(input: { userId: string; canal: "WhatsApp" | "Instagram"; contatoId: string; telefone?: string | null; textosCliente: string[] }): Promise<Date[]> {
+export async function reunioesMarcadasDoCliente(input: { userId: string; canal: "WhatsApp" | "Instagram" | "Facebook"; contatoId: string; telefone?: string | null; textosCliente: string[] }): Promise<Date[]> {
   const { data, error } = await chatDb.from("reunioes_clientes").select("canal, contato, telefone, email, inicio")
     .eq("user_id", input.userId).gt("inicio", new Date().toISOString()).order("inicio").limit(500);
   if (error) return [];

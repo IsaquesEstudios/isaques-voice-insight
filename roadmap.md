@@ -163,3 +163,9 @@
 - [x] Conexão preparada para várias contas por usuário, com seletor no topo de Direct, Métricas e Configurações quando houver mais de uma.
 - [x] Plano de R$ 250 limitado a 1 conta do Instagram, com aviso ao tentar conectar outra.
 - [ ] Liberar mais de uma conta no banco — aplicar docs/migrations/20261210_instagram_varias_contas.sql no banco externo (necessário só quando o limite passar de 1).
+
+## Facebook Messenger
+- [x] Adicionar páginas, conexão, conversas, métricas e IA com isolamento por dono/Página.
+- [x] Testes de filtros, pausa, resposta, conclusão, transferência, duplicidade e permissões; chat e diálogo conferidos em computador/celular com dados locais, webhook inválido recusado.
+- [ ] Conferir resposta pela interface com Página real — sessão externa e autorização da Página indisponíveis.
+- [ ] Ativar tabelas externas e webhook da Meta — depende da configuração externa.

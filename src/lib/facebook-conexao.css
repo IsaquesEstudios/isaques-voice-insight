@@ -1,0 +1,10 @@
+.facebook-conexao { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.facebook-conexao-identidade { display: flex; align-items: center; gap: var(--space-3); }
+.facebook-conexao-icone { width: var(--space-5); height: var(--space-5); }
+.facebook-conexao-identidade > svg { color: var(--primary); }
+.facebook-conexao-titulo { font-weight: var(--weight-medium); color: var(--foreground); }
+.facebook-conexao-aviso { color: var(--warning); font-size: var(--text-sm); }
+.facebook-conexao-plano { color: var(--muted-foreground); font-size: var(--text-sm); }
+.facebook-conexao-acoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.facebook-conta-seletor { display: grid; gap: var(--space-2); min-width: 0; }
+.facebook-conta-rotulo { color: var(--foreground); font-size: var(--text-sm); font-weight: var(--weight-medium); }

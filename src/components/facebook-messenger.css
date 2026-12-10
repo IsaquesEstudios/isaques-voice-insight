@@ -1,0 +1,84 @@
+main:has(.facebook-direct-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.facebook-direct-page { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--space-4); }
+.facebook-direct-title { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-xl); font-weight: var(--weight-bold); }
+.facebook-direct-title svg { width: var(--space-6); height: var(--space-6); }
+.facebook-direct-chat { display: grid; grid-template-columns: calc(var(--space-10) * 8) minmax(0, 1fr); gap: var(--space-4); height: calc(100vh - var(--space-12) * 4 - var(--space-2)); min-height: calc(var(--space-12) * 7 + var(--space-6)); }
+.facebook-direct-list, .facebook-direct-message-pane { border-width: var(--border-width); border-style: solid; border-color: var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--card); }
+.facebook-direct-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: var(--space-3); gap: var(--space-3); }
+.facebook-direct-list-controls { display: grid; gap: var(--space-3); }
+.facebook-direct-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.facebook-direct-filters > button { width: 100%; min-width: 0; }
+.facebook-direct-filters > button[aria-pressed="true"] { color: var(--success); border-color: var(--success); background: transparent; }
+.facebook-direct-list-controls label { display: block; font-size: var(--text-xs); margin-bottom: var(--space-1); }
+.facebook-direct-contact-list { overflow-y: auto; min-height: 0; flex: 1; }
+.facebook-direct-list-item { margin-bottom: var(--space-1); position: relative; }
+/* Explicit contact-spacing alignment requested to match WhatsApp. */
+.facebook-direct-contact-button { width: 100%; height: auto; min-height: var(--control-lg); justify-content: flex-start; }
+.facebook-direct-person { display: flex; align-items: center; gap: var(--space-3); text-align: start; min-width: 0; }
+.facebook-direct-preview { display: block; width: 100%; min-width: 0; overflow: hidden; text-align: start; }
+.facebook-direct-preview > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.facebook-direct-contact-name { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--foreground); }
+.facebook-direct-contact-preview { font-size: var(--text-xs); }
+.facebook-direct-preview > .facebook-direct-contact-meta { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-xs); color: var(--muted-foreground); }
+.facebook-direct-contact-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.facebook-direct-contact-meta time { flex-shrink: 0; }
+.facebook-direct-contact-name svg { display: inline; width: var(--space-4); height: var(--space-4); margin-inline-end: var(--space-1); }
+.facebook-direct-context-menu { position: absolute; inset-inline: var(--space-2); top: 0; z-index: 1; background: var(--popover); border-color: var(--border); border-width: var(--border-width); border-style: solid; box-shadow: var(--shadow-sm); padding: var(--space-1); border-radius: var(--radius-sm); }
+.facebook-direct-message-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.facebook-direct-header { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border-bottom-width: var(--border-width); border-bottom-style: solid; border-bottom-color: var(--border); }
+.facebook-direct-header-person { display: flex; align-items: center; gap: var(--space-3); min-width: 0; text-align: start; }
+.facebook-direct-header-person strong, .facebook-direct-header-person small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.facebook-direct-header-person strong { font-weight: var(--weight-bold); }
+.facebook-direct-header-person small { font-size: var(--text-xs); }
+.facebook-direct-header-actions { display: flex; align-items: center; margin-inline-start: auto; gap: var(--space-2); }
+.facebook-direct-messages { flex: 1; height: 0; min-height: var(--control-lg); overflow-y: auto; padding: var(--space-4); }
+.facebook-direct-message { display: flex; margin-bottom: var(--space-3); }
+.facebook-direct-message--outgoing { justify-content: flex-end; }
+.facebook-direct-bubble { min-width: 0; max-width: min(100%, calc(var(--space-12) * 12)); padding-block: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-md); background: var(--muted); color: var(--foreground); overflow-wrap: anywhere; white-space: pre-wrap; }
+.facebook-direct-message--outgoing .facebook-direct-bubble { background: var(--primary); color: var(--primary-foreground); }
+.facebook-direct-time { text-align: end; font-size: var(--text-xs); }
+.facebook-direct-compose { display: flex; flex-shrink: 0; align-items: end; gap: var(--space-3); padding: var(--space-3); border-top-width: var(--border-width); border-top-style: solid; border-top-color: var(--border); }
+.facebook-direct-field { flex: 1; min-width: 0; }
+.facebook-direct-field label { display: block; margin-bottom: var(--space-1); font-size: var(--text-xs); color: var(--muted-foreground); }
+.facebook-direct-empty { display: grid; flex: 1; place-items: center; padding: var(--space-6); color: var(--muted-foreground); text-align: center; }
+.facebook-direct-alert { margin-bottom: var(--space-3); }
+.facebook-direct-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.facebook-direct-page.is-mobile .facebook-direct-chat { grid-template-columns: minmax(0, 1fr); }
+.facebook-direct-page.is-mobile .facebook-direct-list.is-hidden,
+.facebook-direct-page.is-mobile .facebook-direct-message-pane.is-hidden { display: none; }
+.facebook-direct-page.is-mobile .facebook-direct-header { padding: var(--space-2); gap: var(--space-1); flex-wrap: wrap; }
+.facebook-direct-page.is-mobile .facebook-direct-header-actions { margin-inline-start: auto; }
+.facebook-direct-dialog { background: var(--popover); color: var(--popover-foreground); border-width: var(--border-width); border-style: solid; border-color: var(--border); border-radius: var(--radius-md); padding: var(--space-6); width: calc(var(--space-12) * 9); max-width: 100%; max-height: 100vh; overflow-y: auto; }
+.facebook-direct-dialog.is-bottom { margin-block-start: auto; margin-block-end: var(--space-6); margin-inline: auto; }
+.facebook-direct-dialog::backdrop { background: var(--background); }
+.facebook-direct-dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-6); gap: var(--space-2); }
+.facebook-direct-dialog-heading h2 { font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.facebook-direct-settings { display: grid; gap: var(--space-5); }
+.facebook-direct-settings label { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+.facebook-direct-settings-field { display: grid; gap: var(--space-2); }
+.facebook-contact-panel { position: fixed; inset-block: 0; inset-inline-start: auto; inset-inline-end: 0; height: 100vh; margin: 0; border-radius: 0; }
+.facebook-contact-panel.is-mobile { inset-block-start: auto; inset-block-end: 0; width: 100%; height: auto; max-height: calc(100vh - var(--space-12)); border-start-start-radius: var(--radius-md); border-start-end-radius: var(--radius-md); }
+.facebook-contact-content { display: grid; gap: var(--space-5); overflow-wrap: anywhere; }
+.facebook-contact-identity { display: flex; align-items: center; gap: var(--space-3); }
+.facebook-contact-identity > div { flex: 1; min-width: 0; }
+.facebook-contact-identity h3 { font-weight: var(--weight-bold); }
+.facebook-contact-identity svg { display: inline; width: var(--space-4); height: var(--space-4); }
+.facebook-contact-panel a { color: var(--primary); }
+.facebook-contact-identity img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-full); }
+.facebook-contact-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.facebook-contact-bio { white-space: pre-wrap; }
+.facebook-contact-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--space-12), 1fr)); gap: var(--space-2); }
+.facebook-contact-panel.is-mobile .facebook-contact-metrics { grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-12) * 3), 1fr)); }
+.facebook-contact-metrics:empty, .facebook-contact-badges:empty { display: none; }
+.facebook-contact-content > a > svg { width: var(--space-4); height: var(--space-4); }
+.facebook-contact-open { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.facebook-contact-open svg { width: var(--space-4); height: var(--space-4); }
+.facebook-contact-metric { display: grid; gap: var(--space-1); text-align: center; }
+.facebook-contact-metric strong { font-size: var(--text-lg); }
+.facebook-contact-metric span { font-size: var(--text-xs); }
+.facebook-contact-loading { display: grid; gap: var(--space-4); }
+.facebook-contact-skeleton { height: var(--control-lg); background: var(--muted); border-radius: var(--radius-sm); }

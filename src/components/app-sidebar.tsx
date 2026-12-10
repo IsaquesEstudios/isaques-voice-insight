@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { contarNaoLidasPorNumero } from "@/lib/whatsapp-nao-lidas.functions";
 import { listarDirectInstagram } from "@/lib/instagram.functions";
+import { useNaoLidasFacebook } from "@/lib/facebook-nao-lidas";
 import { useInstagram } from "@/lib/instagram-conexao";
 import { INTERVALO_DIRECT_MS } from "@/lib/instagram-direct-erros";
 import {
@@ -34,6 +35,7 @@ import {
   CreditCard,
   Mail,
   Instagram,
+  Facebook,
   MessageSquare,
   Layers3,
   Share2,
@@ -78,6 +80,7 @@ type NavGroup = {
 type AvisosNavegacao = {
   conversasPendentes: number;
   naoLidasInstagram: boolean;
+  naoLidasFacebook: boolean;
   integracaoPendente: boolean;
   agenda: { novos: number; hoje: number };
 };
@@ -125,6 +128,7 @@ const groups: NavGroup[] = [
         icon: Instagram,
         activePaths: ["/instagram-direct", "/instagram-metricas", "/instagram-configuracoes"],
       },
+      { title: "Facebook", url: "/facebook-messenger", icon: Facebook, activePaths: ["/facebook-messenger", "/facebook-metricas", "/facebook-configuracoes"] },
     ],
   },
   {
@@ -275,11 +279,11 @@ function useAvisosAgenda(ativo: boolean) {
 }
 
 function AvisosItem({ item, avisos }: { item: NavItem; avisos: AvisosNavegacao }) {
-  const rede = item.url === "/whatsapp" ? "WhatsApp" : "Instagram";
+  const rede = item.url === "/whatsapp" ? "WhatsApp" : item.url === "/facebook-messenger" ? "Facebook" : "Instagram";
   return (
     <>
       {(item.url === "/whatsapp" && avisos.conversasPendentes > 0) ||
-      (item.url === "/instagram-direct" && avisos.naoLidasInstagram) ? (
+      (item.url === "/instagram-direct" && avisos.naoLidasInstagram) || (item.url === "/facebook-messenger" && avisos.naoLidasFacebook) ? (
         <span
           role="img"
           aria-label={`Mensagens não lidas no ${rede}`}
@@ -363,6 +367,7 @@ export function AppSidebar() {
   const naoLidasInstagram = useNaoLidasInstagram(
     !!acesso.data && podeAcessar("/instagram-direct", acesso.data),
   );
+  const naoLidasFacebook = useNaoLidasFacebook(!!acesso.data && podeAcessar("/facebook-messenger", acesso.data));
   const agenda = useAvisosAgenda(!!acesso.data && podeAcessar("/agenda", acesso.data));
   const geminiStatusFn = useServerFn(getGeminiCredentialStatus);
   const geminiStatus = useQuery({
@@ -378,7 +383,7 @@ export function AppSidebar() {
       items: group.items.filter((item) => podeAcessar(item.url, acesso.data)),
     }))
     .filter((group) => group.items.length > 0);
-  const avisos = { conversasPendentes, naoLidasInstagram, integracaoPendente, agenda };
+  const avisos = { conversasPendentes, naoLidasInstagram, naoLidasFacebook, integracaoPendente, agenda };
   const compacto = !isMobile && !open;
 
   const aoNavegar = () => {

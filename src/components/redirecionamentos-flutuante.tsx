@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CircleHelp, Headset, Instagram } from "lucide-react";
+import { CircleHelp, Headset, Instagram, Facebook } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import somNotificacao from "@/assets/notificacao.mp3.asset.json";
@@ -11,10 +11,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { abrirConversaPendente, abrirDirectPendente, EVENTO_ABRIR_CONVERSA, EVENTO_ABRIR_DIRECT } from "@/lib/abrir-conversa";
 import { listarRedirecionamentos } from "@/lib/whatsapp-ai.functions";
 import { contarPorCanal, resumoPorCanal } from "@/lib/redirecionamentos";
+import { listarFilaFacebook } from "@/lib/facebook-direct.functions";
+import { abrirFacebookPendente, EVENTO_ABRIR_FACEBOOK } from "@/lib/facebook-abrir";
 import { WhatsappIcon } from "@/components/whatsapp/whatsapp-navegacao";
 
 /** Botão flutuante com as conversas que a IA passou para atendimento humano. */
-export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }: { whatsapp?: boolean; instagram?: boolean }) {
+export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true, facebook = false }: { whatsapp?: boolean; instagram?: boolean; facebook?: boolean }) {
   const listar = useServerFn(listarRedirecionamentos);
   const navigate = useNavigate();
   const lista = useQuery({
@@ -23,7 +25,9 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
     refetchInterval: 10_000,
     refetchOnWindowFocus: true,
   });
-  const itens = (lista.data ?? []).filter((r) => (r.canal === "instagram" ? instagram : whatsapp));
+  const listarFacebook = useServerFn(listarFilaFacebook);
+  const filaFacebook = useQuery({ queryKey: ["facebook-fila"], queryFn: () => listarFacebook(), enabled: facebook, refetchInterval: 10000 });
+  const itens = [...(lista.data ?? []).filter((r) => (r.canal === "instagram" ? instagram : whatsapp)), ...(facebook ? filaFacebook.data ?? [] : [])];
   const [posicao, setPosicao] = useState<{ x: number; y: number } | null>(null);
   const [arrastando, setArrastando] = useState(false);
   const [ajudaAberta, setAjudaAberta] = useState(false);
@@ -112,6 +116,7 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
               {porCanal.instagram}
             </span>
           ) : null}
+          {(porCanal.facebook ?? 0) > 0 ? <span data-canal="facebook" className="absolute bottom-0 flex items-center gap-(--space-1) rounded-full bg-destructive px-(--space-2) text-xs text-destructive-foreground"><Facebook className="size-(--space-3)" aria-hidden="true" />{porCanal.facebook}</span> : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent side="top" align="end" className="w-80 p-0">
@@ -134,8 +139,8 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
           <p className="text-xs text-muted-foreground">Conversas que a IA redirecionou para você.</p>
           {ajudaAberta ? (
             <div id="ajuda-fila-atendimento" className="mt-(--space-3) space-y-(--space-2) text-xs text-muted-foreground">
-              <p>Esta fila reúne conversas do WhatsApp e do Instagram em que a IA transferiu o atendimento para uma pessoa, por solicitação do cliente ou por uma regra do assistente.</p>
-              <p>As bolinhas no botão mostram, separadamente, quantas conversas do WhatsApp e do Instagram estão aguardando atendimento humano, não quantas notificações existem no sino.</p>
+              <p>Esta fila reúne conversas do WhatsApp, do Instagram e do Facebook em que a IA transferiu o atendimento para uma pessoa, por solicitação do cliente ou por uma regra do assistente.</p>
+              <p>As bolinhas no botão mostram, separadamente, quantas conversas do WhatsApp, do Instagram e do Facebook estão aguardando atendimento humano, não quantas notificações existem no sino.</p>
               <p>Clique em um contato abaixo para abrir a conversa e assumir o atendimento. Ao enviar uma resposta humana, essa conversa sai da fila após a atualização da lista.</p>
             </div>
           ) : null}
@@ -147,6 +152,13 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
                 type="button"
                 className="w-full px-4 py-2.5 text-left hover:bg-muted"
                 onClick={() => {
+                  if (r.canal === "facebook") {
+                    abrirFacebookPendente.psid = r.psid;
+                    abrirFacebookPendente.fbId = r.fbId;
+                    window.dispatchEvent(new Event(EVENTO_ABRIR_FACEBOOK));
+                    navigate({ to: "/facebook-messenger" });
+                    return;
+                  }
                   if (r.canal === "instagram") {
                     abrirDirectPendente.igsid = r.igsid ?? null;
                     window.dispatchEvent(new Event(EVENTO_ABRIR_DIRECT));
@@ -160,7 +172,7 @@ export function RedirecionamentosFlutuante({ whatsapp = true, instagram = true }
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2 text-sm font-medium [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
-                    {r.canal === "instagram" ? <Instagram aria-label="Instagram" /> : <span role="img" aria-label="WhatsApp"><WhatsappIcon /></span>}
+                    {r.canal === "facebook" ? <Facebook aria-label="Facebook" /> : r.canal === "instagram" ? <Instagram aria-label="Instagram" /> : <span role="img" aria-label="WhatsApp"><WhatsappIcon /></span>}
                     <span className="truncate">{r.nome}</span>
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">

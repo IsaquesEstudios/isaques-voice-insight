@@ -10,3 +10,5 @@
 - The ChatGPT reserve key lives beside the Gemini key in external `whatsapp_ai_credentials` and is used only inside `generateGeminiReply` after Gemini fails, with the same system instruction and contents (audio transcribed first); other Gemini calls have no reserve. Why: one fallback point for both channels without changing prompts or markers.
 - Instagram connections are keyed by owner + account; per-channel caps read paid Stripe quantities, and new Instagram purchases require the external readiness RPC. Why: never sell a slot the database cannot store.
 - Stripe add-ons require an expiring owner-signed preview, revalidation and idempotent pending-payment update; only the account owner can confirm. Why: unpaid, duplicated or changed charges must not grant extra accounts.
+
+- Facebook Messenger uses separate owner/Page-scoped connection, control and run tables, encrypted tokens and signed Page webhooks, reusing shared AI/agenda rules. Why: prevent channel and credential mixing.

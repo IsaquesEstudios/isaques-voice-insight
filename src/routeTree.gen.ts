@@ -26,6 +26,9 @@ import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/cr
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEmailsRouteImport } from './routes/_authenticated/emails'
 import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
+import { Route as AuthenticatedFacebookConfiguracoesRouteImport } from './routes/_authenticated/facebook-configuracoes'
+import { Route as AuthenticatedFacebookMessengerRouteImport } from './routes/_authenticated/facebook-messenger'
+import { Route as AuthenticatedFacebookMetricasRouteImport } from './routes/_authenticated/facebook-metricas'
 import { Route as AuthenticatedGanheConoscoRouteImport } from './routes/_authenticated/ganhe-conosco'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
 import { Route as AuthenticatedInstagramComentariosRouteImport } from './routes/_authenticated/instagram-comentarios'
@@ -48,6 +51,7 @@ import { Route as ApiPublicTranscriptRouteImport } from './routes/api/public/tra
 import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
 import { Route as ApiPublicGoogleCallbackRouteImport } from './routes/api/public/google/callback'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicWebhooksFacebookRouteImport } from './routes/api/public/webhooks/facebook'
 import { Route as ApiPublicWebhooksInstagramRouteImport } from './routes/api/public/webhooks/instagram'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -139,6 +143,24 @@ const AuthenticatedEquipeRoute = AuthenticatedEquipeRouteImport.update({
   path: '/equipe',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFacebookConfiguracoesRoute =
+  AuthenticatedFacebookConfiguracoesRouteImport.update({
+    id: '/facebook-configuracoes',
+    path: '/facebook-configuracoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFacebookMessengerRoute =
+  AuthenticatedFacebookMessengerRouteImport.update({
+    id: '/facebook-messenger',
+    path: '/facebook-messenger',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFacebookMetricasRoute =
+  AuthenticatedFacebookMetricasRouteImport.update({
+    id: '/facebook-metricas',
+    path: '/facebook-metricas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedGanheConoscoRoute =
   AuthenticatedGanheConoscoRouteImport.update({
     id: '/ganhe-conosco',
@@ -262,6 +284,12 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWebhooksFacebookRoute =
+  ApiPublicWebhooksFacebookRouteImport.update({
+    id: '/api/public/webhooks/facebook',
+    path: '/api/public/webhooks/facebook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWebhooksInstagramRoute =
   ApiPublicWebhooksInstagramRouteImport.update({
     id: '/api/public/webhooks/instagram',
@@ -298,6 +326,9 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/emails': typeof AuthenticatedEmailsRoute
   '/equipe': typeof AuthenticatedEquipeRoute
+  '/facebook-configuracoes': typeof AuthenticatedFacebookConfiguracoesRoute
+  '/facebook-messenger': typeof AuthenticatedFacebookMessengerRoute
+  '/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
@@ -320,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -341,6 +373,9 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/emails': typeof AuthenticatedEmailsRoute
   '/equipe': typeof AuthenticatedEquipeRoute
+  '/facebook-configuracoes': typeof AuthenticatedFacebookConfiguracoesRoute
+  '/facebook-messenger': typeof AuthenticatedFacebookMessengerRoute
+  '/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
@@ -363,6 +398,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -386,6 +422,9 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/emails': typeof AuthenticatedEmailsRoute
   '/_authenticated/equipe': typeof AuthenticatedEquipeRoute
+  '/_authenticated/facebook-configuracoes': typeof AuthenticatedFacebookConfiguracoesRoute
+  '/_authenticated/facebook-messenger': typeof AuthenticatedFacebookMessengerRoute
+  '/_authenticated/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/_authenticated/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
   '/_authenticated/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
@@ -408,6 +447,7 @@ export interface FileRoutesById {
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -431,6 +471,9 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/emails'
     | '/equipe'
+    | '/facebook-configuracoes'
+    | '/facebook-messenger'
+    | '/facebook-metricas'
     | '/ganhe-conosco'
     | '/historico'
     | '/instagram-comentarios'
@@ -453,6 +496,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
+    | '/api/public/webhooks/facebook'
     | '/api/public/webhooks/instagram'
     | '/api/public/webhooks/whatsapp'
     | '/lovable/email/transactional/preview'
@@ -474,6 +518,9 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/emails'
     | '/equipe'
+    | '/facebook-configuracoes'
+    | '/facebook-messenger'
+    | '/facebook-metricas'
     | '/ganhe-conosco'
     | '/historico'
     | '/instagram-comentarios'
@@ -496,6 +543,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
+    | '/api/public/webhooks/facebook'
     | '/api/public/webhooks/instagram'
     | '/api/public/webhooks/whatsapp'
     | '/lovable/email/transactional/preview'
@@ -518,6 +566,9 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/emails'
     | '/_authenticated/equipe'
+    | '/_authenticated/facebook-configuracoes'
+    | '/_authenticated/facebook-messenger'
+    | '/_authenticated/facebook-metricas'
     | '/_authenticated/ganhe-conosco'
     | '/_authenticated/historico'
     | '/_authenticated/instagram-comentarios'
@@ -540,6 +591,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
+    | '/api/public/webhooks/facebook'
     | '/api/public/webhooks/instagram'
     | '/api/public/webhooks/whatsapp'
     | '/lovable/email/transactional/preview'
@@ -557,6 +609,7 @@ export interface RootRouteChildren {
   ApiPublicCronWhatsappDisparosRoute: typeof ApiPublicCronWhatsappDisparosRoute
   ApiPublicGoogleCallbackRoute: typeof ApiPublicGoogleCallbackRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicWebhooksFacebookRoute: typeof ApiPublicWebhooksFacebookRoute
   ApiPublicWebhooksInstagramRoute: typeof ApiPublicWebhooksInstagramRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -681,6 +734,27 @@ declare module '@tanstack/react-router' {
       path: '/equipe'
       fullPath: '/equipe'
       preLoaderRoute: typeof AuthenticatedEquipeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/facebook-configuracoes': {
+      id: '/_authenticated/facebook-configuracoes'
+      path: '/facebook-configuracoes'
+      fullPath: '/facebook-configuracoes'
+      preLoaderRoute: typeof AuthenticatedFacebookConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/facebook-messenger': {
+      id: '/_authenticated/facebook-messenger'
+      path: '/facebook-messenger'
+      fullPath: '/facebook-messenger'
+      preLoaderRoute: typeof AuthenticatedFacebookMessengerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/facebook-metricas': {
+      id: '/_authenticated/facebook-metricas'
+      path: '/facebook-metricas'
+      fullPath: '/facebook-metricas'
+      preLoaderRoute: typeof AuthenticatedFacebookMetricasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ganhe-conosco': {
@@ -837,6 +911,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/facebook': {
+      id: '/api/public/webhooks/facebook'
+      path: '/api/public/webhooks/facebook'
+      fullPath: '/api/public/webhooks/facebook'
+      preLoaderRoute: typeof ApiPublicWebhooksFacebookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/instagram': {
       id: '/api/public/webhooks/instagram'
       path: '/api/public/webhooks/instagram'
@@ -874,6 +955,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEmailsRoute: typeof AuthenticatedEmailsRoute
   AuthenticatedEquipeRoute: typeof AuthenticatedEquipeRoute
+  AuthenticatedFacebookConfiguracoesRoute: typeof AuthenticatedFacebookConfiguracoesRoute
+  AuthenticatedFacebookMessengerRoute: typeof AuthenticatedFacebookMessengerRoute
+  AuthenticatedFacebookMetricasRoute: typeof AuthenticatedFacebookMetricasRoute
   AuthenticatedGanheConoscoRoute: typeof AuthenticatedGanheConoscoRoute
   AuthenticatedHistoricoRoute: typeof AuthenticatedHistoricoRoute
   AuthenticatedInstagramComentariosRoute: typeof AuthenticatedInstagramComentariosRoute
@@ -905,6 +989,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEmailsRoute: AuthenticatedEmailsRoute,
   AuthenticatedEquipeRoute: AuthenticatedEquipeRoute,
+  AuthenticatedFacebookConfiguracoesRoute:
+    AuthenticatedFacebookConfiguracoesRoute,
+  AuthenticatedFacebookMessengerRoute: AuthenticatedFacebookMessengerRoute,
+  AuthenticatedFacebookMetricasRoute: AuthenticatedFacebookMetricasRoute,
   AuthenticatedGanheConoscoRoute: AuthenticatedGanheConoscoRoute,
   AuthenticatedHistoricoRoute: AuthenticatedHistoricoRoute,
   AuthenticatedInstagramComentariosRoute:
@@ -940,6 +1028,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronWhatsappDisparosRoute: ApiPublicCronWhatsappDisparosRoute,
   ApiPublicGoogleCallbackRoute: ApiPublicGoogleCallbackRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicWebhooksFacebookRoute: ApiPublicWebhooksFacebookRoute,
   ApiPublicWebhooksInstagramRoute: ApiPublicWebhooksInstagramRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
