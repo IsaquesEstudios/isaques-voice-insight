@@ -236,6 +236,45 @@ export const saveGeminiCredential = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+const colunaReservaAusente = (error: { code?: string | null; message?: string | null } | null) =>
+  !!error && (error.code === "42703" || error.code === "PGRST204" || /openai_api_key/i.test(error.message ?? ""));
+
+export const getOpenAiCredentialStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data, error } = await chatDb
+      .from("whatsapp_ai_credentials")
+      .select("openai_api_key_last_four")
+      .eq("user_id", context.userId)
+      .maybeSingle<{ openai_api_key_last_four: string | null }>();
+    // Coluna ainda não criada no banco externo: a reserva aparece como não configurada.
+    if (error) return { configured: false };
+    return { configured: Boolean(data?.openai_api_key_last_four) };
+  });
+
+export const saveOpenAiCredential = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ apiKey: z.string().trim().min(20, "Informe uma chave do ChatGPT válida.").max(500) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const test = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${data.apiKey}` } });
+    if (!test.ok) throw new Error("A chave do ChatGPT não foi aceita. Confira a chave e tente novamente.");
+    const { encryptApiKey } = await import("@/lib/whatsapp-ai.server");
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: linhas, error } = await chatDb
+      .from("whatsapp_ai_credentials")
+      .update({ openai_api_key_ciphertext: await encryptApiKey(data.apiKey), openai_api_key_last_four: data.apiKey.slice(-4) })
+      .eq("user_id", context.userId)
+      .select("user_id");
+    if (colunaReservaAusente(error)) throw new Error("A chave reserva ainda não está liberada no banco de dados. Aplique a atualização do ChatGPT e tente de novo.");
+    if (tabelaAusente(error)) throw new Error(AVISO_TABELAS);
+    if (error) throw new Error(`Não foi possível guardar a chave: ${error.message}`);
+    if (!linhas?.length) throw new Error("Salve primeiro a chave do Google Gemini; o ChatGPT funciona como reserva dela.");
+    return { ok: true as const };
+  });
+
 export const deleteGeminiCredential = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

@@ -145,3 +145,8 @@
 - [ ] Permitir desligar o nome de um colaborador — aplicar docs/migrations/20261210_equipe_assinar_nome.sql no banco externo.
 - [x] Nome no começo das mensagens também no Instagram: respostas da IA (opção do assistente) e da equipe (opção do cadastro).
 - [ ] Conferir o nome em uma conversa real do Instagram — precisa de conta conectada e contato dentro do prazo de resposta da Meta.
+
+## IA reserva — ChatGPT
+- [x] Campo "ChatGPT (reserva)" em Integrações e resposta automática pelo ChatGPT quando o Gemini falha, no WhatsApp e no Instagram.
+- [ ] Liberar o salvamento da chave — aplicar docs/migrations/20261210_chave_openai.sql no banco externo.
+- [ ] Conferir uma resposta real pela reserva — precisa de uma chave da OpenAI salva e do Gemini indisponível.

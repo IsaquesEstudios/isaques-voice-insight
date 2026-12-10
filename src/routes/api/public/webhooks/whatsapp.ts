@@ -287,8 +287,11 @@ async function responderComIa(input: {
       ? await agendaIa.reunioesMarcadasDoCliente({ userId: input.userId, canal: "WhatsApp", contatoId: input.contactWaId, telefone: telefoneCliente,
           textosCliente: ordered.filter((m) => m.direcao === "entrada").map((m) => m.texto ?? "") }).catch(() => [])
       : [];
+    const { chaveReservaOpenAi } = await import("@/lib/openai-reserva.server");
+    const chaveReserva = await chaveReservaOpenAi(chatDb, input.userId);
     const gerar = () => generateGeminiReply({
       apiKey: chaveGemini,
+      reservaApiKey: chaveReserva,
       agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
       // Contexto: somente as 20 últimas mensagens da conversa atual.
       // Mensagem que a Meta não entregou (ex.: clique em anúncio): a IA inicia o atendimento.

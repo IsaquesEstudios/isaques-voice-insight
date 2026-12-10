@@ -177,6 +177,8 @@ export async function generateGeminiReply(input: {
   jaCumprimentou?: boolean;
   /** Agendamento automático: presente só quando ativo no assistente. */
   agenda?: { livres: Date[]; proposta: Date | null; reunioes?: Date[]; telefone?: string | null; expediente?: string | null };
+  /** Chave do ChatGPT: responde com o mesmo prompt e histórico quando o Gemini falha. */
+  reservaApiKey?: string | null;
   onUsage?: (u: { prompt: number; output: number; cached: number; total: number }) => void;
 }) {
   const ultimaCliente = [...input.history].reverse().find((m) => m.direcao === "entrada");
@@ -225,6 +227,7 @@ export async function generateGeminiReply(input: {
     input.history.filter((m) => m.direcao === "entrada" && m.texto).map((m) => m.texto ?? ""),
   );
   const instrucao = systemInstruction(input.agent, assunto, !!input.agenda);
+  const viaGemini = async () => {
   const cacheName = await obterCacheGemini(input.apiKey, instrucao);
   const chamar = (usarCache: boolean, modelo = GEMINI_MODEL) =>
     fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
@@ -288,6 +291,17 @@ export async function generateGeminiReply(input: {
     .join("")
     .trim();
   if (!text) throw new Error("O Gemini não retornou uma resposta.");
+  return text;
+  };
+  let text: string;
+  try {
+    text = await viaGemini();
+  } catch (erro) {
+    if (!input.reservaApiKey) throw erro;
+    console.warn("gemini falhou; respondendo com a IA reserva", erro instanceof Error ? erro.message.slice(0, 200) : "");
+    const { gerarRespostaOpenAi } = await import("./openai-reserva.server");
+    text = await gerarRespostaOpenAi({ apiKey: input.reservaApiKey, instrucao, contents, ...(input.onUsage ? { onUsage: input.onUsage } : {}) });
+  }
   const { lerMarcadores } = await import("./marcadores-ia");
   const marc = lerMarcadores(text);
   if (marc.redirecionar) return `[[REDIRECIONAR:${marc.redirecionar}]]`;

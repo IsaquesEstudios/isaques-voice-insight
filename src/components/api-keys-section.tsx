@@ -5,27 +5,40 @@ import { toast } from "sonner";
 import { Check, Loader2 } from "lucide-react";
 
 import { Button, Input } from "@/design-system/the-cozy-codex-533835";
-import { getGeminiCredentialStatus, saveGeminiCredential } from "@/lib/whatsapp-ai.functions";
+import {
+  getGeminiCredentialStatus,
+  getOpenAiCredentialStatus,
+  saveGeminiCredential,
+  saveOpenAiCredential,
+} from "@/lib/whatsapp-ai.functions";
 
-export function ApiKeysSection() {
+type CampoChaveProps = {
+  id: string;
+  titulo: string;
+  descricao?: string;
+  placeholder: string;
+  sucesso: string;
+  queryKeys: string[];
+  consultar: () => Promise<{ configured: boolean }>;
+  salvar: (input: { data: { apiKey: string } }) => Promise<unknown>;
+};
+
+function CampoChave({ id, titulo, descricao, placeholder, sucesso, queryKeys, consultar, salvar }: CampoChaveProps) {
   const queryClient = useQueryClient();
-  const getStatus = useServerFn(getGeminiCredentialStatus);
-  const saveCredential = useServerFn(saveGeminiCredential);
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const status = useQuery({ queryKey: ["gemini-credential"], queryFn: () => getStatus() });
+  const status = useQuery({ queryKey: [queryKeys[0]], queryFn: () => consultar() });
   const configured = saved || status.data?.configured;
   const save = useMutation({
     mutationFn: () => {
-      if (!apiKey?.trim()) throw new Error("Informe a nova chave Gemini.");
-      return saveCredential({ data: { apiKey } });
+      if (!apiKey?.trim()) throw new Error("Informe a nova chave.");
+      return salvar({ data: { apiKey } });
     },
     onSuccess: () => {
       setSaved(true);
       setApiKey(null);
-      toast.success("Chave Gemini salva com segurança.");
-      queryClient.invalidateQueries({ queryKey: ["gemini-credential"] });
-      queryClient.invalidateQueries({ queryKey: ["gemini-credential-status"] });
+      toast.success(sucesso);
+      for (const key of queryKeys) queryClient.invalidateQueries({ queryKey: [key] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -38,29 +51,62 @@ export function ApiKeysSection() {
         if (apiKey?.trim() && !save.isPending) save.mutate();
       }}
     >
-      <label htmlFor="gemini-key" className="text-(length:--text-md) font-semibold">Google Gemini</label>
+      <label htmlFor={id} className="text-(length:--text-md) font-semibold">{titulo}</label>
       <div className="flex items-center gap-(--space-2)">
         <Input
-          id="gemini-key"
-          name="gemini-api-key"
+          id={id}
+          name={id}
           type="password"
           value={apiKey ?? (configured ? "••••••••••••" : "")}
           onFocus={(event) => {
             if (apiKey === null && configured) event.currentTarget.select();
           }}
           onChange={(event) => setApiKey(event.target.value.replace(/•/g, ""))}
-          placeholder="Cole sua chave do Google AI Studio"
+          placeholder={placeholder}
           className="min-w-0 flex-1"
           disabled={status.isPending || save.isPending}
           autoComplete="new-password"
           data-lpignore="true"
           data-1p-ignore="true"
+          {...(descricao ? { "aria-describedby": `${id}-descricao` } : {})}
         />
         <Button type="submit" disabled={!apiKey?.trim() || save.isPending || status.isPending}>
           {save.isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Check aria-hidden="true" />}
           Salvar
         </Button>
       </div>
+      {descricao ? <p id={`${id}-descricao`} className="text-(length:--text-sm) text-muted-foreground">{descricao}</p> : null}
     </form>
+  );
+}
+
+export function ApiKeysSection() {
+  const getGemini = useServerFn(getGeminiCredentialStatus);
+  const saveGemini = useServerFn(saveGeminiCredential);
+  const getOpenAi = useServerFn(getOpenAiCredentialStatus);
+  const saveOpenAi = useServerFn(saveOpenAiCredential);
+
+  return (
+    <div className="flex flex-col gap-(--space-6)">
+      <CampoChave
+        id="gemini-key"
+        titulo="Google Gemini"
+        placeholder="Cole sua chave do Google AI Studio"
+        sucesso="Chave Gemini salva com segurança."
+        queryKeys={["gemini-credential", "gemini-credential-status"]}
+        consultar={getGemini}
+        salvar={saveGemini}
+      />
+      <CampoChave
+        id="openai-key"
+        titulo="ChatGPT (reserva)"
+        descricao="Opcional. Responde aos clientes no lugar do Gemini quando ele estiver fora do ar."
+        placeholder="Cole sua chave da OpenAI"
+        sucesso="Chave do ChatGPT salva com segurança."
+        queryKeys={["openai-credential"]}
+        consultar={getOpenAi}
+        salvar={saveOpenAi}
+      />
+    </div>
   );
 }
