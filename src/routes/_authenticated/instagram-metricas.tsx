@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { useInstagram } from "@/lib/instagram-conexao";
+import { useInstagram, SeletorContaInstagram } from "@/lib/instagram-conexao";
 import { metricasInstagram } from "@/lib/instagram.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Eye, Heart, Users, MessageCircle, Instagram } from "lucide-react";
@@ -64,6 +64,7 @@ function MetricasPage() {
             <p className="mt-[var(--space-1)] text-[length:var(--text-sm)] text-muted-foreground">
               Instagram
             </p>
+            <SeletorContaInstagram ig={ig} />
           </div>
         </RedesSociaisFaixa>
 

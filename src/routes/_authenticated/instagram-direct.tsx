@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Bot, Send, MessageCircle, ArrowLeft, Pin, PinOff, Settings2, Trash2, CircleCheck } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Alert, Avatar, Button, Input } from "@/design-system/the-cozy-codex-533835";
-import { useInstagram } from "@/lib/instagram-conexao";
+import { useInstagram, SeletorContaInstagram } from "@/lib/instagram-conexao";
 import { listarDirectInstagram, enviarDirectInstagram } from "@/lib/instagram.functions";
 import { configuracaoIaDirect, alternarIaContatoDirect, reiniciarAtendimentoDirect, encerrarAtendimentoDirect } from "@/lib/instagram-direct.functions";
 import type { FiltroDirect } from "@/lib/instagram-direct-regras";
@@ -187,6 +187,7 @@ function DirectPage() {
     <RedesSociaisFaixa navegacao={<InstagramNavegacao />}>
     <div className="redes-sociais-identidade"><h1 className="instagram-direct-title"><MessageCircle aria-hidden="true" />Direct</h1>
       <Link to="/instagram-configuracoes" preload="intent" className="ds-button ds-button--sm ds-button--outline"><Settings2 aria-hidden="true" />Configurar IA</Link>
+      <SeletorContaInstagram ig={ig} />
     </div>
     </RedesSociaisFaixa>
     {erroDirect ? <Alert variant="destructive" role="alert">{erroDirect}</Alert> : null}

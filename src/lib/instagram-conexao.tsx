@@ -3,13 +3,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Instagram } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/design-system/the-cozy-codex-533835";
+import { Button, Select } from "@/design-system/the-cozy-codex-533835";
 import { obterConfigWhatsapp } from "@/lib/whatsapp.functions";
 import { conectarInstagram, statusConexaoInstagram, desconectarInstagram } from "@/lib/instagram.functions";
+import { resumoContasPlano } from "@/lib/instagram-contas";
 import "@/lib/instagram-conexao.css";
 
 export type ConexaoInstagram = { pageId: string; igId: string; username: string };
 const CHAVE = "omniasyn_instagram";
+const CHAVE_CONTA = "omniasyn:instagram-conta";
 const ESCOPOS =
   "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_content_publish,instagram_manage_insights,pages_show_list,pages_read_engagement,pages_manage_metadata,pages_messaging,business_management";
 
@@ -50,7 +52,19 @@ export function useInstagram() {
   const statusFn = useServerFn(statusConexaoInstagram);
   const desconectarFn = useServerFn(desconectarInstagram);
   const consulta = useQuery({ queryKey: ["instagram-conexao"], queryFn: () => statusFn(), staleTime: 60_000 });
-  const conexao = consulta.data?.conexao ?? null;
+  const contas: ConexaoInstagram[] = consulta.data?.contas ?? [];
+  const usuarioId = consulta.data?.usuarioId ?? null;
+  const limite = consulta.data?.limite ?? 1;
+  // A conta em uso fica guardada neste navegador, por usuário, e é compartilhada entre as telas pelo cache.
+  const escolha = useQuery({ queryKey: ["instagram-conta-selecionada", usuarioId], enabled: Boolean(usuarioId), staleTime: Infinity, gcTime: Infinity,
+    queryFn: () => localStorage.getItem(`${CHAVE_CONTA}:${usuarioId}`) ?? "" });
+  const conexao = contas.find((c) => c.igId === escolha.data) ?? contas[0] ?? null;
+
+  function selecionar(igId: string) {
+    if (!usuarioId) return;
+    localStorage.setItem(`${CHAVE_CONTA}:${usuarioId}`, igId);
+    queryClient.setQueryData(["instagram-conta-selecionada", usuarioId], igId);
+  }
 
   useEffect(() => {
     // Credenciais antigas do navegador não são mais usadas nem compartilhadas entre contas.
@@ -71,9 +85,10 @@ export function useInstagram() {
         }),
       );
       const c = await conectarFn({ data: { accessToken } });
-      queryClient.setQueryData(["instagram-conexao"], { conexao: c, aviso: null });
       await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
+      selecionar(c.igId);
       toast.success(`Instagram @${c.username} conectado.`);
+      if (c.foraDoPlano) toast.warning("Outras contas liberadas na Meta não foram conectadas porque passam do limite do seu plano.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível conectar.");
     } finally {
@@ -84,8 +99,8 @@ export function useInstagram() {
   async function desconectar() {
     setCarregando(true);
     try {
-      await desconectarFn();
-      queryClient.setQueryData(["instagram-conexao"], { conexao: null, aviso: null });
+      if (!conexao) return;
+      await desconectarFn({ data: { igId: conexao.igId } });
       await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível desconectar.");
@@ -93,8 +108,8 @@ export function useInstagram() {
   }
 
   // "verificando" só na primeira consulta: depois o cache mantém a tela estável enquanto atualiza.
-  return { conexao, conectar, desconectar, carregando: carregando || consulta.isLoading, verificando: consulta.isPending,
-    usuarioId: consulta.data?.usuarioId ?? null,
+  return { conexao, contas, selecionar, limite, podeAdicionar: contas.length < limite, conectar, desconectar,
+    carregando: carregando || consulta.isLoading, verificando: consulta.isPending, usuarioId,
     aviso: consulta.isError ? "Não foi possível consultar sua conexão do Instagram. Tente novamente." : consulta.data?.aviso ?? null };
 }
 
@@ -107,16 +122,33 @@ export function BarraConexaoInstagram({ ig }: { ig: ReturnType<typeof useInstagr
           <p className="instagram-conexao-titulo">
             {ig.conexao ? `Conectado como @${ig.conexao.username}` : ig.carregando ? "Consultando conexão..." : "Instagram não conectado"}
           </p>
+          {ig.conexao ? <p className="instagram-conexao-plano">{resumoContasPlano(ig.contas.length, ig.limite)}</p> : null}
           {ig.aviso ? <p className="instagram-conexao-aviso" role="alert">{ig.aviso}</p> : null}
         </div>
       </div>
       {ig.conexao ? (
-        <Button variant="outline" onClick={ig.desconectar} disabled={ig.carregando}>Desconectar</Button>
+        <div className="instagram-conexao-acoes">
+          {ig.podeAdicionar ? <Button variant="outline" onClick={ig.conectar} disabled={ig.carregando}>Conectar outra conta</Button> : null}
+          <Button variant="outline" onClick={ig.desconectar} disabled={ig.carregando}>Desconectar</Button>
+        </div>
       ) : (
         <Button onClick={ig.conectar} disabled={ig.carregando}>
           <Instagram className="instagram-conexao-icone" /> {ig.carregando ? "Conectando..." : "Conectar Instagram"}
         </Button>
       )}
     </section>
+  );
+}
+
+/** Troca a conta em uso nas telas do Instagram; só aparece quando há mais de uma conectada. */
+export function SeletorContaInstagram({ ig }: { ig: Pick<ReturnType<typeof useInstagram>, "contas" | "conexao" | "selecionar"> }) {
+  if (ig.contas.length < 2) return null;
+  return (
+    <div className="instagram-conta-seletor">
+      <label htmlFor="conta-instagram" className="instagram-conta-rotulo">Conta do Instagram</label>
+      <Select id="conta-instagram" value={ig.conexao?.igId ?? ""} onChange={(e) => ig.selecionar(e.target.value)}>
+        {ig.contas.map((c) => <option key={c.igId} value={c.igId}>@{c.username}</option>)}
+      </Select>
+    </div>
   );
 }

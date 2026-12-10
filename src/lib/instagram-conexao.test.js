@@ -1,22 +1,32 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, test } from "bun:test";
+import { planejarConexoes, resumoContasPlano } from "./instagram-contas";
+import { LIMITE_INSTAGRAM } from "./planos";
 let userId = "owner-a";
-const rows = new Map();
+let rows = [];
 mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   let validate = (x) => x;
   const chain = { middleware: () => chain, inputValidator: (fn) => { validate = fn; return chain; },
-    handler: (fn) => (args = {}) => fn({ data: validate(args.data), context: { userId } }) };
+    handler: (fn) => (args = {}) => fn({ data: validate(args.data), context: { userId, authUserId: userId } }) };
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
 mock.module("@/lib/whatsapp-ai.server", () => ({ encryptApiKey: async (value) => `encrypted:${value}`, decryptApiKey: async (value) => value.replace("encrypted:", "") }));
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: () => {
-  let owner;
-  let deleting = false;
-  const q = { select: () => q, eq: (_key, value) => { owner = value; return q; },
-    upsert: async (row) => { rows.set(row.user_id, row); return { error: null }; },
-    delete: () => { deleting = true; return q; },
-    maybeSingle: async () => ({ data: rows.get(owner) ?? null, error: null }),
-    then: (resolve) => { if (deleting) rows.delete(owner); return Promise.resolve({ error: null }).then(resolve); } };
+  const filtros = {};
+  let acao = "select", valor = null;
+  const casa = (r) => Object.entries(filtros).every(([k, v]) => r[k] === v);
+  const executar = () => {
+    if (acao === "insert") { rows.push({ ...valor }); return { data: null, error: null }; }
+    if (acao === "update") { rows.filter(casa).forEach((r) => Object.assign(r, valor)); return { data: null, error: null }; }
+    if (acao === "delete") { rows = rows.filter((r) => !casa(r)); return { data: null, error: null }; }
+    return { data: rows.filter(casa), error: null };
+  };
+  const q = { select: () => q, order: () => q, eq: (k, v) => { filtros[k] = v; return q; },
+    insert: (row) => { acao = "insert"; valor = row; return q; },
+    update: (row) => { acao = "update"; valor = row; return q; },
+    delete: () => { acao = "delete"; return q; },
+    maybeSingle: async () => { const r = executar(); return { data: r.data?.[0] ?? null, error: null }; },
+    then: (resolve) => Promise.resolve(executar()).then(resolve) };
   return q;
 } } }));
 const { conectarInstagram, statusConexaoInstagram, desconectarInstagram } = await import("./instagram.functions");
@@ -24,26 +34,57 @@ const { obterCredencialInstagram } = await import("./instagram-conexao.server");
 const originalFetch = globalThis.fetch;
 const oldId = process.env["META_APP_ID"];
 const oldSecret = process.env["META_APP_SECRET"];
+const pagina = (n) => ({ id: `page-${n}`, name: `Profile ${n}`, access_token: `page-token-${n}`, instagram_business_account: { id: `ig-${n}`, username: `profile${n}` } });
+const meta = (paginas) => { globalThis.fetch = mock(async (url) => Response.json(String(url).includes("/oauth/") ? { access_token: "long-token" } : { data: paginas })); };
+beforeEach(() => { rows = []; userId = "owner-a"; process.env["META_APP_ID"] = "test-id"; process.env["META_APP_SECRET"] = "test-secret"; });
 afterEach(() => {
   globalThis.fetch = originalFetch;
   if (oldId === undefined) delete process.env["META_APP_ID"]; else process.env["META_APP_ID"] = oldId;
   if (oldSecret === undefined) delete process.env["META_APP_SECRET"]; else process.env["META_APP_SECRET"] = oldSecret;
 });
 test("salva credencial protegida e restaura conexão sem novo login, isolada por dono", async () => {
-  process.env["META_APP_ID"] = "test-id";
-  process.env["META_APP_SECRET"] = "test-secret";
-  globalThis.fetch = mock(async (url) => Response.json(String(url).includes("/oauth/")
-    ? { access_token: "long-token" }
-    : { data: [{ id: "page", name: "Profile", access_token: "page-token", instagram_business_account: { id: "ig", username: "profile" } }] }));
+  meta([pagina(1)]);
   const connected = await conectarInstagram({ data: { accessToken: "short-token" } });
-  expect(connected).toEqual({ pageId: "page", igId: "ig", username: "profile" });
-  expect(rows.get("owner-a").token_ciphertext).toBe("encrypted:page-token");
-  expect((await statusConexaoInstagram()).conexao).toEqual(connected);
-  expect((await obterCredencialInstagram("owner-a", connected)).token).toBe("page-token");
+  expect(connected).toEqual({ pageId: "page-1", igId: "ig-1", username: "profile1", foraDoPlano: 0 });
+  const conexao = { pageId: "page-1", igId: "ig-1", username: "profile1" };
+  expect(rows[0].token_ciphertext).toBe("encrypted:page-token-1");
+  const status = await statusConexaoInstagram();
+  expect(status.conexao).toEqual(conexao);
+  expect(status.contas).toEqual([conexao]);
+  expect((await obterCredencialInstagram("owner-a", conexao)).token).toBe("page-token-1");
   userId = "owner-b";
-  expect((await statusConexaoInstagram()).conexao).toBeNull();
-  await expect(obterCredencialInstagram("owner-b", connected)).rejects.toThrow("não está vinculada");
+  expect((await statusConexaoInstagram()).contas).toEqual([]);
+  await expect(obterCredencialInstagram("owner-b", conexao)).rejects.toThrow("não está vinculada");
   userId = "owner-a";
-  await desconectarInstagram();
+  await desconectarInstagram({ data: { igId: "ig-1" } });
   expect((await statusConexaoInstagram()).conexao).toBeNull();
+});
+test("o plano de R$ 250 permite somente 1 conta do Instagram", async () => {
+  expect(LIMITE_INSTAGRAM).toBe(1);
+  meta([pagina(1)]);
+  await conectarInstagram({ data: { accessToken: "short-token" } });
+  meta([pagina(2)]);
+  await expect(conectarInstagram({ data: { accessToken: "short-token" } })).rejects.toThrow("Seu plano inclui 1 conta do Instagram");
+  expect(rows.map((r) => r.ig_id)).toEqual(["ig-1"]);
+});
+test("reconectar a mesma conta renova o acesso e ignora contas além do limite", async () => {
+  meta([pagina(1)]);
+  await conectarInstagram({ data: { accessToken: "short-token" } });
+  rows[0].token_ciphertext = "antigo";
+  meta([pagina(2), pagina(1)]);
+  const r = await conectarInstagram({ data: { accessToken: "short-token" } });
+  expect(r).toEqual({ pageId: "page-1", igId: "ig-1", username: "profile1", foraDoPlano: 1 });
+  expect(rows).toHaveLength(1);
+  expect(rows[0].token_ciphertext).toBe("encrypted:page-token-1");
+});
+test("desconectar remove só a conta escolhida", async () => {
+  rows = [{ user_id: "owner-a", ig_id: "ig-1", page_id: "page-1", username: "a" }, { user_id: "owner-a", ig_id: "ig-2", page_id: "page-2", username: "b" }];
+  await desconectarInstagram({ data: { igId: "ig-2" } });
+  expect(rows.map((r) => r.ig_id)).toEqual(["ig-1"]);
+  expect((await obterCredencialInstagram("owner-a", { pageId: "page-1", igId: "ig-1" })).username).toBe("a");
+});
+test("com limite maior, novas contas entram até completar as vagas", () => {
+  expect(planejarConexoes(["a"], ["a", "b", "c", "b"], 2)).toEqual({ atualizar: ["a"], adicionar: ["b"], foraDoPlano: 1 });
+  expect(planejarConexoes([], ["a"], 1)).toEqual({ atualizar: [], adicionar: ["a"], foraDoPlano: 0 });
+  expect(resumoContasPlano(1, 1)).toBe("1 de 1 conta do Instagram incluída no seu plano.");
 });

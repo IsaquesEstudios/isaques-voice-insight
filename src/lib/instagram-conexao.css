@@ -4,3 +4,7 @@
 .instagram-conexao-identidade > svg { color: var(--primary); }
 .instagram-conexao-titulo { font-weight: var(--weight-medium); color: var(--foreground); }
 .instagram-conexao-aviso { color: var(--warning); font-size: var(--text-sm); }
+.instagram-conexao-plano { color: var(--muted-foreground); font-size: var(--text-sm); }
+.instagram-conexao-acoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.instagram-conta-seletor { display: grid; gap: var(--space-2); min-width: 0; }
+.instagram-conta-rotulo { color: var(--foreground); font-size: var(--text-sm); font-weight: var(--weight-medium); }

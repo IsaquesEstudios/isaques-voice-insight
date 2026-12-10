@@ -2,6 +2,8 @@ import { descreverMensagemGraph, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASI
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 import { correspondeDirect, type FiltroDirect } from "./instagram-direct-regras";
+import { avisoLimiteInstagram, planejarConexoes } from "./instagram-contas";
+import { LIMITE_INSTAGRAM } from "./planos";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 // Cache apenas de capacidade: não guarda mensagens nem credenciais.
@@ -46,22 +48,40 @@ export const conectarInstagram = createServerFn({ method: "POST" })
     const pages = await graph<{
       data: { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } }[];
     }>("/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}", userToken);
-    const pg = pages.data.find((p) => p.instagram_business_account);
-    if (!pg?.instagram_business_account) {
+    const comIg = pages.data.filter((p) => p.instagram_business_account);
+    if (!comIg.length) {
       throw new Error("Nenhuma conta comercial do Instagram vinculada a uma Página foi encontrada.");
     }
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { encryptApiKey } = await import("@/lib/whatsapp-ai.server");
-    const conexao = { pageId: pg.id, igId: pg.instagram_business_account.id,
-      username: pg.instagram_business_account.username ?? pg.name };
-    const { error } = await chatDb.from("instagram_conexoes").upsert({
-      user_id: context.userId, page_id: conexao.pageId, ig_id: conexao.igId,
-      username: conexao.username, token_ciphertext: await encryptApiKey(pg.access_token), updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id" });
-    if (error) throw new Error("Não foi possível salvar o Instagram na sua conta. A tabela de conexões precisa estar configurada no banco externo.");
+    const falha = "Não foi possível salvar o Instagram na sua conta. A tabela de conexões precisa estar configurada no banco externo.";
+    const atuais = await chatDb.from("instagram_conexoes").select("ig_id").eq("user_id", context.userId);
+    if (atuais.error) throw new Error(falha);
+    const plano = planejarConexoes(((atuais.data ?? []) as { ig_id: string }[]).map((l) => String(l.ig_id)),
+      comIg.map((p) => p.instagram_business_account?.id ?? ""), LIMITE_INSTAGRAM);
+    if (!plano.atualizar.length && !plano.adicionar.length) throw new Error(avisoLimiteInstagram(LIMITE_INSTAGRAM));
     const { assinarMensagensDirect } = await import("./instagram-direct.server");
-    await assinarMensagensDirect(conexao.pageId, pg.access_token);
-    return conexao;
+    const feitas = new Set<string>();
+    let adicionada: Conn & { username: string } | null = null, renovada: Conn & { username: string } | null = null;
+    for (const pg of comIg) {
+      const ig = pg.instagram_business_account;
+      if (!ig || feitas.has(ig.id)) continue;
+      const nova = plano.adicionar.includes(ig.id);
+      if (!nova && !plano.atualizar.includes(ig.id)) continue;
+      feitas.add(ig.id);
+      const linha = { page_id: pg.id, username: ig.username ?? pg.name, token_ciphertext: await encryptApiKey(pg.access_token), updated_at: new Date().toISOString() };
+      // Inserir ou atualizar separadamente funciona com a chave antiga (uma conta por dono) e com a nova (dono + conta).
+      const { error } = nova
+        ? await chatDb.from("instagram_conexoes").insert({ user_id: context.userId, ig_id: ig.id, ...linha })
+        : await chatDb.from("instagram_conexoes").update(linha).eq("user_id", context.userId).eq("ig_id", ig.id);
+      if (error) throw new Error(falha);
+      await assinarMensagensDirect(pg.id, pg.access_token);
+      const conexao = { pageId: pg.id, igId: ig.id, username: linha.username };
+      if (nova) adicionada ??= conexao; else renovada ??= conexao;
+    }
+    const conexao = adicionada ?? renovada;
+    if (!conexao) throw new Error(falha);
+    return { ...conexao, foraDoPlano: plano.foraDoPlano };
   });
 
 export const statusConexaoInstagram = createServerFn({ method: "GET" })
@@ -69,16 +89,22 @@ export const statusConexaoInstagram = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb.from("instagram_conexoes").select("page_id, ig_id, username")
-      .eq("user_id", context.userId).maybeSingle();
-    if (error) return { conexao: null, aviso: "A conexão permanente do Instagram ainda não foi habilitada no banco externo.", usuarioId: context.authUserId };
-    return { conexao: data ? { pageId: String(data.page_id), igId: String(data.ig_id), username: String(data.username) } : null, aviso: null, usuarioId: context.authUserId };
+      .eq("user_id", context.userId).order("username", { ascending: true });
+    const contas = error ? [] : ((data ?? []) as { page_id: string; ig_id: string; username: string }[])
+      .map((l) => ({ pageId: String(l.page_id), igId: String(l.ig_id), username: String(l.username) }));
+    return { conexao: contas[0] ?? null, contas, limite: LIMITE_INSTAGRAM, usuarioId: context.authUserId,
+      aviso: error ? "A conexão permanente do Instagram ainda não foi habilitada no banco externo." : null };
   });
 
 export const desconectarInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((i: { igId: string }) => {
+    if (typeof i?.igId !== "string" || !i.igId || i.igId.length > 100) throw new Error("Escolha a conta do Instagram que será desconectada.");
+    return { igId: i.igId };
+  })
+  .handler(async ({ context, data }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-    const { error } = await chatDb.from("instagram_conexoes").delete().eq("user_id", context.userId);
+    const { error } = await chatDb.from("instagram_conexoes").delete().eq("user_id", context.userId).eq("ig_id", data.igId);
     if (error) throw new Error("Não foi possível desvincular o Instagram. Tente novamente.");
     return { ok: true };
   });

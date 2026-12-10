@@ -8,7 +8,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
 import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { Alert, Button, Card, Select, Switch } from "@/design-system/the-cozy-codex-533835";
-import { useInstagram, BarraConexaoInstagram } from "@/lib/instagram-conexao";
+import { useInstagram, BarraConexaoInstagram, SeletorContaInstagram } from "@/lib/instagram-conexao";
 import { configuracaoIaDirect, salvarIaDirect } from "@/lib/instagram-direct.functions";
 
 export const Route = createFileRoute("/_authenticated/instagram-configuracoes")({
@@ -48,7 +48,10 @@ function ConfiguracoesPage() {
 
   return <DashboardShell><div className="flex flex-col gap-[var(--space-6)]">
     <RedesSociaisFaixa navegacao={<InstagramNavegacao />}>
-      <h1 className="flex items-center gap-[var(--space-3)] text-[length:var(--text-2xl)] font-[number:var(--weight-bold)] text-foreground"><Instagram className="h-[var(--space-6)] w-[var(--space-6)]" aria-hidden="true" />Configurações</h1>
+      <div className="redes-sociais-identidade">
+        <h1 className="flex items-center gap-[var(--space-3)] text-[length:var(--text-2xl)] font-[number:var(--weight-bold)] text-foreground"><Instagram className="h-[var(--space-6)] w-[var(--space-6)]" aria-hidden="true" />Configurações</h1>
+        <SeletorContaInstagram ig={ig} />
+      </div>
     </RedesSociaisFaixa>
     <BarraConexaoInstagram ig={ig} />
     <Card>

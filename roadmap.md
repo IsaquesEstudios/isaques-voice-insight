@@ -150,3 +150,8 @@
 - [x] Campo "ChatGPT (reserva)" em Integrações e resposta automática pelo ChatGPT quando o Gemini falha, no WhatsApp e no Instagram.
 - [ ] Liberar o salvamento da chave — aplicar docs/migrations/20261210_chave_openai.sql no banco externo.
 - [ ] Conferir uma resposta real pela reserva — precisa de uma chave da OpenAI salva e do Gemini indisponível.
+
+## Instagram — várias contas e limite do plano
+- [x] Conexão preparada para várias contas por usuário, com seletor no topo de Direct, Métricas e Configurações quando houver mais de uma.
+- [x] Plano de R$ 250 limitado a 1 conta do Instagram, com aviso ao tentar conectar outra.
+- [ ] Liberar mais de uma conta no banco — aplicar docs/migrations/20261210_instagram_varias_contas.sql no banco externo (necessário só quando o limite passar de 1).

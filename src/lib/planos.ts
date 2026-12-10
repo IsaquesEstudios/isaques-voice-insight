@@ -18,6 +18,9 @@ export const REF_STORAGE_KEY = "omniasyn_ref";
 
 export const VALOR_NUMERO_EXTRA = 50;
 
+/** Quantas contas do Instagram cada assinatura pode manter conectadas. */
+export const LIMITE_INSTAGRAM = 1;
+
 export const RECURSOS_PLANO = [
   "1 número de WhatsApp (+ R$ 50 por número extra)",
   "1 Direct do Instagram",
