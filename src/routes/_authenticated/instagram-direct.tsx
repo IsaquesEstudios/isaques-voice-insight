@@ -193,7 +193,7 @@ function DirectPage() {
     {semConta ? <div className="instagram-direct-empty" role="status"><p>Conecte seu Instagram primeiro para ver e responder as conversas do Direct.</p><Link to="/instagram-configuracoes" className="ds-button ds-button--md ds-button--primary">Conectar Instagram</Link></div> : <div className="instagram-direct-chat">
       <aside aria-label="Conversas do Instagram" className={`instagram-direct-list ${ativaId ? "is-hidden" : ""}`}>
         <div className="instagram-direct-list-controls">
-          <div className="instagram-direct-filters" role="group" aria-label="Filtro de conversas">{(["todos", "ia", "pendente"] as const).map((f) => <Button key={f} size="sm" variant={filtro === f ? "primary" : "outline"} aria-pressed={filtro === f} onClick={() => { setFiltro(f); setMenu(null); }}>{f === "todos" ? "Todos" : f === "ia" ? "IA" : "Responder"}</Button>)}</div>
+          <div className="instagram-direct-filters" role="group" aria-label="Filtro de conversas">{(["todos", "ia", "pendente"] as const).map((f) => <Button key={f} size="sm" variant="outline" aria-pressed={filtro === f} onClick={() => { setFiltro(f); setMenu(null); }}>{f === "todos" ? "Todos" : f === "ia" ? "IA" : "Responder"}</Button>)}</div>
           <div><label htmlFor="buscar-direct">Buscar por nome</label><Input id="buscar-direct" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou @usuário" /></div>
         </div>
         <div className="instagram-direct-contact-list">{conversas.map((c) => <div key={c.id} className="instagram-direct-list-item" onContextMenu={(e) => { e.preventDefault(); setMenu(c.id); }}>

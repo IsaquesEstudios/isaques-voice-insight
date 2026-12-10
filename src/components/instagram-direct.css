@@ -12,6 +12,7 @@ main:has(.instagram-direct-page) {
 .instagram-direct-list-controls { display: grid; gap: var(--space-3); }
 .instagram-direct-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
 .instagram-direct-filters > button { width: 100%; min-width: 0; }
+.instagram-direct-filters > button[aria-pressed="true"] { color: var(--success); border-color: var(--success); background: transparent; }
 .instagram-direct-list-controls label { display: block; font-size: var(--text-xs); margin-bottom: var(--space-1); }
 .instagram-direct-contact-list { overflow-y: auto; min-height: 0; flex: 1; }
 .instagram-direct-list-item { margin-bottom: var(--space-1); position: relative; }
