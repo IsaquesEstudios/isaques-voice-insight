@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as SeletorTesteRouteImport } from './routes/seletor-teste'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
@@ -70,11 +69,6 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SeletorTesteRoute = SeletorTesteRouteImport.update({
-  id: '/seletor-teste',
-  path: '/seletor-teste',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermosRoute = TermosRouteImport.update({
@@ -291,7 +285,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/seletor-teste': typeof SeletorTesteRoute
   '/termos': typeof TermosRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assistentes': typeof AuthenticatedAssistentesRoute
@@ -335,7 +328,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/seletor-teste': typeof SeletorTesteRoute
   '/termos': typeof TermosRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assistentes': typeof AuthenticatedAssistentesRoute
@@ -381,7 +373,6 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/seletor-teste': typeof SeletorTesteRoute
   '/termos': typeof TermosRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assistentes': typeof AuthenticatedAssistentesRoute
@@ -427,7 +418,6 @@ export interface FileRouteTypes {
     | '/'
     | '/privacidade'
     | '/reset-password'
-    | '/seletor-teste'
     | '/termos'
     | '/agenda'
     | '/assistentes'
@@ -471,7 +461,6 @@ export interface FileRouteTypes {
     | '/'
     | '/privacidade'
     | '/reset-password'
-    | '/seletor-teste'
     | '/termos'
     | '/agenda'
     | '/assistentes'
@@ -516,7 +505,6 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/privacidade'
     | '/reset-password'
-    | '/seletor-teste'
     | '/termos'
     | '/_authenticated/agenda'
     | '/_authenticated/assistentes'
@@ -562,7 +550,6 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  SeletorTesteRoute: typeof SeletorTesteRoute
   TermosRoute: typeof TermosRoute
   AtaCodeRoute: typeof AtaCodeRoute
   ReuniaoCodeRoute: typeof ReuniaoCodeRoute
@@ -603,13 +590,6 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/seletor-teste': {
-      id: '/seletor-teste'
-      path: '/seletor-teste'
-      fullPath: '/seletor-teste'
-      preLoaderRoute: typeof SeletorTesteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/termos': {
@@ -953,7 +933,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  SeletorTesteRoute: SeletorTesteRoute,
   TermosRoute: TermosRoute,
   AtaCodeRoute: AtaCodeRoute,
   ReuniaoCodeRoute: ReuniaoCodeRoute,
