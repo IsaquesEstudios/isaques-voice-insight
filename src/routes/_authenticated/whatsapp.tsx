@@ -1453,7 +1453,7 @@ function WhatsappPage() {
                       itemContent={(_i, m) => (
                         <div className="@container px-4 py-1.5">
                         <div className={`flex w-full ${m.direcao === "saida" ? "justify-end" : "justify-start"}`}>
-                          <div className={`group relative ${m.tipo === "image" && m.media_id ? "w-1/2 @min-[640px]:w-2/5 @min-[1024px]:w-[30%]" : "w-fit"} max-w-[50%] min-w-0 px-3 py-2 text-sm shadow-sm @min-[640px]:max-w-[40%] @min-[1024px]:max-w-[30%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
+                          <div className={`group relative ${m.tipo === "image" && m.media_id ? "w-1/2 @min-[640px]:w-2/5 @min-[1024px]:w-[30%]" : "w-fit"} max-w-full min-w-0 px-3 py-2 text-sm shadow-sm @min-[640px]:max-w-[40%] @min-[1024px]:max-w-[30%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
                             <MenuMensagem texto={m.texto} />
                             {m.media_id ? (
                               <div className="mb-1">
