@@ -6,7 +6,7 @@ import "./redes-sociais-navegacao.css";
 
 export function RedesSociaisFaixa({ children, navegacao }: { children: ReactNode; navegacao: ReactNode }) {
   const mobile = useIsMobile();
-  return <div className={`redes-sociais-faixa ${mobile ? "is-mobile" : ""}`}><div>{navegacao}</div><div>{children}</div></div>;
+  return <div className={`redes-sociais-faixa ${mobile ? "is-mobile" : ""}`}><div>{children}</div><div>{navegacao}</div></div>;
 }
 
 /** Marca do WhatsApp em traço, herdando a cor do texto. */
@@ -25,7 +25,7 @@ const paginas = [
   { titulo: "Disparos", url: "/whatsapp-disparos" },
 ] as const;
 
-/** Atalhos entre as páginas do WhatsApp, à esquerda da faixa superior. */
+/** Atalhos entre as páginas do WhatsApp, à direita da faixa superior. */
 export function WhatsappNavegacao() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   return (
