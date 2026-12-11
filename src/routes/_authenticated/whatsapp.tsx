@@ -1052,7 +1052,7 @@ function WhatsappPage() {
                          <Button
                            variant="outline"
                            size="sm"
-                           className="h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm"
+                           className="h-9 flex-1 gap-1 px-2 text-xs sm:px-3 sm:text-sm md:flex-none md:shrink-0"
                            title="Encerrar atendimento"
                            aria-label="Encerrar atendimento"
                            disabled={encerrarMutation.isPending}
@@ -1078,7 +1078,7 @@ function WhatsappPage() {
                       <Button
                         variant={conversaSelecionada?.manual_takeover ? "default" : "destructive"}
                         size="sm"
-                        className={`h-9 shrink-0 gap-1 px-2 text-xs sm:px-3 sm:text-sm ${conversaSelecionada?.manual_takeover ? "bg-success text-success-foreground hover:bg-success/90" : ""}`}
+                        className={`h-9 flex-1 gap-1 px-2 text-xs sm:px-3 sm:text-sm md:flex-none md:shrink-0 ${conversaSelecionada?.manual_takeover ? "bg-success text-success-foreground hover:bg-success/90" : ""}`}
                         title={
                           conversaSelecionada?.manual_takeover
                             ? "Clique para ativar a IA"
@@ -1100,7 +1100,8 @@ function WhatsappPage() {
                         <span>{conversaSelecionada?.manual_takeover ? "Ligar IA" : "Desligar IA"}</span>
                       </Button>
                     ) : null}
-                    
+  </>);
+  const menuOpcoes = (<>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Opções da conversa" title="Opções da conversa">
@@ -1403,7 +1404,7 @@ function WhatsappPage() {
             <CardContent className="flex h-dvh min-h-0 flex-col p-0 md:h-[calc(100dvh-12.5rem)] md:min-h-[360px]">
               {selecionada ? (
                 <>
-                  <div className="flex min-h-16 items-center justify-between gap-2 bg-card px-2 py-2 sm:gap-3 sm:px-4">
+                  <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 bg-card px-2 py-2 sm:gap-3 sm:px-4 md:flex-nowrap">
                     <Button
                       type="button"
                       size="icon"
@@ -1428,7 +1429,8 @@ function WhatsappPage() {
                         </span>
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">{acoesAtendimento}</div>
+                    <div className="order-last flex w-full items-center gap-2 md:order-none md:w-auto md:shrink-0">{acoesAtendimento}</div>
+                    <div className="flex shrink-0 items-center">{menuOpcoes}</div>
                   </div>
                   <div className="whatsapp-papel-parede min-h-0 flex-1">
                     <Virtuoso
@@ -1453,7 +1455,7 @@ function WhatsappPage() {
                       itemContent={(_i, m) => (
                         <div className="@container px-4 py-1.5">
                         <div className={`flex w-full ${m.direcao === "saida" ? "justify-end" : "justify-start"}`}>
-                          <div className={`group relative ${m.tipo === "image" && m.media_id ? "w-1/2 @min-[640px]:w-2/5 @min-[1024px]:w-[30%]" : "w-fit"} max-w-full min-w-0 px-3 py-2 text-sm shadow-sm @min-[640px]:max-w-[40%] @min-[1024px]:max-w-[30%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
+                          <div className={`group relative ${m.tipo === "image" && m.media_id ? "w-1/2 @min-[640px]:w-2/5 @min-[1024px]:w-[30%]" : "w-fit"} max-w-[85%] min-w-0 px-3 py-2 text-sm shadow-sm @min-[640px]:max-w-[40%] @min-[1024px]:max-w-[30%] ${m.direcao === "saida" ? "whatsapp-balao-saida rounded-lg rounded-tr-none bg-whatsapp-outgoing text-whatsapp-outgoing-foreground" : "rounded-lg rounded-tl-none bg-muted text-foreground"}`}>
                             <MenuMensagem texto={m.texto} />
                             {m.media_id ? (
                               <div className="mb-1">
