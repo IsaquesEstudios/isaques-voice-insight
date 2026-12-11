@@ -12,6 +12,48 @@ import { ContaExtraButton } from "@/components/conta-extra-button";
 export type ConexaoInstagram = { pageId: string; igId: string; username: string };
 const CHAVE = "omniasyn_instagram";
 const CHAVE_CONTA = "omniasyn:instagram-conta";
+const CHAVE_OAUTH = "omniasyn:instagram-oauth";
+
+function ehCelular() {
+  return /Android|iPhone|iPad|iPod|Mobile|IEMobile|Opera Mini/i.test(navigator.userAgent)
+    || (window.matchMedia("(max-width: 767px)").matches && window.matchMedia("(pointer: coarse)").matches);
+}
+
+function montarUrlLoginUnificado(appId: string, configId: string, redirectUri: string, state: string) {
+  const params = new URLSearchParams({
+    client_id: appId,
+    config_id: configId,
+    display: "popup",
+    override_default_response_type: "true",
+    redirect_uri: redirectUri,
+    response_type: "code",
+    state,
+    prompt: "login",
+  });
+  return `https://www.facebook.com/dialog/oauth?${params.toString()}`;
+}
+
+/** Lê e valida o retorno do Login Unificado da Meta após redirecionamento no celular. */
+export function lerRetornoOAuthInstagram(): { ok: true; code: string; redirectUri: string } | { ok: false; erro: string } | null {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get("code");
+  const erro = params.get("error");
+  if (!code && !erro) return null;
+  const state = params.get("state");
+  window.history.replaceState({}, "", window.location.pathname);
+  const salvoBruto = sessionStorage.getItem(CHAVE_OAUTH);
+  sessionStorage.removeItem(CHAVE_OAUTH);
+  if (erro) return { ok: false, erro: "Login cancelado ou autorização não concluída." };
+  try {
+    const salvo = salvoBruto ? (JSON.parse(salvoBruto) as { state?: string; redirectUri?: string }) : null;
+    if (!salvo?.state || !salvo.redirectUri || salvo.state !== state) {
+      return { ok: false, erro: "Sessão de login expirada. Tente conectar novamente." };
+    }
+    return { ok: true, code: code as string, redirectUri: salvo.redirectUri };
+  } catch {
+    return { ok: false, erro: "Sessão de login expirada. Tente conectar novamente." };
+  }
+}
 
 type FBLite = {
   init: (o: Record<string, unknown>) => void;
@@ -69,11 +111,34 @@ export function useInstagram() {
     localStorage.removeItem(CHAVE);
   }, []);
 
+  async function finalizarConexao(code: string, redirectUri?: string) {
+    setCarregando(true);
+    try {
+      const c = await conectarFn({ data: redirectUri ? { code, redirectUri } : { code } });
+      await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
+      selecionar(c.igId);
+      toast.success(`Instagram @${c.username} conectado.`);
+      if (c.foraDoPlano) toast.warning("Outras contas liberadas na Meta não foram conectadas porque passam do limite do seu plano.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível conectar.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
   async function conectar() {
     setCarregando(true);
     try {
       const cfg = await config();
       if (!cfg.appId || !cfg.configId || !cfg.configurado) throw new Error("A integração com a Meta não está configurada.");
+      if (ehCelular()) {
+        const state = crypto.randomUUID();
+        const redirectUri = `${window.location.origin}/instagram-configuracoes`;
+        sessionStorage.setItem(CHAVE_OAUTH, JSON.stringify({ state, redirectUri }));
+        // No celular, o SDK da Meta força display=touch e esconde a opção do Instagram; o redirecionamento mantém display=popup.
+        window.location.assign(montarUrlLoginUnificado(cfg.appId, cfg.configId, redirectUri, state));
+        return;
+      }
       const FB = await sdk(cfg.appId);
       const code = await new Promise<string>((res, rej) =>
         FB.login((r) => (r.authResponse?.code ? res(r.authResponse.code) : rej(new Error("Login cancelado ou autorização não concluída."))), {
@@ -83,14 +148,9 @@ export function useInstagram() {
           prompt: "login",
         }),
       );
-      const c = await conectarFn({ data: { code } });
-      await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
-      selecionar(c.igId);
-      toast.success(`Instagram @${c.username} conectado.`);
-      if (c.foraDoPlano) toast.warning("Outras contas liberadas na Meta não foram conectadas porque passam do limite do seu plano.");
+      await finalizarConexao(code);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível conectar.");
-    } finally {
       setCarregando(false);
     }
   }
@@ -107,7 +167,7 @@ export function useInstagram() {
   }
 
   // "verificando" só na primeira consulta: depois o cache mantém a tela estável enquanto atualiza.
-  return { conexao, contas, selecionar, limite, podeAdicionar: contas.length < limite, conectar, desconectar,
+  return { conexao, contas, selecionar, limite, podeAdicionar: contas.length < limite, conectar, finalizarConexao, desconectar,
     carregando: carregando || consulta.isLoading, verificando: consulta.isPending, usuarioId,
     aviso: consulta.isError ? "Não foi possível consultar sua conexão do Instagram. Tente novamente." : consulta.data?.aviso ?? null };
 }

@@ -66,6 +66,14 @@ test("login unificado troca o código no servidor e conecta Instagram sem Págin
   expect(urls.some((url) => url.includes("fb_exchange_token"))).toBe(false);
   expect(urls.some((url) => url.includes("/me/accounts"))).toBe(false);
 });
+test("login unificado pelo redirecionamento mobile envia redirect_uri na troca do código e rejeita URL inválida", async () => {
+  const urls = metaUnificada([{ id: "ig-mobile", username: "lojamobile" }]);
+  const redirectUri = "https://app.omniasyn.com/instagram-configuracoes";
+  const conectado = await conectarInstagram({ data: { code: "codigo-mobile", redirectUri } });
+  expect(conectado).toEqual({ pageId: "ig-mobile", igId: "ig-mobile", username: "lojamobile", foraDoPlano: 0 });
+  expect(urls.some((url) => url.includes("code=codigo-mobile") && url.includes(`redirect_uri=${encodeURIComponent(redirectUri)}`))).toBe(true);
+  expect(() => conectarInstagram({ data: { code: "codigo-mobile", redirectUri: "http://inseguro.test/cb" } })).toThrow("URL de retorno inválida");
+});
 test("salva credencial protegida e restaura conexão sem novo login, isolada por dono", async () => {
   meta([pagina(1)]);
   const connected = await conectarInstagram({ data: { accessToken: "short-token" } });

@@ -8,7 +8,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { InstagramNavegacao } from "@/components/instagram/instagram-navegacao";
 import { RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { Alert, Button, Card, Select, Switch } from "@/design-system/the-cozy-codex-533835";
-import { useInstagram, BarraConexaoInstagram, SeletorContaInstagram } from "@/lib/instagram-conexao";
+import { useInstagram, BarraConexaoInstagram, SeletorContaInstagram, lerRetornoOAuthInstagram } from "@/lib/instagram-conexao";
 import { configuracaoIaDirect, salvarIaDirect } from "@/lib/instagram-direct.functions";
 
 export const Route = createFileRoute("/_authenticated/instagram-configuracoes")({
@@ -33,6 +33,15 @@ function ConfiguracoesPage() {
   const [agente, setAgente] = useState("");
   const [salvando, setSalvando] = useState(false);
   useEffect(() => { setAutomatico(config.data?.automatico ?? false); setAgente(config.data?.agentId ?? ""); }, [config.data?.automatico, config.data?.agentId]);
+  useEffect(() => {
+    const retorno = lerRetornoOAuthInstagram();
+    if (!retorno) return;
+    if (!retorno.ok) {
+      toast.error(retorno.erro);
+      return;
+    }
+    void ig.finalizarConexao(retorno.code, retorno.redirectUri);
+  }, []);
   const bloqueado = !ig.conexao || salvando || config.isPending || Boolean(config.data?.aviso) || config.isError;
 
   async function salvar() {

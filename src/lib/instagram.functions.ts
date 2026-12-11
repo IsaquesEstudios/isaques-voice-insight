@@ -46,8 +46,14 @@ type ContaMeta = { id: string; name: string; access_token: string; instagram_bus
 
 export const conectarInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { accessToken?: string; code?: string }) => {
-    if (typeof i?.code === "string" && i.code && i.code.length <= 4096) return { code: i.code };
+  .inputValidator((i: { accessToken?: string; code?: string; redirectUri?: string }) => {
+    if (typeof i?.code === "string" && i.code && i.code.length <= 4096) {
+      const redirectUri = typeof i.redirectUri === "string" && i.redirectUri ? i.redirectUri : undefined;
+      if (redirectUri && (!/^https:\/\/\S+$/i.test(redirectUri) || redirectUri.length > 512)) {
+        throw new Error("URL de retorno inválida.");
+      }
+      return redirectUri ? { code: i.code, redirectUri } : { code: i.code };
+    }
     // Mantém a renovação pelo fluxo antigo disponível para integrações já existentes.
     if (typeof i?.accessToken === "string" && i.accessToken && i.accessToken.length <= 4096) return { accessToken: i.accessToken };
     throw new Error("Login da Meta não concluído.");
@@ -58,7 +64,9 @@ export const conectarInstagram = createServerFn({ method: "POST" })
     if (!appId || !appSecret) throw new Error("A integração com a Meta não está configurada.");
     let comIg: ContaMeta[];
     if (data.code) {
-      const troca = await fetch(`${GRAPH}/oauth/access_token?client_id=${encodeURIComponent(appId)}&client_secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(data.code)}`);
+      const params = new URLSearchParams({ client_id: appId, client_secret: appSecret, code: data.code });
+      if (data.redirectUri) params.set("redirect_uri", data.redirectUri);
+      const troca = await fetch(`${GRAPH}/oauth/access_token?${params.toString()}`);
       const token = await troca.json().catch(() => ({})) as { access_token?: string; error?: { message?: string } };
       if (!troca.ok || !token.access_token) throw new Error(token.error?.message ?? "A Meta não concluiu a autorização. Tente conectar novamente.");
       const contas = await graph<{ data: { id: string; username?: string }[] }>("/me/assigned_instagram_accounts?fields=id,username&limit=100", token.access_token);
