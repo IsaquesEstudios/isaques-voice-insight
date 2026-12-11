@@ -24,12 +24,6 @@ export const PRIMEIROS_PASSOS = [
   },
 ] as const;
 
-/** Atalhos que ficam abaixo dos passos, sem contar como passo. */
-export const ATALHOS_EXTRAS = [
-  { rotulo: "Adicionar equipe", to: "/equipe" },
-  { rotulo: "Ver faturamento", to: "/cobranca" },
-] as const;
-
 export type IdPasso = (typeof PRIMEIROS_PASSOS)[number]["id"];
 
 /** Mostra só os passos que a pessoa pode configurar; em cada um, só as páginas liberadas. */
@@ -40,10 +34,6 @@ export function passosVisiveis(acesso: Acesso) {
     descricao: passo.descricao,
     rotas: passo.rotas.filter((rota: string) => podeAcessar(rota, acesso)),
   })).filter((passo) => passo.rotas.length > 0);
-}
-
-export function atalhosVisiveis(acesso: Acesso) {
-  return ATALHOS_EXTRAS.filter((a) => podeAcessar(a.to, acesso));
 }
 
 export type SituacaoCanal = { conectado: boolean; comAtendente: boolean };

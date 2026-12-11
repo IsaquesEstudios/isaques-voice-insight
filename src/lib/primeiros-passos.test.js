@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { atalhosVisiveis, canaisProntos, canalSemAtendente, passosVisiveis } from "./primeiros-passos";
+import { canaisProntos, canalSemAtendente, passosVisiveis } from "./primeiros-passos";
 
 describe("guia Comece por aqui", () => {
   it("mostra ao dono da conta os três passos, na ordem", () => {
     const ids = passosVisiveis({ isOwner: true, permissoes: [] }).map((p) => p.id);
     expect(ids).toEqual(["ia", "assistente", "canais"]);
-  });
-
-  it("mantém equipe e faturamento como atalhos para o dono", () => {
-    expect(atalhosVisiveis({ isOwner: true, permissoes: [] }).map((a) => a.to)).toEqual(["/equipe", "/cobranca"]);
   });
 
   it("mostra ao colaborador só o passo e a rede que ele pode configurar", () => {

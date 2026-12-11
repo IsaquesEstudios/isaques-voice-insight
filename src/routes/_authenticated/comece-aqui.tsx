@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2 } from "lucide-react";
 
@@ -9,7 +9,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { CanaisDialog, ChavesDialog, useCanais } from "@/components/primeiros-passos/canais";
 import { Badge, Card } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
-import { atalhosVisiveis, passosVisiveis, type IdPasso } from "@/lib/primeiros-passos";
+import { passosVisiveis, type IdPasso } from "@/lib/primeiros-passos";
 import { getGeminiCredentialStatus, listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/comece-aqui")({
@@ -29,7 +29,6 @@ export const Route = createFileRoute("/_authenticated/comece-aqui")({
 function ComeceAquiPage() {
   const acesso = useMeuAcesso();
   const passos = passosVisiveis(acesso.data);
-  const atalhos = atalhosVisiveis(acesso.data);
   const [aberto, setAberto] = useState<IdPasso | null>(null);
   const statusGemini = useServerFn(getGeminiCredentialStatus);
   const listarAgentes = useServerFn(listWhatsappAiAgents);
@@ -86,15 +85,6 @@ function ComeceAquiPage() {
             );
           })}
         </ol>
-
-        {atalhos.length ? (
-          <nav aria-label="Outros atalhos" className="flex flex-wrap items-center gap-(--space-4) text-sm text-muted-foreground">
-            <span>Depois, se quiser:</span>
-            {atalhos.map((a) => (
-              <Link key={a.to} to={a.to} className="font-medium text-primary underline underline-offset-4 hover:no-underline">{a.rotulo}</Link>
-            ))}
-          </nav>
-        ) : null}
       </div>
 
       <ChavesDialog aberto={aberto === "ia"} aoFechar={() => setAberto(null)} />
