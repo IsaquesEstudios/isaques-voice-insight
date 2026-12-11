@@ -53,6 +53,7 @@ function ConfiguracoesPage() {
         <SeletorContaFacebook ig={ig} />
       </div>
     </RedesSociaisFaixa>
+    {ig.conexao ? <>
     <BarraConexaoFacebook ig={ig} />
     <Card>
       <form className="grid gap-[var(--space-6)] md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); salvar(); }}>
@@ -62,7 +63,6 @@ function ConfiguracoesPage() {
           <p className="text-[length:var(--text-sm)] text-muted-foreground">Quando alguém da equipe responde ou assume uma conversa, a IA para naquela conversa. As respostas seguem a regra da Meta: só até 24 horas depois da última mensagem do cliente.</p>
         </div>
         <div className="flex flex-col gap-[var(--space-4)]">
-          {!ig.conexao && !ig.verificando ? <Alert variant="warning">Conecte seu Facebook acima para configurar a IA.</Alert> : null}
           {config.data?.aviso || config.isError ? <Alert variant="warning">{config.data?.aviso ?? "Não foi possível carregar a configuração da IA."}</Alert> : null}
           <div className="flex flex-col gap-[var(--space-2)]">
             <label htmlFor="assistente-facebook" className="text-[length:var(--text-sm)] font-[number:var(--weight-medium)] text-foreground">IA que fará os atendimentos</label>
@@ -80,5 +80,12 @@ function ConfiguracoesPage() {
         </div>
       </form>
     </Card>
+    </> : <section aria-label="Conexão do Facebook" className="flex min-h-[calc(var(--space-12)*8)] flex-col items-center justify-center gap-[var(--space-4)]">
+      <Button onClick={ig.conectar} disabled={ig.carregando || ig.verificando}>
+        <Facebook className="h-[var(--space-5)] w-[var(--space-5)]" aria-hidden="true" />
+        {ig.verificando ? "Consultando conexão…" : ig.carregando ? "Conectando…" : "Conectar Facebook"}
+      </Button>
+      {ig.aviso ? <Alert variant="warning">{ig.aviso}</Alert> : null}
+    </section>}
   </div></DashboardShell>;
 }
