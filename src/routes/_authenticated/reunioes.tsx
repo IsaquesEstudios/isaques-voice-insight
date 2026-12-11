@@ -263,11 +263,11 @@ function ReunioesPage() {
         ) : (
           <>
             <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary">
+              <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
                   <Video className="h-5 w-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-bold tracking-tight">Reunião em vídeo</h1>
                     <Badge variant="secondary">Em breve</Badge>
@@ -277,12 +277,12 @@ function ReunioesPage() {
                   </p>
                 </div>
               </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setJoinOpen(true)} className="gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => setJoinOpen(true)} className="flex-1 gap-2 sm:flex-none">
                   <LogIn className="h-4 w-4" />
                   Entrar com código
                 </Button>
-                <Button onClick={() => setCreateOpen(true)} className="gap-2">
+                <Button onClick={() => setCreateOpen(true)} className="flex-1 gap-2 sm:flex-none">
                   <Plus className="h-4 w-4" />
                   Nova reunião
                 </Button>

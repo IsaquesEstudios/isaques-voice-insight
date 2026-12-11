@@ -426,7 +426,7 @@ function WhatsappNumerosPage() {
     <DashboardShell>
       <div className="flex w-full min-w-0 flex-col gap-6">
         <RedesSociaisFaixa navegacao={<WhatsappNavegacao />}>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 sm:flex sm:justify-between">
+        <div className="flex flex-col items-start gap-(--space-4) sm:flex-row sm:justify-between">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Números de WhatsApp
