@@ -6,6 +6,8 @@ import { avisoLimiteInstagram, planejarConexoes } from "./instagram-contas";
 import { LIMITE_INSTAGRAM } from "./planos";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
+// Identificador público da configuração de Login Unificado criada no aplicativo da Meta.
+const CONFIG_LOGIN_UNIFICADO = "2270778740529998";
 // Cache apenas de capacidade: não guarda mensagens nem credenciais.
 const camposDirect = new Map<string, { campos: string; ate: number }>();
 
@@ -31,26 +33,49 @@ function validaConn(i: unknown): Conn {
   return c;
 }
 
+/** Configuração pública do Login Unificado; o segredo do aplicativo fica somente no servidor. */
+export const obterConfigInstagram = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => ({
+    appId: process.env["META_APP_ID"] ?? null,
+    configId: CONFIG_LOGIN_UNIFICADO,
+    configurado: Boolean(process.env["META_APP_ID"] && process.env["META_APP_SECRET"]),
+  }));
+
+type ContaMeta = { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } };
+
 export const conectarInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { accessToken: string }) => {
-    if (!i?.accessToken) throw new Error("Login da Meta não concluído.");
-    return i;
+  .inputValidator((i: { accessToken?: string; code?: string }) => {
+    if (typeof i?.code === "string" && i.code && i.code.length <= 4096) return { code: i.code };
+    // Mantém a renovação pelo fluxo antigo disponível para integrações já existentes.
+    if (typeof i?.accessToken === "string" && i.accessToken && i.accessToken.length <= 4096) return { accessToken: i.accessToken };
+    throw new Error("Login da Meta não concluído.");
   })
   .handler(async ({ data, context }) => {
     const appId = process.env["META_APP_ID"];
     const appSecret = process.env["META_APP_SECRET"];
     if (!appId || !appSecret) throw new Error("A integração com a Meta não está configurada.");
-    const longo = await fetch(
-      `${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${appId}&client_secret=${appSecret}&fb_exchange_token=${encodeURIComponent(data.accessToken)}`,
-    ).then((r) => r.json() as Promise<{ access_token?: string }>);
-    const userToken = longo.access_token ?? data.accessToken;
-    const pages = await graph<{
-      data: { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } }[];
-    }>("/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}", userToken);
-    const comIg = pages.data.filter((p) => p.instagram_business_account);
+    let comIg: ContaMeta[];
+    if (data.code) {
+      const troca = await fetch(`${GRAPH}/oauth/access_token?client_id=${encodeURIComponent(appId)}&client_secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(data.code)}`);
+      const token = await troca.json().catch(() => ({})) as { access_token?: string; error?: { message?: string } };
+      if (!troca.ok || !token.access_token) throw new Error(token.error?.message ?? "A Meta não concluiu a autorização. Tente conectar novamente.");
+      const contas = await graph<{ data: { id: string; username?: string }[] }>("/me/assigned_instagram_accounts?fields=id,username&limit=100", token.access_token);
+      // No Login Unificado, o identificador da própria conta do Instagram substitui a Página nas chamadas.
+      comIg = contas.data.map((ig) => ({ id: ig.id, name: ig.username ?? ig.id, access_token: token.access_token as string,
+        instagram_business_account: { id: ig.id, username: ig.username } }));
+    } else {
+      const accessToken = data.accessToken as string;
+      const longo = await fetch(
+        `${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${appId}&client_secret=${appSecret}&fb_exchange_token=${encodeURIComponent(accessToken)}`,
+      ).then((r) => r.json() as Promise<{ access_token?: string }>);
+      const userToken = longo.access_token ?? accessToken;
+      const pages = await graph<{ data: ContaMeta[] }>("/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}", userToken);
+      comIg = pages.data.filter((p) => p.instagram_business_account);
+    }
     if (!comIg.length) {
-      throw new Error("Nenhuma conta comercial do Instagram vinculada a uma Página foi encontrada.");
+      throw new Error("Nenhuma conta profissional do Instagram foi autorizada. Conecte novamente e selecione sua conta.");
     }
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { encryptApiKey } = await import("@/lib/whatsapp-ai.server");

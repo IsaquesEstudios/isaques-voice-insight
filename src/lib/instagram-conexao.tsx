@@ -4,8 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Instagram } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Select } from "@/design-system/the-cozy-codex-533835";
-import { obterConfigWhatsapp } from "@/lib/whatsapp.functions";
-import { conectarInstagram, statusConexaoInstagram, desconectarInstagram } from "@/lib/instagram.functions";
+import { conectarInstagram, obterConfigInstagram, statusConexaoInstagram, desconectarInstagram } from "@/lib/instagram.functions";
 import { resumoContasPlano } from "@/lib/instagram-contas";
 import "@/lib/instagram-conexao.css";
 import { ContaExtraButton } from "@/components/conta-extra-button";
@@ -13,12 +12,10 @@ import { ContaExtraButton } from "@/components/conta-extra-button";
 export type ConexaoInstagram = { pageId: string; igId: string; username: string };
 const CHAVE = "omniasyn_instagram";
 const CHAVE_CONTA = "omniasyn:instagram-conta";
-const ESCOPOS =
-  "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_content_publish,instagram_manage_insights,pages_show_list,pages_read_engagement,pages_manage_metadata,pages_messaging,business_management";
 
 type FBLite = {
   init: (o: Record<string, unknown>) => void;
-  login: (cb: (r: { authResponse?: { accessToken?: string } }) => void, o: Record<string, unknown>) => void;
+  login: (cb: (r: { authResponse?: { code?: string } }) => void, o: Record<string, unknown>) => void;
 };
 
 function sdk(appId: string) {
@@ -48,7 +45,7 @@ function sdk(appId: string) {
 export function useInstagram() {
   const queryClient = useQueryClient();
   const [carregando, setCarregando] = useState(false);
-  const config = useServerFn(obterConfigWhatsapp);
+  const config = useServerFn(obterConfigInstagram);
   const conectarFn = useServerFn(conectarInstagram);
   const statusFn = useServerFn(statusConexaoInstagram);
   const desconectarFn = useServerFn(desconectarInstagram);
@@ -76,16 +73,17 @@ export function useInstagram() {
     setCarregando(true);
     try {
       const cfg = await config();
-      if (!cfg.appId) throw new Error("A integração com a Meta não está configurada.");
+      if (!cfg.appId || !cfg.configId || !cfg.configurado) throw new Error("A integração com a Meta não está configurada.");
       const FB = await sdk(cfg.appId);
-      const accessToken = await new Promise<string>((res, rej) =>
-        FB.login((r) => (r.authResponse?.accessToken ? res(r.authResponse.accessToken) : rej(new Error("Login cancelado."))), {
-          scope: ESCOPOS,
-          return_scopes: true,
-          auth_type: "rerequest",
+      const code = await new Promise<string>((res, rej) =>
+        FB.login((r) => (r.authResponse?.code ? res(r.authResponse.code) : rej(new Error("Login cancelado ou autorização não concluída."))), {
+          config_id: cfg.configId,
+          response_type: "code",
+          override_default_response_type: true,
+          prompt: "login",
         }),
       );
-      const c = await conectarFn({ data: { accessToken } });
+      const c = await conectarFn({ data: { code } });
       await queryClient.invalidateQueries({ queryKey: ["instagram-conexao"] });
       selecionar(c.igId);
       toast.success(`Instagram @${c.username} conectado.`);
