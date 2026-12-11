@@ -17,19 +17,19 @@ export function ChannelActivityChart({
 
   return (
     <Card className="h-full rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-2">
-        <div>
+      <CardHeader className="flex flex-col gap-2 space-y-0 pb-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <CardTitle className="text-base">Atividade por canal</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">Movimentações dos últimos {rangeDays} dias</p>
         </div>
-        <div className="hidden flex-wrap items-center gap-3 text-xs sm:flex">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />WhatsApp</span>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-success" />Disparos</span>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-warning" />Reuniões</span>
         </div>
       </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col pt-4">
-        <div className="h-full min-h-[270px] w-full">
+      <CardContent className="flex min-h-0 flex-1 flex-col pt-2 sm:pt-4">
+        <div className="h-56 w-full sm:h-full sm:min-h-[270px]">
           {loading ? (
             <Skeleton className="h-full w-full rounded-lg" />
           ) : !hasData ? (

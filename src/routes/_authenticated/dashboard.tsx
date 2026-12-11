@@ -84,16 +84,13 @@ function DashboardPage() {
 
   return (
     <DashboardShell>
-      <div className="flex h-full min-h-0 flex-col space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Visão geral</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Acompanhe os canais e as atividades mais importantes da sua operação.
-            </p>
+      <div className="flex h-full min-h-0 flex-col gap-4 md:gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">Visão geral</h1>
           </div>
           <Select value={String(rangeDays)} onValueChange={(v) => setRangeDays(Number(v))}>
-            <SelectTrigger className="h-9 w-[150px] border-border/60 bg-card/60 text-xs">
+            <SelectTrigger className="h-(--control-sm) w-36 border-border/60 bg-card/60 text-xs sm:h-(--control-md) sm:w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -103,6 +100,9 @@ function DashboardPage() {
               <SelectItem value="90">Últimos 90 dias</SelectItem>
             </SelectContent>
           </Select>
+          <p className="col-span-2 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:text-sm">
+            Acompanhe os canais e as atividades mais importantes da sua operação.
+          </p>
         </div>
 
         {overview.isError ? (
@@ -115,8 +115,9 @@ function DashboardPage() {
           </Alert>
         ) : null}
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
           <MetricCard
+            compactOnMobile
             label="Mensagens no WhatsApp"
             value={number(data?.summary.whatsappMessages)}
             hint={`Em ${number(data?.summary.whatsappConversations)} conversas no período`}
@@ -124,6 +125,7 @@ function DashboardPage() {
             loading={overview.isPending}
           />
           <MetricCard
+            compactOnMobile
             label="Contatos em campanhas"
             value={number(data?.summary.campaignContacts)}
             hint={`${number(data?.campaigns.sent)} envios concluídos`}
@@ -131,6 +133,7 @@ function DashboardPage() {
             loading={overview.isPending}
           />
           <MetricCard
+            compactOnMobile
             label="Conversas não lidas"
             value={number(data?.whatsapp.unread)}
             hint="Pendências para a equipe"
@@ -138,6 +141,7 @@ function DashboardPage() {
             loading={overview.isPending}
           />
           <MetricCard
+            compactOnMobile
             label="Reuniões no período"
             value={number(data?.summary.meetings)}
             hint={`${number(data?.meetings.transcripts)} com ata disponível`}
@@ -145,6 +149,8 @@ function DashboardPage() {
             loading={overview.isPending}
           />
           <MetricCard
+            compactOnMobile
+            className="col-span-2 sm:col-span-1"
             label="Tokens de IA (Gemini)"
             value={number(tokens.data?.total)}
             hint={
@@ -174,7 +180,7 @@ function DashboardPage() {
               <RecentActivity items={data?.activity ?? []} loading={overview.isPending} />
             </div>
           </div>
-          <div className="xl:col-span-2">
+          <div className="hidden xl:col-span-2 xl:block">
             <QuickPanel />
           </div>
         </section>
