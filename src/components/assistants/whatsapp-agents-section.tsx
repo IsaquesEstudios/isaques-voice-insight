@@ -3,7 +3,7 @@ import { normalizarReuniao, REUNIAO_PADRAO } from "@/lib/agenda-ia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -87,21 +87,10 @@ function agentToForm(agent: Agent): FormState {
   };
 }
 
-export function WhatsappAgentsSection() {
+function useSalvarAssistente(aoSalvar: () => void) {
   const queryClient = useQueryClient();
-  const listAgents = useServerFn(listWhatsappAiAgents);
-  const listNumbers = useServerFn(listarNumerosWhatsapp);
   const saveAgent = useServerFn(saveWhatsappAiAgent);
-  const removeAgent = useServerFn(deleteWhatsappAiAgent);
-  const getCredentialStatus = useServerFn(getGeminiCredentialStatus);
-  const [form, setForm] = useState<FormState | null>(null);
-  const getDestino = useServerFn(getEmailDestino);
-  const destino = useQuery({ queryKey: ["email-destino"], queryFn: () => getDestino() });
-
-  const agents = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listAgents() });
-  const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
-  const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
-  const save = useMutation({
+  return useMutation({
     mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: value.assuntos.filter((a) => a.nome.trim() || a.instrucoes.trim()) } }),
     // Guarda na tela o que foi salvo e só fecha depois de recarregar a lista:
     // reabrir antes mostrava os valores antigos.
@@ -134,10 +123,50 @@ export function WhatsappAgentsSection() {
       }
       await queryClient.invalidateQueries({ queryKey: ["whatsapp-ai-agents"] });
       toast.success("Assistente salvo.");
-      setForm(null);
+      aoSalvar();
     },
     onError: (error: Error) => toast.error(error.message),
   });
+}
+
+/** Pop-up de criação de assistente, o mesmo da página Assistentes Virtuais. */
+export function CriarAssistenteDialog({ aoFechar }: { aoFechar: () => void }) {
+  const listAgents = useServerFn(listWhatsappAiAgents);
+  const getCredentialStatus = useServerFn(getGeminiCredentialStatus);
+  const getDestino = useServerFn(getEmailDestino);
+  const [form, setForm] = useState<FormState | null>(emptyForm);
+  const destino = useQuery({ queryKey: ["email-destino"], queryFn: () => getDestino() });
+  const agents = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listAgents() });
+  const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
+  const save = useSalvarAssistente(aoFechar);
+  useEffect(() => { if (form === null) aoFechar(); }, [form, aoFechar]);
+  return (
+    <AgentWizardDialog
+      emailConta={destino.data?.email}
+      form={form}
+      setForm={setForm}
+      areasExistentes={(agents.data ?? []).map((a) => AREA_LEGADA[a.area] ?? a.area)}
+      geminiConfigurado={geminiStatus.data ? geminiStatus.data.configured : true}
+      salvando={save.isPending}
+      onSalvar={(f) => save.mutate(f)}
+    />
+  );
+}
+
+export function WhatsappAgentsSection() {
+  const queryClient = useQueryClient();
+  const listAgents = useServerFn(listWhatsappAiAgents);
+  const listNumbers = useServerFn(listarNumerosWhatsapp);
+  const removeAgent = useServerFn(deleteWhatsappAiAgent);
+  const getCredentialStatus = useServerFn(getGeminiCredentialStatus);
+  const [form, setForm] = useState<FormState | null>(null);
+  const getDestino = useServerFn(getEmailDestino);
+  const destino = useQuery({ queryKey: ["email-destino"], queryFn: () => getDestino() });
+
+  const agents = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listAgents() });
+  const geminiStatus = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => getCredentialStatus() });
+  const numbers = useQuery({ queryKey: ["whatsapp-numeros"], queryFn: () => listNumbers() });
+  const save = useSalvarAssistente(() => setForm(null));
   const remove = useMutation({
     mutationFn: (id: string) => removeAgent({ data: { id } }),
     onSuccess: () => {

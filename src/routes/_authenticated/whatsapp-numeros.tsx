@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { WhatsappNavegacao, RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, AlertTriangle, Store, CheckCircle2, Hash, Loader2, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Store, CheckCircle2, ChevronRight, Hash, Loader2, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -139,6 +139,7 @@ function WhatsappNumerosPage() {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [perfilNumero, setPerfilNumero] = useState<{ id: string; titulo: string } | null>(null);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const carregarConfig = useServerFn(obterConfigWhatsapp);
   const limitesFn = useServerFn(consultarLimitesContas);
   const limites = useQuery({ queryKey: ["contas-limites"], queryFn: () => limitesFn(), staleTime: 30_000 });
@@ -579,14 +580,31 @@ function WhatsappNumerosPage() {
                 <section className="space-y-2">
                   <p className="text-sm font-medium text-foreground">Conexões com o seu agente</p>
                   <ol className="grid gap-2">
-                    {etapas.map((e, i) => (
-                      <li key={e.titulo} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${e.feito ? "border-success/60 bg-success/10 text-foreground" : "border-warning/70 bg-warning/10 text-warning"}`}>
-                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground"}`}>
-                          {e.feito ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
-                        </span>
-                        <span>{e.titulo}{!e.feito && i === proximo ? " · próximo passo" : ""}</span>
-                      </li>
-                    ))}
+                    {etapas.map((e, i) => {
+                      const verificar = () => { setVerificando(n.phone_number_id); setCodigo(""); };
+                      // Cada passo leva ao lugar onde ele é configurado.
+                      const acao = i === 1 && !e.feito ? verificar
+                        : i === 2 && !e.feito ? (n.verification_status === "VERIFIED" ? () => { setCriarPin(n.phone_number_id); setNovoPin(""); } : verificar)
+                        : i === 3 ? () => { if ((assistentes.data ?? []).length === 0) navigate({ to: "/assistentes" }); else document.getElementById("vincular-ia")?.focus(); }
+                        : null;
+                      const conteudo = (
+                        <>
+                          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${e.feito ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground"}`}>
+                            {e.feito ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
+                          </span>
+                          <span>{e.titulo}{!e.feito && i === proximo ? " · próximo passo" : ""}</span>
+                        </>
+                      );
+                      return (
+                        <li key={e.titulo} className={`rounded-md border text-xs ${e.feito ? "border-success/60 bg-success/10 text-foreground" : "border-warning/70 bg-warning/10 text-warning"}`}>
+                          {acao ? (
+                            <button type="button" onClick={acao} title={`Configurar: ${e.titulo}`} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:underline">{conteudo}<ChevronRight className="ml-auto h-3 w-3 shrink-0" aria-hidden="true" /></button>
+                          ) : (
+                            <div className="flex items-center gap-2 px-3 py-2">{conteudo}</div>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ol>
                 </section>
 
