@@ -38,7 +38,6 @@ export function MetricCard({
         className,
       )}
     >
-      <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-primary/5 blur-2xl transition-opacity group-hover:bg-primary/10" />
       <div className={cn("relative flex items-start justify-between", compactOnMobile ? "gap-(--space-2) sm:gap-(--space-3)" : "gap-(--space-3)")}>
         <div className="min-w-0 flex-1">
           <p className="text-(length:--text-xs) font-(number:--weight-medium) uppercase tracking-wide text-muted-foreground">

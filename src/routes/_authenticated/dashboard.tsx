@@ -85,12 +85,12 @@ function DashboardPage() {
   return (
     <DashboardShell>
       <div className="flex h-full min-h-0 flex-col gap-(--space-4) md:gap-(--space-6)">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-(--space-3) gap-y-(--space-2)">
+        <div className="grid grid-cols-2 items-center gap-x-(--space-3) gap-y-(--space-2)">
           <div className="min-w-0">
             <h1 className="truncate text-(length:--text-xl) font-(number:--weight-bold) tracking-tight text-foreground sm:text-(length:--text-2xl)">Visão geral</h1>
           </div>
           <Select value={String(rangeDays)} onValueChange={(v) => setRangeDays(Number(v))}>
-            <SelectTrigger className="h-(--control-sm) border-border/60 bg-card/60 text-(length:--text-xs) sm:h-(--control-md)">
+            <SelectTrigger className="h-(--control-sm) min-w-0 shrink-0 border-border/60 bg-card/60 text-(length:--text-xs) sm:h-(--control-md)">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
