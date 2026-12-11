@@ -84,13 +84,13 @@ function DashboardPage() {
 
   return (
     <DashboardShell>
-      <div className="flex h-full min-h-0 flex-col gap-4 md:gap-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+      <div className="flex h-full min-h-0 flex-col gap-(--space-4) md:gap-(--space-6)">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-(--space-3) gap-y-(--space-2)">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">Visão geral</h1>
+            <h1 className="truncate text-(length:--text-xl) font-(number:--weight-bold) tracking-tight text-foreground sm:text-(length:--text-2xl)">Visão geral</h1>
           </div>
           <Select value={String(rangeDays)} onValueChange={(v) => setRangeDays(Number(v))}>
-            <SelectTrigger className="h-(--control-sm) w-36 border-border/60 bg-card/60 text-xs sm:h-(--control-md) sm:w-40">
+            <SelectTrigger className="h-(--control-sm) border-border/60 bg-card/60 text-(length:--text-xs) sm:h-(--control-md)">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -100,7 +100,7 @@ function DashboardPage() {
               <SelectItem value="90">Últimos 90 dias</SelectItem>
             </SelectContent>
           </Select>
-          <p className="col-span-2 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:text-sm">
+          <p className="col-span-2 line-clamp-2 text-(length:--text-xs) text-muted-foreground sm:line-clamp-none sm:text-(length:--text-sm)">
             Acompanhe os canais e as atividades mais importantes da sua operação.
           </p>
         </div>
@@ -115,7 +115,7 @@ function DashboardPage() {
           </Alert>
         ) : null}
 
-        <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+        <section className="grid grid-cols-2 gap-(--space-3) sm:gap-(--space-4) xl:grid-cols-5">
           <MetricCard
             compactOnMobile
             label="Mensagens no WhatsApp"
@@ -166,7 +166,7 @@ function DashboardPage() {
         <section
           ref={paineisRef}
           style={{ "--altura-paineis": alturaPaineis } as CSSProperties}
-          className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:min-h-(--altura-paineis) xl:grid-cols-3"
+          className="grid min-h-0 flex-1 grid-cols-1 gap-(--space-4) xl:min-h-(--altura-paineis) xl:grid-cols-3"
         >
           <div className="xl:col-span-2">
             <ChannelActivityChart

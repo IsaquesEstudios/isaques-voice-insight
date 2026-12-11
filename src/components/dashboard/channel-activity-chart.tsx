@@ -17,19 +17,19 @@ export function ChannelActivityChart({
 
   return (
     <Card className="h-full rounded-lg border-border bg-card/40 shadow-sm backdrop-blur-xl">
-      <CardHeader className="flex flex-col gap-2 space-y-0 pb-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <CardHeader className="flex flex-col gap-(--space-2) space-y-0 pb-(--space-2) sm:flex-row sm:items-start sm:justify-between sm:gap-(--space-4)">
         <div className="min-w-0">
-          <CardTitle className="text-base">Atividade por canal</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">Movimentações dos últimos {rangeDays} dias</p>
+          <CardTitle className="text-(length:--text-md)">Atividade por canal</CardTitle>
+          <p className="mt-(--space-1) text-(length:--text-xs) text-muted-foreground">Movimentações dos últimos {rangeDays} dias</p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />WhatsApp</span>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-success" />Disparos</span>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-warning" />Reuniões</span>
+        <div className="flex flex-wrap items-center gap-x-(--space-3) gap-y-(--space-1) text-(length:--text-xs)">
+          <span className="inline-flex items-center gap-(--space-1) text-muted-foreground"><span className="h-(--space-2) w-(--space-2) rounded-(--radius-full) bg-primary" />WhatsApp</span>
+          <span className="inline-flex items-center gap-(--space-1) text-muted-foreground"><span className="h-(--space-2) w-(--space-2) rounded-(--radius-full) bg-success" />Disparos</span>
+          <span className="inline-flex items-center gap-(--space-1) text-muted-foreground"><span className="h-(--space-2) w-(--space-2) rounded-(--radius-full) bg-warning" />Reuniões</span>
         </div>
       </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col pt-2 sm:pt-4">
-        <div className="h-56 w-full sm:h-full sm:min-h-[270px]">
+      <CardContent className="flex min-h-0 flex-1 flex-col pt-(--space-2) sm:pt-(--space-4)">
+        <div className="h-[calc(var(--space-12)*4+var(--space-8))] w-full sm:h-full sm:min-h-[calc(var(--space-12)*5+var(--space-8))]">
           {loading ? (
             <Skeleton className="h-full w-full rounded-lg" />
           ) : !hasData ? (
