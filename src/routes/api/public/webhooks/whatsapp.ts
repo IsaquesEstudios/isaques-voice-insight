@@ -273,6 +273,8 @@ async function responderComIa(input: {
       .eq("user_id", input.userId)
       .maybeSingle<{ assuntos: unknown }>();
     const { normalizarAssuntos } = await import("@/lib/assuntos-ia");
+    const { carregarTemperatura } = await import("@/lib/assistente-config.server");
+    const temperatura = await carregarTemperatura(chatDb, input.userId, input.agentId);
     let uso: { prompt: number; output: number; cached: number; total: number } | null = null;
     const chaveGemini = await decryptApiKey(credential.gemini_api_key_ciphertext);
     // Agendamento automático: só entra quando o assistente tem a opção ativa.
@@ -292,7 +294,7 @@ async function responderComIa(input: {
     const gerar = () => generateGeminiReply({
       apiKey: chaveGemini,
       reservaApiKey: chaveReserva,
-      agent: { ...agent, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
+      agent: { ...agent, temperatura, quando_redirecionar: regraRes.error ? null : regraRes.data?.quando_redirecionar ?? null, assuntos: assuntosRes.error ? [] : normalizarAssuntos(assuntosRes.data?.assuntos) },
       // Contexto: somente as 20 últimas mensagens da conversa atual.
       // Mensagem que a Meta não entregou (ex.: clique em anúncio): a IA inicia o atendimento.
       history: ordered.slice(-20).map((m) =>

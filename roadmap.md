@@ -1,5 +1,12 @@
 # Ajustes WhatsApp e atendimento
 
+## Assistentes — prompt único e temperatura
+- [x] Reunir assuntos e condições de transferência no prompt, preservando o conteúdo antigo e salvando a unificação junto com a limpeza dos campos separados.
+- [x] Adicionar temperatura com explicação correta e enviar aos modelos compatíveis nos três canais.
+- [x] Preparar docs/migrations/20261212_assistente_temperatura.sql; testes de prompt, geração e salvamento aprovados; compilação sem erros.
+- [ ] Ativar temperatura personalizada — aplicar a migração no banco externo; execução externa indisponível daqui, padrão 0,7 mantém o atendimento funcionando.
+- [ ] Conferir salvar/reabrir pela interface real — a sessão de teste do Lovable Cloud é redirecionada para a entrada pela autenticação externa.
+
 ## Contas extras — assinatura flexível
 - [x] Preços mensais de R$ 50 por canal criados na Stripe real, sem cobrar clientes.
 - [x] Confirmação com valor atual, adicional, novo total mensal e proporcional; cotação assinada, expiração e proteção contra duplicidade/pagamento pendente.

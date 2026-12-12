@@ -2,6 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { audiosDaConversa, paraMensagensOpenAi, type ConteudoGemini } from "./openai-reserva";
 
+import { normalizarTemperatura } from "./assistente-config";
+
 const API = "https://api.openai.com/v1";
 // Do mais novo ao mais antigo: segue para o próximo quando a conta não tem acesso ao modelo.
 const MODELOS = ["gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"];
@@ -39,6 +41,7 @@ export async function gerarRespostaOpenAi(input: {
   apiKey: string;
   instrucao: string;
   contents: ConteudoGemini[];
+  temperatura?: number;
   onUsage?: (u: { prompt: number; output: number; cached: number; total: number }) => void;
 }) {
   const transcricoes: Record<string, string> = {};
@@ -49,7 +52,7 @@ export async function gerarRespostaOpenAi(input: {
     const res = await fetch(`${API}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${input.apiKey}` },
-      body: JSON.stringify({ model, messages, max_completion_tokens: 8_192 }),
+      body: JSON.stringify({ model, messages, max_completion_tokens: 8_192, ...(model.startsWith("gpt-5") ? {} : { temperature: normalizarTemperatura(input.temperatura) }) }),
     });
     const body = (await res.json().catch(() => ({}))) as {
       choices?: { message?: { content?: string | null } }[];

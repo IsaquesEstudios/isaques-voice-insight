@@ -1,4 +1,4 @@
-import { normalizarAssuntos } from "@/lib/assuntos-ia";
+import { normalizarTemperatura, promptUnificado, TEMPERATURA_PADRAO } from "@/lib/assistente-config";
 import { normalizarReuniao, REUNIAO_PADRAO } from "@/lib/agenda-ia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -55,7 +55,7 @@ const emptyForm: FormState = {
   notificarEmail: false,
   notificarEmails: [],
   reunioes: REUNIAO_PADRAO,
-  assuntos: [],
+  temperatura: TEMPERATURA_PADRAO,
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -69,13 +69,13 @@ function agentToForm(agent: Agent): FormState {
     responseLength: agent.response_length as FormState["responseLength"],
     language: ((agent as { language?: string }).language ?? "pt-BR") as FormState["language"],
     restrictions: agent.restrictions,
-    knowledge: agent.knowledge,
+    knowledge: promptUnificado({ knowledge: agent.knowledge, quando_redirecionar: (agent as { quando_redirecionar?: string }).quando_redirecionar ?? null, assuntos: (agent as { assuntos?: unknown }).assuntos }),
     captureFields: Array.isArray((agent as { capture_fields?: unknown }).capture_fields)
       ? ((agent as { capture_fields: string[] }).capture_fields)
       : [],
     autoAtender: (agent as { auto_atender?: boolean | null }).auto_atender !== false,
     assinarNome: (agent as { assinar_nome?: boolean | null }).assinar_nome === true,
-    quandoRedirecionar: (agent as { quando_redirecionar?: string | null }).quando_redirecionar ?? "",
+    quandoRedirecionar: "",
     retornoAusencia: (agent as { retorno_ausencia?: boolean | null }).retorno_ausencia === true,
     retornoHoras: Array.isArray((agent as { retorno_horas?: unknown }).retorno_horas) ? ((agent as unknown as { retorno_horas: number[] }).retorno_horas).map(String) : [],
     notificarWhatsapp: (agent as { notificar_whatsapp?: boolean | null }).notificar_whatsapp === true,
@@ -83,7 +83,7 @@ function agentToForm(agent: Agent): FormState {
     notificarEmail: (agent as { notificar_email?: boolean | null }).notificar_email === true,
     notificarEmails: (agent as { notificar_emails?: string[] | null }).notificar_emails ?? [],
     reunioes: normalizarReuniao((agent as { reunioes?: unknown }).reunioes),
-    assuntos: normalizarAssuntos((agent as { assuntos?: unknown }).assuntos),
+    temperatura: normalizarTemperatura((agent as { temperatura?: unknown }).temperatura),
   };
 }
 
@@ -91,7 +91,7 @@ function useSalvarAssistente(aoSalvar: () => void) {
   const queryClient = useQueryClient();
   const saveAgent = useServerFn(saveWhatsappAiAgent);
   return useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: value.assuntos.filter((a) => a.nome.trim() || a.instrucoes.trim()) } }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: [], quandoRedirecionar: "" } }),
     // Guarda na tela o que foi salvo e só fecha depois de recarregar a lista:
     // reabrir antes mostrava os valores antigos.
     onSuccess: async (_resultado, value) => {
@@ -115,7 +115,8 @@ function useSalvarAssistente(aoSalvar: () => void) {
           notificar_email: value.notificarEmail,
           notificar_emails: value.notificarEmails,
           reunioes: value.reunioes,
-          assuntos: value.assuntos.filter((x) => x.nome.trim() || x.instrucoes.trim()),
+          assuntos: [],
+          temperatura: value.temperatura,
         };
         queryClient.setQueryData<Agent[]>(["whatsapp-ai-agents"], (lista) =>
           lista?.map((agente) => (agente.id === value.id ? ({ ...agente, ...salvo } as Agent) : agente)),

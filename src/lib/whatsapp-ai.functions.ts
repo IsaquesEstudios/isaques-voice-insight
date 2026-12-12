@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 import { normalizarLinkReuniao } from "./reuniao-link";
+import { normalizarTemperatura, promptUnificado, TEMPERATURA_PADRAO } from "./assistente-config";
 
 const agentSchema = z.object({
   id: z.string().uuid().nullable(),
@@ -15,6 +16,7 @@ const agentSchema = z.object({
   language: z.enum(["pt-BR", "en", "es", "fr", "it", "de"]).default("pt-BR"),
   restrictions: z.string().trim().max(3000).optional().default(""),
   knowledge: z.string().trim().max(60000),
+  temperatura: z.number().min(0).max(1).default(TEMPERATURA_PADRAO),
   captureFields: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   autoAtender: z.boolean().default(true),
   assinarNome: z.boolean().default(false),
@@ -90,18 +92,20 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
       .from("whatsapp_ai_agents")
       .select("id, retorno_ausencia, retorno_horas")
       .eq("user_id", context.userId);
-    if (retorno.error || !data) return data ?? [];
+    if (!data) return [];
     const notif = await chatDb
       .from("whatsapp_ai_agents")
       .select("id, notificar_whatsapp, notificar_whatsapp_numeros, notificar_email, notificar_emails")
       .eq("user_id", context.userId);
     const ass = await chatDb.from("whatsapp_ai_agents").select("id, assuntos").eq("user_id", context.userId);
     const reu = await chatDb.from("whatsapp_ai_agents").select("id, reunioes").eq("user_id", context.userId);
+    const temp = await chatDb.from("whatsapp_ai_agents").select("id, temperatura").eq("user_id", context.userId);
+    const mapaT = new Map(((temp.error ? [] : temp.data) as { id: string; temperatura: unknown }[]).map((r) => [r.id, normalizarTemperatura(r.temperatura)]));
     const mapaR = new Map(((reu.error ? [] : reu.data) as { id: string; reunioes: unknown }[]).map((r) => [r.id, r.reunioes ?? null]));
     const mapaA = new Map(((ass.error ? [] : ass.data) as { id: string; assuntos: unknown }[]).map((r) => [r.id, r.assuntos ?? []]));
     const mapaN = new Map(((notif.error ? [] : notif.data) as { id: string }[]).map((r) => [r.id, r]));
-    const mapa = new Map((retorno.data as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
-    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null })) as unknown as typeof data;
+    const mapa = new Map(((retorno.error ? [] : retorno.data) as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
+    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null, temperatura: mapaT.get(a.id) ?? TEMPERATURA_PADRAO })) as unknown as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
@@ -109,6 +113,13 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => agentSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const knowledge = promptUnificado({ knowledge: data.knowledge, assuntos: data.assuntos, quando_redirecionar: data.quandoRedirecionar });
+    if (knowledge.length > 60000) throw new Error("O prompt reunido excede 60.000 caracteres. Reduza o conteúdo antes de salvar; nenhuma instrução foi removida.");
+    const temp = await chatDb.from("whatsapp_ai_agents").select("temperatura").eq("user_id", context.userId).limit(1);
+    if (temp.error && !/temperatura/.test(temp.error.message ?? "")) throw new Error("Não foi possível verificar a temperatura da IA. Tente novamente.");
+    if (temp.error && data.temperatura !== TEMPERATURA_PADRAO) throw new Error("O ajuste de temperatura ainda precisa ser ativado no banco externo. Suas alterações não foram salvas.");
+    const legado = await chatDb.from("whatsapp_ai_agents").select("assuntos").eq("user_id", context.userId).limit(1);
+    if (legado.error && !/assuntos/i.test(legado.error.message ?? "")) throw new Error("Não foi possível verificar as instruções do assistente. Tente novamente.");
     const record = {
       user_id: context.userId,
       name: data.name,
@@ -120,11 +131,13 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       language: data.language,
       response_length: data.responseLength,
       restrictions: data.restrictions,
-      knowledge: data.knowledge,
+      knowledge,
+      ...(!temp.error ? { temperatura: data.temperatura } : {}),
+      ...(!legado.error ? { assuntos: [] } : {}),
       capture_fields: data.captureFields,
       auto_atender: data.autoAtender,
       assinar_nome: data.assinarNome,
-      quando_redirecionar: data.quandoRedirecionar,
+      quando_redirecionar: "",
     };
     const gravar = (r: Record<string, unknown>) =>
       data.id
@@ -133,14 +146,7 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
     const notif = { notificar_whatsapp: data.notificarWhatsapp, notificar_whatsapp_numeros: data.notificarWhatsappNumeros, notificar_email: data.notificarEmail, notificar_emails: data.notificarEmails };
     if (data.notificarWhatsapp && !data.notificarWhatsappNumeros.length) throw new Error("Informe ao menos um número para a notificação por WhatsApp.");
     if (data.notificarEmail && !data.notificarEmails.length) throw new Error("Informe ao menos um e-mail para a notificação.");
-    if (data.id || data.assuntos.length) {
-      const r = data.id
-        ? await chatDb.from("whatsapp_ai_agents").update({ assuntos: data.assuntos }).eq("id", data.id).eq("user_id", context.userId)
-        : { error: null };
-      if (r.error && /assuntos/i.test(r.error.message ?? "") && data.assuntos.length)
-        throw new Error("Para usar os assuntos, rode no banco externo o SQL docs/migrations/20261111_assuntos_ia.sql.");
-    }
-    let { error } = await gravar({ ...record, ...notif, ...(!data.id && data.assuntos.length ? { assuntos: data.assuntos } : {}), retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
+    let { error } = await gravar({ ...record, ...notif, retorno_ausencia: data.retornoAusencia, retorno_horas: data.retornoHoras });
     if (error && /assuntos/i.test(error.message ?? "")) throw new Error("Para usar os assuntos, rode no banco externo o SQL docs/migrations/20261111_assuntos_ia.sql.");
     if (error && /notificar_/i.test(error.message ?? "")) {
       if (data.notificarWhatsapp || data.notificarEmail) throw new Error("Para usar as notificações, rode no banco externo o SQL docs/migrations/20261110_notificacoes_atendimento.sql.");
@@ -151,7 +157,6 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       ({ error } = await gravar(record));
     }
     if (error && /quando_redirecionar/i.test(error.message ?? "")) {
-      if (data.quandoRedirecionar) throw new Error("Para usar o campo de redirecionamento, rode no banco externo o SQL docs/migrations/20261015_quando_redirecionar.sql.");
       const { quando_redirecionar: _q, ...semRegra } = record;
       void _q;
       ({ error } = await gravar(semRegra));

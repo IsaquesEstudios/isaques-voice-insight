@@ -45,3 +45,27 @@ test("com o Gemini respondendo, o ChatGPT não é chamado", async () => {
   expect(resposta).toBe("Custa R$ 100, tudo certo.");
   expect(chamadas.some((c) => c.alvo.includes("openai.com"))).toBe(false);
 });
+
+test("Gemini recebe o prompt inteiro com todos os assuntos e temperatura 0,2", async () => {
+  const chamadas = simular({ gemini: () => json(200, { candidates: [{ content: { parts: [{ text: "Custa R$ 100." }] } }] }) });
+  await generateGeminiReply({ apiKey: "temperatura-baixa", agent: { ...agente, temperatura: 0.2, quando_redirecionar: "Transfira ao pedir desconto.", assuntos: [
+    { nome: "Vendas", gatilhos: "preço", instrucoes: "Venda por R$ 100." },
+    { nome: "Suporte", gatilhos: "erro", instrucoes: "Peça o código do erro." },
+  ] }, history: historico });
+  const chamada = chamadas.find((c) => c.alvo.includes(":generateContent"));
+  expect(chamada.corpo.generationConfig.temperature).toBe(0.2);
+  const prompt = chamada.corpo.system_instruction.parts[0].text;
+  expect(prompt).toContain("Venda por R$ 100.");
+  expect(prompt).toContain("Peça o código do erro.");
+  expect(prompt).toContain("Transfira ao pedir desconto.");
+  expect(prompt).not.toContain("ASSUNTO ATUAL DA CONVERSA");
+});
+
+test("ChatGPT compatível recebe temperatura 0,9 sem quebrar GPT-5", async () => {
+  const chamadas = simular({ gemini: () => json(400, { error: { message: "API key not valid" } }) });
+  await generateGeminiReply({ apiKey: "temperatura-reserva", reservaApiKey: "o", agent: { ...agente, temperatura: 0.9 }, history: historico });
+  const openai = chamadas.filter((c) => c.alvo.includes("/chat/completions"));
+  expect(openai[0].corpo.model).toBe("gpt-5-mini");
+  expect(openai[0].corpo).not.toHaveProperty("temperature");
+  expect(openai.at(-1).corpo.temperature).toBe(0.9);
+});

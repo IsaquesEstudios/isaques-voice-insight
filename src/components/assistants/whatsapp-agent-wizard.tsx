@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2, Pencil, Plus, Sparkles, Split, Trash2, Upload, Wand2 } from "lucide-react";
+import { Download, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -15,9 +15,7 @@ import type { ReuniaoConfig } from "@/lib/agenda-ia";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge as CaptureBadge, Button as PromptButton, Card as PromptCard, Input as PromptInput, Switch as NotificationSwitch, Textarea as PromptTextarea } from "@/design-system/the-cozy-codex-533835";
 import { camposCapturaParaSalvar } from "./captura-config";
-import type { AssuntoIa } from "@/lib/assuntos-ia";
-import { assistirPromptAgente, dividirPromptAgente } from "@/lib/whatsapp-ai.functions";
-import { estimarCustoDivisao, formatarReais } from "@/lib/divisao-prompt";
+import { assistirPromptAgente } from "@/lib/whatsapp-ai.functions";
 import { statusModeloNotificacao } from "@/lib/whatsapp-modelo-notificacao.functions";
 
 export type FormState = {
@@ -42,7 +40,7 @@ export type FormState = {
   notificarEmail: boolean;
   notificarEmails: string[];
   reunioes: ReuniaoConfig;
-  assuntos: AssuntoIa[];
+  temperatura: number;
 };
 
 const ETAPAS = ["Identidade", "Opções", "Inteligência"];
@@ -92,23 +90,6 @@ export function AgentWizardDialog({
   const [gerarAberto, setGerarAberto] = useState(false);
   const [negocio, setNegocio] = useState({ empresa: "", oferta: "", publico: "", horario: "", precos: "", regras: "", objetivo: "" });
   const assistir = useServerFn(assistirPromptAgente);
-  const dividir = useServerFn(dividirPromptAgente);
-  const [divisaoAberta, setDivisaoAberta] = useState(false);
-  const [opcoesDivisaoAbertas, setOpcoesDivisaoAbertas] = useState(false);
-  const [dividindo, setDividindo] = useState(false);
-  const [divisao, setDivisao] = useState<{ geral: string; assuntos: AssuntoIa[] } | null>(null);
-  const executarDivisao = async () => {
-    if (!form) return;
-    setDividindo(true);
-    try {
-      setDivisao(await dividir({ data: { texto: form.knowledge } }));
-      setDivisaoAberta(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível dividir o prompt.");
-    } finally {
-      setDividindo(false);
-    }
-  };
   const consultarModelo = useServerFn(statusModeloNotificacao);
   const [modelo, setModelo] = useState<string | null>(null);
   const [checandoModelo, setChecandoModelo] = useState(false);
@@ -131,7 +112,6 @@ export function AgentWizardDialog({
   const fechar = () => {
     setForm(null);
     setEtapa(0);
-    setOpcoesDivisaoAbertas(false);
     setCampoAberto(false);
   };
 
@@ -381,55 +361,21 @@ export function AgentWizardDialog({
 
               {etapa === 2 ? (
                 <>
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} title={form.knowledge.trim().length < 200 ? "Cole um prompt com pelo menos 200 caracteres" : undefined} onClick={() => setDivisaoAberta(true)}><Split aria-hidden="true" />Assistente de prompt</PromptButton>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+                    <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null || !form.knowledge.trim()} onClick={() => void chamarIa("melhorar", form.knowledge)}><Sparkles aria-hidden="true" />Melhorar prompt</PromptButton>
+                    <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || carregandoIa !== null} onClick={() => setGerarAberto(true)}><Wand2 aria-hidden="true" />Gerar prompt</PromptButton>
                   </div>
                   <Field label="Prompt" htmlFor="ag-intel">
-                    <PromptTextarea id="ag-intel" rows={6} value={form.knowledge} placeholder="Identidade do assistente, boas-vindas e regras gerais do atendimento." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
+                    <PromptTextarea id="ag-intel" rows={6} value={form.knowledge} placeholder="Identidade, roteiro, informações do negócio e condições para transferir ao atendente." onChange={(e) => setForm({ ...form, knowledge: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted-foreground">{form.knowledge.length.toLocaleString("pt-BR")}/60.000 caracteres</span>
-                      {form.knowledge.length > 10000 ? <span className="text-xs" style={{ color: "var(--warning)" }}>O prompt está funcionando, porém recomendamos utilizar o assistente para otimizar os gastos.</span> : null}
                     </div>
                   </Field>
-                  <Field label="Quando transferir para um atendente" htmlFor="ag-redir">
-                    <PromptTextarea id="ag-redir" rows={3} value={form.quandoRedirecionar} placeholder="Ex.: quando o cliente pedir para falar com uma pessoa ou quiser fechar negócio." onChange={(e) => setForm({ ...form, quandoRedirecionar: e.target.value })} />
-                  </Field>
-                  <div style={{ display: "grid", gap: "var(--space-3)" }}>
-                    <h3 style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-semibold)" }}>Divisões por assunto</h3>
-                    {form.assuntos.map((a, i) => {
-                      const mudar = (parcial: Partial<AssuntoIa>) => setForm({ ...form, assuntos: form.assuntos.map((x, j) => (j === i ? { ...x, ...parcial } : x)) });
-                      return (
-                        <PromptCard key={i}>
-                          <div style={{ display: "grid", gap: "var(--space-2)" }}>
-                          <div style={{ display: "flex", alignItems: "flex-end", gap: "var(--space-2)" }}>
-                            <Field label="Nome do assunto" htmlFor={`ass-nome-${i}`}>
-                              <PromptInput id={`ass-nome-${i}`} value={a.nome} maxLength={80} placeholder="Ex.: Financiamento" onChange={(e) => mudar({ nome: e.target.value })} />
-                            </Field>
-                            <PromptButton variant="ghost" size="icon" aria-label="Remover assunto" title="Remover assunto" onClick={() => setForm({ ...form, assuntos: form.assuntos.filter((_, j) => j !== i) })}><Trash2 aria-hidden="true" /></PromptButton>
-                          </div>
-                          <Field label="Instruções do assunto" htmlFor={`ass-inst-${i}`}>
-                            <PromptTextarea id={`ass-inst-${i}`} rows={5} value={a.instrucoes} maxLength={20000} placeholder="Ex.: Pergunte o valor do imóvel, a entrada e a renda..." onChange={(e) => mudar({ instrucoes: e.target.value })} />
-                          </Field>
-                          </div>
-                        </PromptCard>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      aria-expanded={opcoesDivisaoAbertas}
-                      aria-controls="opcoes-divisao"
-                      onClick={() => setOpcoesDivisaoAbertas((abertas) => !abertas)}
-                      className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border/60 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                    >
-                      <span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary"><Plus aria-hidden="true" /></span>
-                      <span className="text-sm font-medium">Adicionar assunto</span>
-                    </button>
-                    {opcoesDivisaoAbertas ? (
-                      <div id="opcoes-divisao" role="group" aria-label="Opções de divisão" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-                        <PromptButton variant="outline" size="sm" disabled={form.assuntos.length >= 20} onClick={() => { setForm({ ...form, assuntos: [...form.assuntos, { nome: "", gatilhos: "", instrucoes: "" }] }); setOpcoesDivisaoAbertas(false); }}><Plus aria-hidden="true" />Adicionar assunto manualmente</PromptButton>
-                        <PromptButton variant="outline" size="sm" disabled={!geminiConfigurado || dividindo || form.knowledge.trim().length < 200} onClick={() => { setOpcoesDivisaoAbertas(false); setDivisaoAberta(true); }}><Split aria-hidden="true" />Dividir prompt com IA</PromptButton>
-                      </div>
-                    ) : null}
+                  <p style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}>Inclua no prompt quando a IA deve transferir para uma pessoa. Ela segue essas condições e também transfere quando o cliente pede um atendente ou não há informação suficiente para responder com segurança.</p>
+                  <div style={{ display: "grid", gap: "var(--space-2)" }}>
+                    <label htmlFor="ag-temperatura" style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)" }}>Temperatura da IA</label>
+                    <PromptInput id="ag-temperatura" type="number" min={0} max={1} step={0.1} value={form.temperatura} aria-describedby="ag-temperatura-ajuda" onChange={(event) => { const valor = event.target.valueAsNumber; if (Number.isFinite(valor)) setForm({ ...form, temperatura: Math.min(1, Math.max(0, valor)) }); }} />
+                    <p id="ag-temperatura-ajuda" style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}>De 0 a 1: valores baixos deixam as respostas mais previsíveis e padronizadas; valores altos aumentam a variação e a criatividade. Não mede humanidade nem garante precisão ou cumprimento do prompt. Padrão: 0,7. A reserva ChatGPT respeita o ajuste quando o modelo oferece suporte.</p>
                   </div>
                 </>
               ) : null}
@@ -481,52 +427,6 @@ export function AgentWizardDialog({
               <PromptButton type="submit" disabled={!campoNome.trim()}>{campoIndice === null ? "Adicionar" : "Salvar campo"}</PromptButton>
             </DialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={divisaoAberta} onOpenChange={(o) => !dividindo && setDivisaoAberta(o)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Otimizar prompt com IA</DialogTitle>
-            <DialogDescription>Nós vamos ler o seu prompt e dividi-lo em diferentes agentes. Isso não impacta e não muda nada no formato de atendimento. Porém, cada um dos agentes terá sua própria memória. Assim, sempre que uma mensagem for enviada e o agente responder, ele gastará menos tokens da IA.</DialogDescription>
-          </DialogHeader>
-          {form ? (() => {
-            const c = estimarCustoDivisao(form.knowledge.length);
-            return (
-              <div className="space-y-2 text-sm">
-                <p>Tamanho do prompt: <strong>{form.knowledge.length.toLocaleString("pt-BR")} caracteres</strong> (~{c.tokensEntrada.toLocaleString("pt-BR")} tokens)</p>
-                <p>Custo estimado: <strong>{formatarReais(c.minimoReais)} a {formatarReais(c.maximoReais)}</strong></p>
-                <p className="text-xs text-muted-foreground">Cobrado uma única vez na sua chave do Gemini. Valor aproximado, com dólar a R$ 5,80. Pode levar até 1 minuto. Você revisa o resultado antes de aplicar.</p>
-              </div>
-            );
-          })() : null}
-          <DialogFooter>
-            <Button variant="outline" disabled={dividindo} onClick={() => setDivisaoAberta(false)}>Cancelar</Button>
-            <Button disabled={dividindo} onClick={executarDivisao}>{dividindo ? <Loader2 className="animate-spin" /> : <Split />}{dividindo ? "Organizando..." : "Confirmar e organizar"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(divisao)} onOpenChange={(o) => !o && setDivisao(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader><DialogTitle>Resultado da organização</DialogTitle><DialogDescription>Ao aplicar, as instruções gerais serão substituídas e os assuntos abaixo serão adicionados.</DialogDescription></DialogHeader>
-          {divisao ? (
-            <div className="space-y-3 text-sm">
-              <p className="font-medium">Instruções gerais ({divisao.geral.length.toLocaleString("pt-BR")} caracteres)</p>
-              <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-3 text-xs">{divisao.geral}</pre>
-              <p className="font-medium">{divisao.assuntos.length} assunto(s)</p>
-              {divisao.assuntos.map((a, i) => (
-                <div key={i} className="rounded-md border border-border p-3">
-                  <p className="font-medium">{a.nome}</p>
-                  <p className="text-xs text-muted-foreground">{a.instrucoes.length.toLocaleString("pt-BR")} caracteres de instruções</p>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDivisao(null)}>Descartar</Button>
-            <Button onClick={() => { if (divisao && form && form.assuntos.length + divisao.assuntos.length > 20) { toast.error(`O limite é de 20 assuntos. Você já tem ${form.assuntos.length} e a divisão criou ${divisao.assuntos.length}. Remova alguns assuntos antes de aplicar.`); return; } if (divisao) { setForm((f) => f ? { ...f, knowledge: divisao.geral || f.knowledge, assuntos: [...f.assuntos, ...divisao.assuntos] } : f); toast.success("Prompt organizado em assuntos. Revise e salve o assistente."); } setDivisao(null); }}>Aplicar</Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 

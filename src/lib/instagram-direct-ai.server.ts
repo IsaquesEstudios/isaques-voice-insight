@@ -1,6 +1,6 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { decryptApiKey, generateGeminiReply } from "@/lib/whatsapp-ai.server";
-import { normalizarAssuntos } from "@/lib/assuntos-ia";
+import { carregarTemperatura } from "./assistente-config.server";
 import { lerMarcadores, pediuHumano } from "@/lib/marcadores-ia";
 import { decidirReuniao, expedienteTexto } from "@/lib/agenda-ia";
 import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, respostaResultado, reunioesMarcadasDoCliente, salvarProposta } from "@/lib/agenda-ia.server";
@@ -82,7 +82,7 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
             textosCliente: historico.filter((m) => m.from?.id === igsid).map((m) => m.message ?? "") }).catch(() => []) : [];
           etapa = "failed_ai";
           const raw = await generateGeminiReply({ ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null, reunioes: marcadasCliente, expediente: expedienteTexto(cfgReuniao) } } : {}), apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)), reservaApiKey: await chaveReservaOpenAi(chatDb, userId),
-            agent: { ...agente.data, assuntos: normalizarAssuntos(agente.data.assuntos) } as Parameters<typeof generateGeminiReply>[0]["agent"],
+            agent: { ...agente.data, temperatura: await carregarTemperatura(chatDb, userId, agentId) } as Parameters<typeof generateGeminiReply>[0]["agent"],
             history: historico.slice(-20).map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: (m.id === entrada.mid ? entrada.texto : descreverMensagemGraph(m)) || null })) });
           const marc = lerMarcadores(raw);
           const transferir = Boolean(marc.redirecionar || pediuHumano(entrada.texto));
