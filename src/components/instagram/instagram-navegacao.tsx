@@ -3,6 +3,7 @@ import "@/components/whatsapp/redes-sociais-navegacao.css";
 
 const paginas = [
   { titulo: "Direct", url: "/instagram-direct" },
+  { titulo: "Publicações", url: "/instagram-publicar" },
   { titulo: "Métricas", url: "/instagram-metricas" },
   { titulo: "Configurações", url: "/instagram-configuracoes" },
 ] as const;

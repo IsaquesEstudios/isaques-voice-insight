@@ -25,7 +25,10 @@ async function executar(request: Request) {
   // Lembretes de reunião aos clientes.
   const { processarLembretesReuniao } = await import("@/lib/reunioes-lembretes.server");
   const lembretes = await processarLembretesReuniao().catch(() => ({ lembretesReuniao: 0 }));
-  const resultado = { armazenamento, ...lembretes, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
+  // Publicações agendadas do Instagram que chegaram no horário.
+  const { processarPostagensInstagram } = await import("@/lib/instagram-publicacoes.server");
+  const postagens = await processarPostagensInstagram().catch(() => ({ postagensInstagram: 0 }));
+  const resultado = { armazenamento, ...postagens, ...lembretes, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

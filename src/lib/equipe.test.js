@@ -30,3 +30,8 @@ describe("reunião em vídeo no menu", () => {
     ).toBe(false);
   });
 });
+
+it("quem tinha acesso a Publicar (Em breve) continua com acesso a Publicações do Instagram", () => {
+  expect(podeAcessar("/instagram-publicar", { isOwner: false, permissoes: ["embreve.publicar"] })).toBe(true);
+  expect(podeAcessar("/instagram-publicar", { isOwner: false, permissoes: ["instagram.direct"] })).toBe(false);
+});

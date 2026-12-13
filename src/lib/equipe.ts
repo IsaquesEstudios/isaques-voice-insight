@@ -28,6 +28,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     nome: "Instagram",
     paginas: [
       { id: "instagram.direct", nome: "Direct do Instagram", paths: ["/instagram-direct"] },
+      { id: "instagram.publicar", nome: "Publicações do Instagram", paths: ["/instagram-publicar"] },
       { id: "instagram.metricas", nome: "Métricas do Instagram", paths: ["/instagram-metricas"] },
       { id: "instagram.configuracoes", nome: "Configurações do Instagram", paths: ["/instagram-configuracoes"] },
     ],
@@ -57,7 +58,6 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     paginas: [
       { id: "embreve.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
       { id: "embreve.comentarios", nome: "Comentários do Instagram", paths: ["/instagram-comentarios"] },
-      { id: "embreve.publicar", nome: "Publicar no Instagram", paths: ["/instagram-publicar"] },
     ],
   },
 ];
@@ -68,6 +68,8 @@ export const PAGINAS_EQUIPE: PaginaEquipe[] = SECOES_EQUIPE.flatMap((s) => [...s
 const LEGADO: Record<string, string[]> = {
   "embreve.direct": ["instagram.direct"],
   "embreve.metricas": ["instagram.metricas", "instagram.configuracoes"],
+  // Publicar saiu de Em breve e virou Publicações do Instagram: mantém quem já tinha acesso.
+  "embreve.publicar": ["instagram.publicar"],
   whatsapp: ["whatsapp.conversas", "whatsapp.numeros"],
   disparos: ["ligacao.campanhas", "whatsapp.disparos", "whatsapp.modelos"],
   atendente_ia: ["outros.assistentes", "ligacao.recepcionista"],

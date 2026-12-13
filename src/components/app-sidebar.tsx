@@ -30,7 +30,6 @@ import {
   Settings,
   Users,
   KeyRound,
-  Send,
   CalendarDays,
   CreditCard,
   Mail,
@@ -126,7 +125,7 @@ const groups: NavGroup[] = [
         title: "Instagram",
         url: "/instagram-direct",
         icon: Instagram,
-        activePaths: ["/instagram-direct", "/instagram-metricas", "/instagram-configuracoes"],
+        activePaths: ["/instagram-direct", "/instagram-publicar", "/instagram-metricas", "/instagram-configuracoes"],
       },
       { title: "Facebook", url: "/facebook-messenger", icon: Facebook, activePaths: ["/facebook-messenger", "/facebook-metricas", "/facebook-configuracoes"] },
     ],
@@ -147,7 +146,6 @@ const groups: NavGroup[] = [
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
-      { title: "Publicar", url: "/instagram-publicar", icon: Send },
     ],
   },
 ];

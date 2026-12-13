@@ -12,3 +12,5 @@
 - Stripe add-ons require an expiring owner-signed preview, revalidation and idempotent pending-payment update; only the account owner can confirm. Why: unpaid, duplicated or changed charges must not grant extra accounts.
 
 - Facebook Messenger uses separate owner/Page-scoped connection, control and run tables, encrypted tokens and signed Page webhooks, reusing shared AI/agenda rules. Why: prevent channel and credential mixing.
+
+- Instagram scheduled posts live in external `instagram_postagens` (docs/migrations/20261213_instagram_postagens.sql) and advance one short step at a time through status claims (src/lib/instagram-publicacoes.server.ts), driven by the disparos cron and by the open Publicações page; Meta limits and request bodies come from src/lib/instagram-publicacoes.ts, and media stays in the private `instagram-midia` bucket under `<owner>/agendadas/` until published. Why: video processing outlasts one request, and two runners must never publish the same post twice.
