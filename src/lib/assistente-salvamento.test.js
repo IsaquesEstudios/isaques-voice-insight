@@ -7,6 +7,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 
 let linha;
 let semTemperatura;

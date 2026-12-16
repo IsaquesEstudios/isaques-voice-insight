@@ -1,15 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 import { gravarModo, lerArmazenamento } from "./armazenamento.server";
 
 export const obterArmazenamento = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => lerArmazenamento(context.userId));
 
 export const salvarOtimizacao = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((d) => z.object({ modo: z.enum(["midias", "textos", "tudo"]) }).parse(d))
   .handler(async ({ data, context }) => {
     await gravarModo(context.userId, data.modo);

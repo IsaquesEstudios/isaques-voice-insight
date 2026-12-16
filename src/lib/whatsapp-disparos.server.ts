@@ -26,6 +26,9 @@ export type EnvioResultado = { ok: true; waMessageId: string | null } | { ok: fa
 
 /** Descobre o token da Meta para um número do usuário. */
 export async function tokenDoNumero(userId: string, phoneNumberId: string) {
+  // Campanhas e lembretes só saem para conta com assinatura ou cortesia.
+  const { automacaoLiberada } = await import("./acesso.server");
+  if (!(await automacaoLiberada(userId))) throw new Error("Assinatura inativa: assine o plano para voltar a enviar.");
   const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
   const { data: numero } = await supabaseAdmin
     .from("whatsapp_numeros")

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 type DashboardChannelPoint = {
   date: string;
@@ -68,7 +68,7 @@ function formatDay(date: Date, days: number) {
 }
 
 export const getDashboardOverview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data, context }): Promise<DashboardOverview> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -314,7 +314,7 @@ export type TokensIa = {
 
 /** Soma os tokens do Gemini gastos pelas respostas da IA no período. */
 export const getTokensIa = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data, context }): Promise<TokensIa> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");

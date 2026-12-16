@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const AVISO_TABELAS =
   "As tabelas de disparos ainda não existem no banco externo. Rode o SQL enviado no SQL Editor do seu Supabase externo.";
@@ -44,7 +44,7 @@ const campanhaSchema = z.object({
 });
 
 export const listarCampanhasWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb
@@ -61,7 +61,7 @@ export const listarCampanhasWhatsapp = createServerFn({ method: "GET" })
   });
 
 export const listarContatosCampanha = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => z.object({ campanhaId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -78,7 +78,7 @@ export const listarContatosCampanha = createServerFn({ method: "POST" })
   });
 
 export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => campanhaSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -122,7 +122,7 @@ export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
   });
 
 export const excluirCampanhaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -156,7 +156,7 @@ const lembreteSchema = z.object({
 });
 
 export const listarLembretesWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb
@@ -180,7 +180,7 @@ export const listarLembretesWhatsapp = createServerFn({ method: "GET" })
   });
 
 export const salvarLembreteWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => lembreteSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -216,7 +216,7 @@ const lembretesMassaSchema = lembreteSchema
   });
 
 export const salvarLembretesEmMassa = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => lembretesMassaSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -243,7 +243,7 @@ export const salvarLembretesEmMassa = createServerFn({ method: "POST" })
   });
 
 export const excluirLembreteWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -258,7 +258,7 @@ export const excluirLembreteWhatsapp = createServerFn({ method: "POST" })
 
 /** Continua manualmente uma campanha (útil quando o agendamento ainda não rodou). */
 export const processarCampanhaAgora = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -275,7 +275,7 @@ export const processarCampanhaAgora = createServerFn({ method: "POST" })
 
 /** Devolve o endereço (com chave) que o agendamento do banco externo deve chamar. */
 export const obterAgendamentoCron = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async () => {
     const segredo = process.env["DISPAROS_CRON_SECRET"] ?? "";
     const base = process.env["PUBLIC_APP_URL"] ?? "https://app.omniasyn.com";

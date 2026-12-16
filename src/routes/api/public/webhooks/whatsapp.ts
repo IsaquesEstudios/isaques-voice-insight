@@ -60,6 +60,9 @@ async function responderComIa(input: {
     .maybeSingle();
   if (ultima?.wa_message_id && ultima.wa_message_id !== input.inboundMessageId) return;
 
+  // Conta sem assinatura nem cortesia: a IA não responde.
+  const { automacaoLiberada } = await import("@/lib/acesso.server");
+  if (!(await automacaoLiberada(input.userId))) return;
 
   const { error: claimError } = await chatDb.from("whatsapp_ai_runs").insert({
     inbound_message_id: input.inboundMessageId,

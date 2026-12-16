@@ -5,7 +5,7 @@ import { PRECOS_EXTRAS } from "./planos";
 
 export async function assinaturaStripeDoDono(userId: string, environment?: StripeEnv) {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-  let query = chatDb.from("assinaturas").select("stripe_subscription_id, environment").eq("user_id", userId);
+  let query = chatDb.from("assinaturas").select("stripe_subscription_id, environment").eq("user_id", userId).not("stripe_subscription_id", "like", "cortesia:%");
   if (environment) query = query.eq("environment", environment);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Não foi possível consultar sua assinatura.");

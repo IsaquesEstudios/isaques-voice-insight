@@ -7,6 +7,7 @@ mock.module("@tanstack/react-start", () => ({
   },
 }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 let updates = [];
 mock.module("@/integrations/supabase/chat-db.server", () => ({
   chatDb: { from: (table) => {

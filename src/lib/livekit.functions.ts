@@ -25,7 +25,7 @@ async function garantirVagaNaReuniao(code: string): Promise<void> {
     throw new Error(`Reunião cheia (máximo ${MAX_PESSOAS_REUNIAO} pessoas).`);
   }
 }
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 // ---------------------------------------------------------------------------
 // DTOs (tipos apagados no build — seguros para o cliente)
@@ -79,7 +79,7 @@ function parseId(data: unknown): string {
 // ---------------------------------------------------------------------------
 
 export const listLivekitAgents = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }): Promise<LivekitAgentDTO[]> => {
     const { data, error } = await context.supabase
       .from("livekit_agents")
@@ -98,7 +98,7 @@ export const listLivekitAgents = createServerFn({ method: "GET" })
   });
 
 export const createLivekitAgent = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseAgentPayload)
   .handler(async ({ data, context }): Promise<LivekitAgentDTO> => {
     const { data: row, error } = await context.supabase
@@ -125,7 +125,7 @@ export const createLivekitAgent = createServerFn({ method: "POST" })
   });
 
 export const updateLivekitAgent = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((data: unknown) => {
     const id = parseId((data as Record<string, unknown> | null)?.id
       ? { id: (data as Record<string, unknown>).id }
@@ -147,7 +147,7 @@ export const updateLivekitAgent = createServerFn({ method: "POST" })
   });
 
 export const deleteLivekitAgent = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseId)
   .handler(async ({ data: id, context }): Promise<{ ok: true }> => {
     const { error } = await context.supabase
@@ -165,7 +165,7 @@ export const deleteLivekitAgent = createServerFn({ method: "POST" })
 // ---------------------------------------------------------------------------
 
 export const startLivekitCall = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((data: unknown) => ({
     agentId: parseId(
       data != null && typeof data === "object" && "agentId" in data
@@ -310,7 +310,7 @@ function parseMeetingCode(data: unknown): { code: string } {
  * devolve a sessão do organizador (painel).
  */
 export const startLivekitMeeting = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseMeetingCreate)
   .handler(async ({ data, context }): Promise<StartMeetingResult> => {
     const {
@@ -463,7 +463,7 @@ async function ensureMeetingRoomFromDb(code: string): Promise<boolean> {
 
 /** Usuário logado entra em uma sala existente pelo código. */
 export const joinLivekitMeeting = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((data: unknown) => parseMeetingJoin(data, false))
   .handler(async ({ data, context }): Promise<LivekitMeetingSession> => {
     const { getLivekitEnv, signLivekitJwt } = await import("./livekit.server");
@@ -638,7 +638,7 @@ export const dismissLivekitMeetingAgent = createServerFn({ method: "POST" })
  * Somente o organizador lê — a RLS da tabela restringe ao dono da reunião.
  */
 export const getMeetingTranscript = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<{ conteudo: string; criadoEm: string } | null> => {
     // Só o dono da reunião pode ler a ata (RLS de meeting_rooms garante isso).
@@ -867,7 +867,7 @@ export interface MeetingDTO {
 
 /** Lista as reuniões do usuário com o status calculado ("ao vivo" = sala ativa no LiveKit). */
 export const listMyMeetings = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }): Promise<MeetingDTO[]> => {
     const { data: rows, error } = await context.supabase
       .from("meeting_rooms")
@@ -943,7 +943,7 @@ export const listMyMeetings = createServerFn({ method: "GET" })
  * ainda não está ativa (agendada/pronta) e devolve o token com papel de host.
  */
 export const enterMeetingAsHost = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<LivekitMeetingSession> => {
     const {
@@ -1069,7 +1069,7 @@ export const enterMeetingAsHost = createServerFn({ method: "POST" })
 
 /** Encerra uma reunião do histórico (apaga a sala no LiveKit e marca o fim). */
 export const closeMeeting = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<{ ok: true; endedAt: string }> => {
     const { deleteLivekitRoom, getLivekitEnv, livekitRoomExists } = await import(
@@ -1207,7 +1207,7 @@ export interface MeetingJoinRequestDTO {
 
 /** Pedidos pendentes da sala de espera (somente o organizador da reunião, via RLS). */
 export const listMeetingJoinRequests = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<MeetingJoinRequestDTO[]> => {
     const { data: rows, error } = await context.supabase
@@ -1226,7 +1226,7 @@ export const listMeetingJoinRequests = createServerFn({ method: "GET" })
 
 /** Organizador aprova (emite o token do convidado) ou recusa a entrada. */
 export const respondMeetingJoinRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((data: unknown) => {
     const d = (data ?? {}) as Record<string, unknown>;
     const requestId = typeof d.requestId === "string" ? d.requestId.trim() : "";

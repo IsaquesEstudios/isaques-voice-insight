@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 
@@ -67,7 +67,7 @@ export type ComponenteTemplate = {
 };
 
 export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId?: string } | undefined) =>
     z.object({ phoneNumberId: z.string().min(1).optional() }).parse(input ?? {}),
   )
@@ -148,7 +148,7 @@ export const listarTemplatesWhatsapp = createServerFn({ method: "GET" })
 
 /** Sobe um arquivo para virar cabeçalho de mídia do template (upload retomável da Meta). */
 export const enviarArquivoTemplate = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { nome: string; mimeType: string; dadosBase64: string }) => {
     if (!input?.dadosBase64) throw new Error("Arquivo inválido.");
     return input;
@@ -190,7 +190,7 @@ export const enviarArquivoTemplate = createServerFn({ method: "POST" })
   });
 
 export const criarTemplateWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => templateSchema.parse(input))
   .handler(async ({ data, context }) => {
     const token = await tokenDaConta(context.userId, data.wabaId);
@@ -257,7 +257,7 @@ export const criarTemplateWhatsapp = createServerFn({ method: "POST" })
   });
 
 export const excluirTemplateWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) =>
     z.object({ wabaId: z.string().min(1), name: z.string().min(1) }).parse(input),
   )

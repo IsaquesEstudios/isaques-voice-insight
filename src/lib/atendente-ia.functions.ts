@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const e164 = z
   .string()
@@ -27,7 +27,7 @@ export type AtendenteIaConfig = {
 
 /** Linhas SIP do usuário + configuração de atendimento salva. */
 export const listarAtendentesIa = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { supabaseAdmin: externo } = await import("@/integrations/supabase/admin.server");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +74,7 @@ export const listarAtendentesIa = createServerFn({ method: "GET" })
   });
 
 export const salvarAtendenteIa = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) =>
     z
       .object({

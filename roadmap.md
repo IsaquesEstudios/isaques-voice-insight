@@ -1,5 +1,11 @@
 # Ajustes WhatsApp e atendimento
 
+## Acesso por assinatura e cortesia
+- [x] Verificação no servidor em todas as funções do painel, respostas automáticas da IA, campanhas e publicações agendadas.
+- [x] Cortesia automática e registrada no banco para contas criadas até 16/12/2026; regra testada com as contas reais.
+- [ ] Conferir a tela de bloqueio e a Cobrança com uma conta nova e uma de cortesia — a sessão externa não abre no ambiente de teste.
+- [ ] Publicar para a trava valer no endereço oficial.
+
 ## Assistentes — prompt único e temperatura
 - [x] Reunir assuntos e condições de transferência no prompt, preservando o conteúdo antigo e salvando a unificação junto com a limpeza dos campos separados.
 - [x] Adicionar temperatura com explicação correta e enviar aos modelos compatíveis nos três canais.

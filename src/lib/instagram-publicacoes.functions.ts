@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 import { normalizarPostagem, type EntradaPostagem, type TipoMidia } from "./instagram-publicacoes";
 
 type Conta = { igId: string };
@@ -16,7 +16,7 @@ const PASTA = "agendadas";
 
 /** Limite consultado na Meta e publicações da conta; também avança as que estão em andamento. */
 export const painelPostagensInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conta) => validaConta({ igId: i?.igId }))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -36,7 +36,7 @@ export const painelPostagensInstagram = createServerFn({ method: "POST" })
   });
 
 export const salvarPostagemInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conta & EntradaPostagem) => ({ igId: validaConta(i).igId, ...normalizarPostagem(i) }))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -60,7 +60,7 @@ export const salvarPostagemInstagram = createServerFn({ method: "POST" })
 
 /** Cancela um agendamento ou remove do histórico. Não interrompe o que já está sendo enviado à Meta. */
 export const excluirPostagemInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(validaId)
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -74,7 +74,7 @@ export const excluirPostagemInstagram = createServerFn({ method: "POST" })
   });
 
 export const repetirPostagemInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(validaId)
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -88,7 +88,7 @@ export const repetirPostagemInstagram = createServerFn({ method: "POST" })
 
 /** Endereço temporário para enviar um arquivo que ficará guardado até a publicação. */
 export const prepararArquivoPostagem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: { nome: string; tipo: TipoMidia }) => {
     const ext = (i?.nome ?? "").split(".").pop()?.toLowerCase() ?? "";
     const ok = i?.tipo === "IMAGE" ? ["jpg", "jpeg"].includes(ext) : i?.tipo === "VIDEO" && ["mp4", "mov"].includes(ext);

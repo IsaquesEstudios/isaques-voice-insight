@@ -1,4 +1,5 @@
 import { chatDb } from "@/integrations/supabase/chat-db.server";
+import { automacaoLiberada } from "@/lib/acesso.server";
 import { decryptApiKey, generateGeminiReply } from "@/lib/whatsapp-ai.server";
 import { carregarTemperatura } from "./assistente-config.server";
 import { lerMarcadores, pediuHumano } from "@/lib/marcadores-ia";
@@ -40,6 +41,8 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
         if (![fbId, String(conta.page_id), entry.id].includes(evento.recipient.id) || !conta.ia_automatica || !conta.ia_agent_id || !entradaAutomatizavel(evento)) continue;
         const entrada = descreverEventoDirect(evento);
         if (!entrada) continue;
+        // Conta sem assinatura nem cortesia: a IA não responde.
+        if (!(await automacaoLiberada(userId))) continue;
         const psid = evento.sender.id;
         const controle = await chatDb.from("facebook_direct_controles").select("manual, updated_at").eq("user_id", userId).eq("fb_id", fbId).eq("psid", psid).maybeSingle();
         if (controle.error || pausaDirectAtiva(controle.data?.manual, controle.data?.updated_at ? String(controle.data.updated_at) : null)) continue;

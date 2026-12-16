@@ -12,6 +12,7 @@ mock.module("@tanstack/react-start", () => ({
   },
 }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 mock.module("@/lib/instagram-conexao.server", () => ({
   obterCredencialInstagram: async (owner, reference) => {
     expect(owner).toBe("owner-test");

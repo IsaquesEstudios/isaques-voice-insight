@@ -8,6 +8,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 mock.module("./instagram-conexao.server", () => ({ obterCredencialInstagram: async (owner) => { expect(owner).toBe("owner"); return { pageId: "p", token: "test-token" }; } }));
 let assinada = false;
 mock.module("./instagram-direct.server", () => ({ assinarMensagensDirect: async (page, token) => { expect(page).toBe("p"); expect(token).toBe("test-token"); assinada = true; } }));

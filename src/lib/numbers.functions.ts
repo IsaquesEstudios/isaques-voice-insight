@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const e164 = z
   .string()
@@ -15,7 +15,7 @@ const e164 = z
 /* ---------------- números ---------------- */
 
 export const listMyNumbers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("user_phone_numbers")
@@ -26,7 +26,7 @@ export const listMyNumbers = createServerFn({ method: "GET" })
   });
 
 export const releaseNumber = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
@@ -40,7 +40,7 @@ export const releaseNumber = createServerFn({ method: "POST" })
 /* ---------------- contatos de teste ---------------- */
 
 export const listTestContacts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("user_test_contacts")
@@ -51,7 +51,7 @@ export const listTestContacts = createServerFn({ method: "GET" })
   });
 
 export const removeTestContact = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
@@ -65,7 +65,7 @@ export const removeTestContact = createServerFn({ method: "POST" })
 // Cadastra um número diretamente como contato de teste (sem OTP): o usuário
 // registra um número que já possui para receber as ligações de teste.
 export const saveTestContact = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) =>
     z
       .object({

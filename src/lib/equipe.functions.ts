@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 import { normalizarPermissoes } from "@/lib/equipe";
 import { contatoEquipeSchema, linkConviteEquipe } from "./equipe-convite";
 
@@ -43,7 +44,7 @@ export const getMeuAcesso = createServerFn({ method: "GET" })
   }));
 
 export const listarEquipe = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     exigirAdmin(context);
     const campos = "id, nome, funcao, email, telefone, permissoes, ativo, member_user_id, created_at";
@@ -105,7 +106,7 @@ const membroSchema = z.object({
 });
 
 export const salvarMembroEquipe = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => membroSchema.parse(input))
   .handler(async ({ data, context }) => {
     exigirAdmin(context);
@@ -166,7 +167,7 @@ export const salvarMembroEquipe = createServerFn({ method: "POST" })
   });
 
 export const excluirMembroEquipe = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     exigirAdmin(context);
@@ -186,7 +187,7 @@ export const excluirMembroEquipe = createServerFn({ method: "POST" })
   });
 
 export const gerarConviteEquipe = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), phoneNumberId: z.string().optional(), enviarEmail: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     exigirAdmin(context);
@@ -232,7 +233,7 @@ export const gerarConviteEquipe = createServerFn({ method: "POST" })
   });
 
 export const modelosConviteEquipe = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     exigirAdmin(context);
     const banco = await db();

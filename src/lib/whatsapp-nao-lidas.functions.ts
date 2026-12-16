@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 export type ResumoNaoLidas = {
   /** Conversas com mensagens pendentes, por número de WhatsApp. */
@@ -15,7 +15,7 @@ export type ResumoNaoLidas = {
 };
 
 export const contarNaoLidasPorNumero = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }): Promise<ResumoNaoLidas> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data } = await chatDb

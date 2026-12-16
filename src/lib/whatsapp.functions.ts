@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 import { correspondeFiltroConversa, validarArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
 import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
 
@@ -47,7 +47,7 @@ async function escoposDoToken(token: string, appId: string, appSecret: string) {
 
 /** Diagnóstico de envio de um número: permissão, conta comercial e status do número. */
 export const diagnosticarEnvioWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId: string }) => {
     if (!input?.phoneNumberId || !/^\d+$/.test(input.phoneNumberId)) throw new Error("Número inválido.");
     return input;
@@ -128,7 +128,7 @@ export const diagnosticarEnvioWhatsapp = createServerFn({ method: "POST" })
 
 /** Dados públicos necessários para abrir o Cadastro Incorporado da Meta. */
 export const obterConfigWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async () => {
     const appId = process.env["META_APP_ID"];
     const configId = process.env["META_WHATSAPP_CONFIG_ID"];
@@ -140,7 +140,7 @@ export const obterConfigWhatsapp = createServerFn({ method: "GET" })
   });
 
 export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
     const campos = "id, waba_id, phone_number_id, display_phone_number, verified_name, status, whatsapp_ai_agent_id";
@@ -228,7 +228,7 @@ export const listarNumerosWhatsapp = createServerFn({ method: "GET" })
   });
 
 export const salvarNomeNumeroWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { id: string; nome: string }) => {
     if (!input?.id || typeof input.nome !== "string" || input.nome.trim().length > 100) {
       throw new Error("Informe um nome com até 100 caracteres.");
@@ -254,7 +254,7 @@ const pausaRegistro = new Map<string, number>();
 
 /** Ativa (registra) um número já verificado que está offline na Meta. */
 export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId: string; pin?: string }) => {
     if (!input?.phoneNumberId) throw new Error("Número inválido.");
     if (input.pin !== undefined && !/^\d{6}$/.test(input.pin)) throw new Error("O PIN precisa ter 6 dígitos.");
@@ -301,7 +301,7 @@ export const ativarNumeroWhatsapp = createServerFn({ method: "POST" })
 
 /** Cria ou troca o PIN de confirmação em duas etapas de um número conectado. */
 export const alterarPinWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId: string; pin: string }) => {
     if (!input?.phoneNumberId) throw new Error("Número inválido.");
     if (!/^\d{6}$/.test(input.pin ?? "")) throw new Error("O PIN precisa ter 6 dígitos.");
@@ -328,7 +328,7 @@ export const alterarPinWhatsapp = createServerFn({ method: "POST" })
 
 /** Desativa a confirmação em duas etapas de um número enviando PIN vazio à Meta. */
 export const desativarPinWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId: string }) => {
     if (!input?.phoneNumberId) throw new Error("Número inválido.");
     return { phoneNumberId: input.phoneNumberId };
@@ -354,7 +354,7 @@ export const desativarPinWhatsapp = createServerFn({ method: "POST" })
 
 /** Rebusca na Meta os números das contas já autorizadas pelo usuário. */
 export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
     const { data: contas, error: contasError } = await supabaseAdmin
@@ -457,7 +457,7 @@ export const sincronizarNumerosWhatsapp = createServerFn({ method: "POST" })
 
 
 export const removerNumeroWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { id: string }) => {
     if (!input?.id) throw new Error("Número inválido.");
     return input;
@@ -618,7 +618,7 @@ type ConectarInput = {
 
 /** Troca o código do Cadastro Incorporado por um token e salva os números da conta. */
 export const conectarWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: ConectarInput) => {
     if (!input?.code) throw new Error("Código de autorização ausente.");
     if (input.nome !== undefined && (typeof input.nome !== "string" || input.nome.trim().length > 100)) {
@@ -840,7 +840,7 @@ async function erroMeta(res: Response, padrao: string) {
 
 /** Contas comerciais já autorizadas, para escolher onde cadastrar o número. */
 export const listarContasWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await supabaseAdmin
@@ -854,7 +854,7 @@ export const listarContasWhatsapp = createServerFn({ method: "GET" })
 
 /** Cadastra o número na conta comercial e pede o código de verificação. */
 export const cadastrarNumeroWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(
     (input: {
       wabaId: string;
@@ -932,7 +932,7 @@ export const cadastrarNumeroWhatsapp = createServerFn({ method: "POST" })
 
 /** Reenvia o código de verificação de um número já cadastrado. */
 export const reenviarCodigoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId: string; metodo: "SMS" | "VOICE" }) => {
     if (!input?.phoneNumberId) throw new Error("Número inválido.");
     return {
@@ -962,7 +962,7 @@ export const reenviarCodigoWhatsapp = createServerFn({ method: "POST" })
 
 /** Confirma o código recebido e ativa o número para envio e recebimento. */
 export const confirmarCodigoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { phoneNumberId: string; codigo: string }) => {
     const codigo = (input?.codigo ?? "").replace(/\D/g, "");
     if (!input?.phoneNumberId) throw new Error("Número inválido.");
@@ -1053,7 +1053,7 @@ type ConversaLista = {
 };
 
 export const listarConversasWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(
     (input: { antes?: string | null; numero?: string | null; busca?: string | null; tagId?: string | null; conversaIds?: string[] | null; filtro?: FiltroConversa } | undefined) => ({
       filtro: input?.filtro === "ia" || input?.filtro === "pendente" ? input.filtro : "todos",
@@ -1210,7 +1210,7 @@ type MensagemLista = {
 
 /** Marca a conversa como lida assim que ela é aberta. */
 export const marcarConversaLida = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { conversaId: string }) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
     return { conversaId: input.conversaId };
@@ -1228,7 +1228,7 @@ export const marcarConversaLida = createServerFn({ method: "POST" })
   });
 
 export const renomearContatoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { conversaId: string; nome: string }) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
     const nome = typeof input.nome === "string" ? input.nome.trim().slice(0, 60) : "";
@@ -1247,7 +1247,7 @@ export const renomearContatoWhatsapp = createServerFn({ method: "POST" })
   });
 
 export const listarMensagensWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { conversaId: string; antes?: string | null; marcarLida?: boolean }) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
     return {
@@ -1300,7 +1300,7 @@ export const listarMensagensWhatsapp = createServerFn({ method: "POST" })
 
 
 export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { conversaId: string; texto: string; enviadoEm?: string }) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
     if (!input?.texto?.trim()) throw new Error("Escreva uma mensagem antes de enviar.");
@@ -1453,7 +1453,7 @@ async function dadosDaConversa(conversaId: string, userId: string) {
 
 /** Envia áudio gravado, foto ou documento pela API oficial da Meta. */
 export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: MidiaInput) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
     if (!input?.dadosBase64) throw new Error("Arquivo inválido.");
@@ -1556,7 +1556,7 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
 
 /** Baixa da Meta o arquivo de uma mensagem e devolve pronto para exibir. */
 export const obterMidiaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { mensagemId: string }) => {
     if (!input?.mensagemId) throw new Error("Mensagem inválida.");
     return input;
@@ -1631,7 +1631,7 @@ export const obterMidiaWhatsapp = createServerFn({ method: "POST" })
 
 /** Guarda no banco uma versão bem reduzida (JPEG leve) da imagem da mensagem. */
 export const salvarCacheImagemWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { mensagemId: string; dataUrl: string }) => {
     if (!input?.mensagemId) throw new Error("Mensagem inválida.");
     if (!input.dataUrl?.startsWith("data:image/jpeg;base64,")) throw new Error("Imagem inválida.");
@@ -1688,7 +1688,7 @@ export type PerfilWhatsapp = {
 };
 
 export const obterPerfilWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { id: string }) => {
     if (!input?.id || typeof input.id !== "string") throw new Error("Número inválido.");
     return { id: input.id };
@@ -1716,7 +1716,7 @@ export const obterPerfilWhatsapp = createServerFn({ method: "POST" })
 const VERTICAIS = ["UNDEFINED","OTHER","AUTO","BEAUTY","APPAREL","EDU","ENTERTAIN","EVENT_PLAN","FINANCE","GROCERY","GOVT","HOTEL","HEALTH","NONPROFIT","PROF_SERVICES","RETAIL","TRAVEL","RESTAURANT","NOT_A_BIZ"];
 
 export const salvarPerfilWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: {
     id: string; about: string; description: string; vertical: string; email: string; address: string; websites: string[];
     foto?: { base64: string; mime: string; nome: string } | null;

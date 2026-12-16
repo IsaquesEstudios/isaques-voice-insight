@@ -5,6 +5,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   const c = { middleware: () => c, inputValidator: (v) => { validator = v; return c; }, handler: (fn) => (args = {}) => fn({ data: validator(args.data), context: { userId: "owner-test" } }) }; return c;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 mock.module("@/lib/contas-extras.server", () => ({ limitesContasDoDono: async () => ({ whatsapp: limite, instagram: 1 }) }));
 mock.module("./whatsapp-modelo-notificacao.server", () => ({ garantirModeloNotificacao: async () => {} }));
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (table) => {

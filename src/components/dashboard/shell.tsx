@@ -21,7 +21,8 @@ const CHAVE_MENU = "omniasyn-menu-expandido";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (l) => l.pathname });
-  const protegido = pathname.startsWith("/whatsapp");
+  // Sem assinatura nem cortesia, só ficam abertas a cobrança, o perfil e o programa de indicação.
+  const protegido = !["/cobranca", "/configuracoes", "/ganhe-conosco"].some((p) => pathname.startsWith(p));
   const acesso = useMeuAcesso();
   const liberado = podeAcessar(pathname, acesso.data);
   const [aberto, setAberto] = useState(menuAberto ?? true);

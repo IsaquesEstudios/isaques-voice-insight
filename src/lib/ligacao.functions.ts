@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const e164 = z
   .string()
@@ -126,7 +126,7 @@ function normalizarLinha(l: Record<string, unknown>, i: number): LinhaSip {
 
 /** Lista as linhas (troncos SIP) cadastradas pelo usuário, lendo direto do banco. */
 export const listarLinhasSip = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
     // Tabela do banco externo — não consta nos tipos gerados do projeto.
@@ -156,7 +156,7 @@ export const listarLinhasSip = createServerFn({ method: "GET" })
 
 
 export const criarLinhaSip = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) =>
     z
       .object({
@@ -262,7 +262,7 @@ export const criarLinhaSip = createServerFn({ method: "POST" })
   });
 
 export const deletarLinhaSip = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) => z.object({ id: z.string().min(1) }).parse(input))
   .handler(async ({ data }) => {
     const result = await callBackend(
@@ -277,7 +277,7 @@ export const deletarLinhaSip = createServerFn({ method: "POST" })
   });
 
 export const fazerLigacao = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) =>
     z
       .object({
@@ -334,7 +334,7 @@ export type LeadCampanhaItem = {
 
 /** Cria a campanha no backend (POST /api/criar_campanha). */
 export const criarCampanha = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) =>
     z
       .object({
@@ -362,7 +362,7 @@ export const criarCampanha = createServerFn({ method: "POST" })
 
 /** Lista as campanhas do usuário (GET /api/campanhas). */
 export const listarCampanhas = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async () => {
     const result = await callBackend("GET", "/api/campanhas");
     if (!result.ok) {
@@ -387,7 +387,7 @@ export const listarCampanhas = createServerFn({ method: "GET" })
 
 /** Indicadores de voz disponíveis para o dashboard. */
 export const getVoiceDashboardOverview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) => z.object({ days: z.number().int().min(7).max(90) }).parse(input))
   .handler(async ({ data, context }): Promise<VoiceDashboardOverview> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
@@ -440,7 +440,7 @@ export const getVoiceDashboardOverview = createServerFn({ method: "POST" })
 
 /** Leads de uma campanha (GET /api/campanhas/{id}/leads). */
 export const listarLeadsCampanha = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input) => z.object({ id: z.string().min(1) }).parse(input))
   .handler(async ({ data }) => {
     const result = await callBackend(

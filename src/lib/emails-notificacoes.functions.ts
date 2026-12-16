@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 import { resolverEmailDestino } from "./emails-notificacoes";
 
@@ -7,7 +7,7 @@ export type EmailDestino = { email: string; nome: string };
 
 /** E-mail de cadastro do dono da conta — destino das notificações. */
 export const getEmailDestino = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }): Promise<EmailDestino> => {
     const { supabase, claims, userId, authUserId } = context;
     const ehDono = userId === authUserId;

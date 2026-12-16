@@ -94,6 +94,7 @@ export const getPainelAfiliado = createServerFn({ method: "POST" })
         .from("assinaturas")
         .select("user_id, status, price_id, created_at, canceled_at")
         .in("user_id", ids)
+        .not("stripe_subscription_id", "like", "cortesia:%")
         .eq("environment", data.environment);
       if (subErr && !tabelaAusente(subErr)) throw new Error(subErr.message);
       for (const s of subs ?? []) {

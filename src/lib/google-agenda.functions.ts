@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 export const urlConexaoGoogle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { assinarState, REDIRECT_URI, SCOPES } = await import("./google-agenda.server");
     const q = new URLSearchParams({
@@ -19,7 +19,7 @@ export const urlConexaoGoogle = createServerFn({ method: "POST" })
   });
 
 export const statusGoogle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb.from("google_calendar_conexoes").select("email_google").eq("user_id", context.userId).maybeSingle();
@@ -28,7 +28,7 @@ export const statusGoogle = createServerFn({ method: "POST" })
   });
 
 export const desconectarGoogle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data } = await chatDb.from("google_calendar_conexoes").select("refresh_token, access_token").eq("user_id", context.userId).maybeSingle();

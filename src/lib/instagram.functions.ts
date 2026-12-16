@@ -1,6 +1,6 @@
 import { descreverMensagemGraph, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS, type MensagemGraphDirect } from "./instagram-eventos";
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 import { correspondeDirect, type FiltroDirect } from "./instagram-direct-regras";
 import { avisoLimiteInstagram, planejarConexoes } from "./instagram-contas";
 import { LIMITE_INSTAGRAM } from "./planos";
@@ -35,7 +35,7 @@ function validaConn(i: unknown): Conn {
 
 /** Configuração pública do Login Unificado; o segredo do aplicativo fica somente no servidor. */
 export const obterConfigInstagram = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async () => ({
     appId: process.env["META_APP_ID"] ?? null,
     configId: CONFIG_LOGIN_UNIFICADO,
@@ -45,7 +45,7 @@ export const obterConfigInstagram = createServerFn({ method: "GET" })
 type ContaMeta = { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } };
 
 export const conectarInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: { accessToken?: string; code?: string; redirectUri?: string }) => {
     if (typeof i?.code === "string" && i.code && i.code.length <= 4096) {
       const redirectUri = typeof i.redirectUri === "string" && i.redirectUri ? i.redirectUri : undefined;
@@ -120,7 +120,7 @@ export const conectarInstagram = createServerFn({ method: "POST" })
   });
 
 export const statusConexaoInstagram = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb.from("instagram_conexoes").select("page_id, ig_id, username")
@@ -135,7 +135,7 @@ export const statusConexaoInstagram = createServerFn({ method: "GET" })
   });
 
 export const desconectarInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: { igId: string }) => {
     if (typeof i?.igId !== "string" || !i.igId || i.igId.length > 100) throw new Error("Escolha a conta do Instagram que será desconectada.");
     return { igId: i.igId };
@@ -148,7 +148,7 @@ export const desconectarInstagram = createServerFn({ method: "POST" })
   });
 
 export const listarDirectInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conn & { busca?: string; filtro?: FiltroDirect }) => {
     validaConn(i);
     if (i.filtro && !["todos", "ia", "pendente"].includes(i.filtro)) throw new Error("Filtro inválido.");
@@ -227,7 +227,7 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
   });
 
 export const enviarDirectInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conn & { recipientId?: string; commentId?: string; texto: string }) => {
     validaConn(i);
     if (!i.texto?.trim() || i.texto.length > 1000) throw new Error("Escreva uma mensagem de até 1000 caracteres.");
@@ -268,7 +268,7 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
   });
 
 export const listarComentariosInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(validaConn)
   .handler(async ({ data: entrada, context }) => {
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
@@ -287,7 +287,7 @@ export const listarComentariosInstagram = createServerFn({ method: "POST" })
   });
 
 export const responderComentarioInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conn & { commentId: string; texto: string }) => {
     validaConn(i);
     if (!i.commentId || !i.texto?.trim()) throw new Error("Escreva a resposta.");
@@ -301,7 +301,7 @@ export const responderComentarioInstagram = createServerFn({ method: "POST" })
   });
 
 export const metricasInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator(validaConn)
   .handler(async ({ data: entrada, context }) => {
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
@@ -339,7 +339,7 @@ export const metricasInstagram = createServerFn({ method: "POST" })
 
 // Publicação de conteúdo (instagram_content_publish): cria o contêiner, aguarda o processamento e publica.
 export const criarPublicacaoInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conn & { tipo: "IMAGE" | "REELS"; url?: string; arquivo?: string; legenda?: string }) => {
     validaConn(i);
     if (!i.arquivo && !/^https:\/\/\S+$/i.test(i.url ?? "")) throw new Error("Informe um link público começando com https://.");
@@ -369,7 +369,7 @@ export const criarPublicacaoInstagram = createServerFn({ method: "POST" })
   });
 
 export const statusPublicacaoInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conn & { containerId: string }) => {
     validaConn(i);
     if (!i.containerId) throw new Error("Publicação não encontrada.");
@@ -386,7 +386,7 @@ export const statusPublicacaoInstagram = createServerFn({ method: "POST" })
   });
 
 export const publicarInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: Conn & { containerId: string }) => {
     validaConn(i);
     if (!i.containerId) throw new Error("Publicação não encontrada.");
@@ -407,7 +407,7 @@ export const publicarInstagram = createServerFn({ method: "POST" })
 const BUCKET_MIDIA = "instagram-midia";
 
 export const prepararUploadInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: { nome: string; tipo: "IMAGE" | "REELS" }) => {
     const ext = (i?.nome ?? "").split(".").pop()?.toLowerCase() ?? "";
     const ok = i?.tipo === "IMAGE" ? ["jpg", "jpeg"].includes(ext) : ["mp4", "mov"].includes(ext);
@@ -429,7 +429,7 @@ export const prepararUploadInstagram = createServerFn({ method: "POST" })
   });
 
 export const removerMidiaInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((i: { caminho: string }) => i)
   .handler(async ({ data, context }) => {
     if (!data.caminho?.startsWith(`${context.userId}/`)) return { ok: false };

@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const conexao = z.object({ pageId: z.string().min(1).max(100), igId: z.string().min(1).max(100) });
 const contato = conexao.extend({ igsid: z.string().min(1).max(100) });
 
 export const configuracaoIaDirect = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => conexao.parse(input))
+  .middleware([requireAcesso]).inputValidator((input: unknown) => conexao.parse(input))
   .handler(async ({ data, context }) => {
     const { obterCredencialInstagram } = await import("./instagram-conexao.server");
     const cred = await obterCredencialInstagram(context.userId, data);
@@ -23,7 +23,7 @@ export const configuracaoIaDirect = createServerFn({ method: "POST" })
   });
 
 export const salvarIaDirect = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => conexao.extend({ automatico: z.boolean(), agentId: z.string().uuid().nullable() }).parse(input))
+  .middleware([requireAcesso]).inputValidator((input: unknown) => conexao.extend({ automatico: z.boolean(), agentId: z.string().uuid().nullable() }).parse(input))
   .handler(async ({ data, context }) => {
     const { obterCredencialInstagram } = await import("./instagram-conexao.server");
     const cred = await obterCredencialInstagram(context.userId, data);
@@ -46,7 +46,7 @@ export const salvarIaDirect = createServerFn({ method: "POST" })
   });
 
 export const alternarIaContatoDirect = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.extend({ manual: z.boolean() }).parse(input))
+  .middleware([requireAcesso]).inputValidator((input: unknown) => contato.extend({ manual: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {
     const { validarContatoDirect } = await import("./instagram-direct.server");
     await validarContatoDirect(context.userId, data, data.igsid);
@@ -62,7 +62,7 @@ export const alternarIaContatoDirect = createServerFn({ method: "POST" })
  * a IA lê o histórico. Reuniões já marcadas na agenda não são tocadas.
  */
 export const reiniciarAtendimentoDirect = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.parse(input))
+  .middleware([requireAcesso]).inputValidator((input: unknown) => contato.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const chave = { user_id: context.userId, ig_id: data.igId, igsid: data.igsid };
@@ -85,7 +85,7 @@ export const reiniciarAtendimentoDirect = createServerFn({ method: "POST" })
  * e avisa o cliente quem atendeu. Se a Meta recusar o aviso, o encerramento continua valendo.
  */
 export const encerrarAtendimentoDirect = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.parse(input))
+  .middleware([requireAcesso]).inputValidator((input: unknown) => contato.parse(input))
   .handler(async ({ data, context }) => {
     const { validarContatoDirect, graphDirect } = await import("./instagram-direct.server");
     const cred = await validarContatoDirect(context.userId, data, data.igsid);
@@ -127,7 +127,7 @@ export const encerrarAtendimentoDirect = createServerFn({ method: "POST" })
   });
 
 export const perfilContatoInstagram = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth]).inputValidator((input: unknown) => contato.extend({ force_refresh: z.boolean().default(false) }).parse(input))
+  .middleware([requireAcesso]).inputValidator((input: unknown) => contato.extend({ force_refresh: z.boolean().default(false) }).parse(input))
   .handler(async ({ data, context }) => {
     const { perfilContatoDirect } = await import("./instagram-direct.server");
     return perfilContatoDirect(context.userId, data, data.igsid, data.force_refresh);

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getMinhaAssinatura, type MinhaAssinatura } from "@/lib/payments.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
+import { statusLibera } from "@/lib/acesso";
 
 function ambiente() {
   try {
@@ -18,12 +19,7 @@ function ambiente() {
 }
 
 export function temAcesso(a: MinhaAssinatura) {
-  if (!a) return false;
-  const fim = a.currentPeriodEnd ? new Date(a.currentPeriodEnd).getTime() : null;
-  const noPrazo = fim === null || fim > Date.now();
-  if (["active", "trialing", "past_due"].includes(a.status)) return noPrazo;
-  if (a.status === "canceled") return fim !== null && fim > Date.now();
-  return false;
+  return !!a && statusLibera(a.status, a.currentPeriodEnd);
 }
 
 /** Libera o conteúdo só para quem tem a assinatura ativa (ou cancelada dentro do mês pago). */
@@ -55,8 +51,8 @@ export function AssinaturaGate({ children }: { children: ReactNode }) {
         <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
           <Lock className="size-8 text-primary" />
           <div>
-            <p className="text-lg font-semibold">WhatsApp disponível no plano WhatsApp Oficial API</p>
-            <p className="mt-1 text-sm text-muted-foreground">Assine para liberar conversas, números, assistentes, modelos e disparos.</p>
+            <p className="text-lg font-semibold">Assine o Plano Omniasyn para usar o painel</p>
+            <p className="mt-1 text-sm text-muted-foreground">Com a assinatura ativa você libera WhatsApp, Instagram, Facebook, assistentes, agenda e as demais seções.</p>
           </div>
           <Button asChild>
             <Link to="/cobranca">Assinar agora</Link>

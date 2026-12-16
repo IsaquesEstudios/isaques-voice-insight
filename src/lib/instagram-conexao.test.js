@@ -12,6 +12,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 mock.module("@/lib/whatsapp-ai.server", () => ({ encryptApiKey: async (value) => `encrypted:${value}`, decryptApiKey: async (value) => value.replace("encrypted:", "") }));
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: () => {
   const filtros = {};

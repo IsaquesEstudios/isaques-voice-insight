@@ -6,6 +6,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 const operations = [];
 const row = { id: "conversation", user_id: "owner", nao_lidas: 4 };
 const query = { update: (value) => { operations.push(["update", value]); return query; },

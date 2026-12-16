@@ -45,6 +45,7 @@ export function FaturamentoSection() {
   });
 
   const ativa = temAcesso(assinatura.data ?? null);
+  const cortesia = ativa && !!assinatura.data?.cortesia;
   const jaAtiva = useRef(ativa);
   useEffect(() => {
     if (ativa && !jaAtiva.current) {
@@ -73,13 +74,13 @@ export function FaturamentoSection() {
           <div>
             <p className="text-sm font-medium">{nomePlano(PLANO_PADRAO)}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {assinatura.data?.avisoExtras ? "Valor mensal indisponível no momento" : `${assinatura.data?.mensalCentavos != null ? moedaExtra(assinatura.data.mensalCentavos) : valorPlano(PLANO_PADRAO).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês`}
+              {cortesia ? "Acesso de cortesia · sem cobrança" : assinatura.data?.avisoExtras ? "Valor mensal indisponível no momento" : `${assinatura.data?.mensalCentavos != null ? moedaExtra(assinatura.data.mensalCentavos) : valorPlano(PLANO_PADRAO).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês`}
               {ativa && assinatura.data?.currentPeriodEnd
                 ? ` · ${assinatura.data.cancelAtPeriodEnd ? "termina" : "renova"} em ${new Date(assinatura.data.currentPeriodEnd).toLocaleDateString("pt-BR")}`
                 : ""}
             </p>
           </div>
-          {ativa ? (
+          {cortesia ? null : ativa ? (
             <Button variant="outline" onClick={abrirPortal}>
               <ExternalLink />Gerenciar assinatura
             </Button>
@@ -90,7 +91,7 @@ export function FaturamentoSection() {
           )}
         </div>
         <ListaRecursosPlano />
-        {ativa ? <section className="contas-extras-cobranca" aria-label="Contas adicionais">
+        {ativa && !cortesia ? <section className="contas-extras-cobranca" aria-label="Contas adicionais">
           <h3>Contas adicionais</h3>
           {assinatura.data?.avisoExtras ? <p role="status">{assinatura.data.avisoExtras}</p> : null}
           <div className="contas-extras-canal"><div><p>WhatsApp</p><p>{assinatura.data?.extrasWhatsapp != null ? `${assinatura.data.extrasWhatsapp} adicional(is) contratado(s) · ` : ""}+R$ 50/mês por conta extra</p></div><ContaExtraButton canal="whatsapp" /></div>

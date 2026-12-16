@@ -174,6 +174,11 @@ export async function processarPostagensInstagram(filtro?: { userId: string; igI
   if (filtro) q = q.eq("user_id", filtro.userId).eq("ig_id", filtro.igId);
   const { data, error } = await q;
   if (error || !data) return { postagensInstagram: 0 };
-  for (const linha of data as unknown as LinhaPostagem[]) await avancarPostagem(linha).catch(() => undefined);
+  const { automacaoLiberada } = await import("./acesso.server");
+  for (const linha of data as unknown as LinhaPostagem[]) {
+    // Sem assinatura nem cortesia a publicação fica aguardando, sem sair.
+    if (!(await automacaoLiberada(linha.user_id))) continue;
+    await avancarPostagem(linha).catch(() => undefined);
+  }
   return { postagensInstagram: data.length };
 }

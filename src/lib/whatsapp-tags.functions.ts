@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { requireAcesso } from "@/lib/acesso-middleware";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const AVISO_SQL =
@@ -29,7 +29,7 @@ function corValida(cor?: string | null) {
 
 /** Todas as tags do usuário e quais conversas usam cada uma. */
 export const listarTagsWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .handler(async ({ context }) => {
     const chatDb = await db();
     const [{ data: tags, error }, { data: vinculos, error: erroVinc }] = await Promise.all([
@@ -49,7 +49,7 @@ export const listarTagsWhatsapp = createServerFn({ method: "GET" })
 
 /** Cria a tag (ou reaproveita se já existir com o mesmo nome) e aplica na conversa. */
 export const criarTagWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { nome: string; cor?: string | null; conversaId?: string | null }) => {
     const nome = input?.nome?.trim().slice(0, 40);
     if (!nome) throw new Error("Dê um nome para a tag.");
@@ -87,7 +87,7 @@ export const criarTagWhatsapp = createServerFn({ method: "POST" })
 
 /** Liga ou desliga uma tag existente numa conversa. */
 export const alternarTagConversa = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { conversaId: string; tagId: string; ativo: boolean }) => {
     if (!input?.conversaId || !input?.tagId) throw new Error("Dados inválidos.");
     return input;
@@ -120,7 +120,7 @@ export const alternarTagConversa = createServerFn({ method: "POST" })
 
 /** Exclui a tag e remove de todas as conversas que a usam. */
 export const excluirTagWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { tagId: string }) => {
     if (!input?.tagId) throw new Error("Tag inválida.");
     return input;
@@ -138,7 +138,7 @@ export const excluirTagWhatsapp = createServerFn({ method: "POST" })
 
 /** Exclui a conversa e tudo ligado a ela (mensagens, tags, controles da IA). */
 export const excluirConversaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: { conversaId: string }) => {
     if (!input?.conversaId) throw new Error("Conversa inválida.");
     return input;
@@ -186,7 +186,7 @@ function base64ParaBytes(base64: string) {
 }
 
 export const enviarParaTagWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: EnvioTag) => {
     if (!input?.tagId || !input?.phoneNumberId) throw new Error("Escolha o número e a tag.");
     if (!["text", "audio", "video", "image"].includes(input.tipo)) throw new Error("Tipo inválido.");
@@ -340,7 +340,7 @@ type EnvioModeloTag = {
 
 /** Envia um modelo aprovado para todas as conversas da tag (funciona fora da janela de 24h). */
 export const enviarModeloParaTagWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAcesso])
   .inputValidator((input: EnvioModeloTag) => {
     if (!input?.tagId || !input?.phoneNumberId) throw new Error("Escolha o número e a tag.");
     if (!input.templateName) throw new Error("Escolha um modelo aprovado.");

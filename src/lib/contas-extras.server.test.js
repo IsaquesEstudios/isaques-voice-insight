@@ -16,7 +16,7 @@ const stripe = { subscriptions: { retrieve: async () => structuredClone(subscrip
 mock.module("./stripe.server", () => ({ createStripeClient: () => stripe }));
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: {
   rpc: async () => ({ data: pronta, error: null }),
-  from: () => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, maybeSingle: async () => ({ data: { stripe_subscription_id: "sub-test", environment: "live" }, error: null }) }; return q; },
+  from: () => { const q = { select: () => q, eq: () => q, not: () => q, order: () => q, limit: () => q, maybeSingle: async () => ({ data: { stripe_subscription_id: "sub-test", environment: "live" }, error: null }) }; return q; },
 } }));
 mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   let validator = (x) => x;
@@ -24,6 +24,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
   return chain;
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
+mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 const { previaExtra, confirmarExtra, limitesContasDoDono } = await import("./contas-extras.server");
 const { contratarContaExtra } = await import("./contas-extras.functions");
 const oldSecret = process.env["STRIPE_SECRET_KEY"];

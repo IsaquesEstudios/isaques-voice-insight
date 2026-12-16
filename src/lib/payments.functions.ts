@@ -79,6 +79,8 @@ export type MinhaAssinatura = {
   priceId: string;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  /** Acesso gratuito concedido pela plataforma, sem cobrança na Stripe. */
+  cortesia?: boolean;
   extrasWhatsapp?: number;
   extrasInstagram?: number;
   mensalCentavos?: number;
@@ -90,11 +92,17 @@ export const getMinhaAssinatura = createServerFn({ method: "POST" })
   .inputValidator((data: { environment: StripeEnv }) => data)
   .handler(async ({ data, context }): Promise<MinhaAssinatura> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    // Mesma regra do servidor: registra a cortesia de conta antiga e a reconhece aqui.
+    const { consultarAcesso } = await import("./acesso.server");
+    const { PLANO_CORTESIA, PREFIXO_CORTESIA } = await import("./acesso");
+    const acesso = await consultarAcesso(context.userId, data.environment).catch(() => null);
+    if (acesso?.tipo === "cortesia") return { status: "active", priceId: PLANO_CORTESIA, currentPeriodEnd: null, cancelAtPeriodEnd: false, cortesia: true };
     const { data: row, error } = await chatDb
       .from("assinaturas")
       .select("status, price_id, current_period_end, cancel_at_period_end")
       .eq("user_id", context.userId)
       .eq("environment", data.environment)
+      .not("stripe_subscription_id", "like", `${PREFIXO_CORTESIA}%`)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -124,6 +132,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
       .select("stripe_customer_id")
       .eq("user_id", context.userId)
       .eq("environment", data.environment)
+      .not("stripe_subscription_id", "like", "cortesia:%")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
