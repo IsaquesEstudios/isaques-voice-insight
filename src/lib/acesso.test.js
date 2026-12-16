@@ -28,9 +28,17 @@ describe("acesso ao painel", () => {
     expect(avaliarAcesso([cortesia({ status: "canceled" })], "live", agora)).toBeNull();
     expect(avaliarAcesso([cortesia(), paga()], "live", agora)).toBe("pago");
   });
+  test("quem já assinou e cancelou perde a cortesia e não a recebe de volta", () => {
+    const vencida = paga({ status: "canceled", current_period_end: "2026-12-13T00:00:00Z" });
+    expect(podeReceberCortesia([vencida], "2026-10-13T20:14:42Z")).toBe(false);
+    expect(avaliarAcesso([cortesia(), vencida], "live", agora)).toBeNull();
+    expect(avaliarAcesso([cortesia(), paga({ status: "canceled", current_period_end: "2027-01-10T00:00:00Z" })], "live", agora)).toBe("pago");
+    expect(avaliarAcesso([cortesia(), paga({ status: "incomplete" })], "live", agora)).toBe("cortesia");
+  });
   test("só contas criadas até o corte recebem cortesia, e uma única vez", () => {
     expect(podeReceberCortesia([], "2026-10-13T20:14:42Z")).toBe(true);
-    expect(podeReceberCortesia([paga({ status: "canceled" })], CORTE_CONTAS_ANTIGAS)).toBe(true);
+    expect(podeReceberCortesia([paga({ status: "incomplete" })], CORTE_CONTAS_ANTIGAS)).toBe(true);
+    expect(podeReceberCortesia([paga({ environment: "sandbox" })], CORTE_CONTAS_ANTIGAS)).toBe(true);
     expect(podeReceberCortesia([], "2026-12-16T16:10:01Z")).toBe(false);
     expect(podeReceberCortesia([], null)).toBe(false);
     expect(podeReceberCortesia([cortesia({ status: "canceled" })], "2026-10-13T20:14:42Z")).toBe(false);

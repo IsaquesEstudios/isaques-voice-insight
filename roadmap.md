@@ -3,6 +3,8 @@
 ## Acesso por assinatura e cortesia
 - [x] Verificação no servidor em todas as funções do painel, respostas automáticas da IA, campanhas e publicações agendadas.
 - [x] Cortesia automática e registrada no banco para contas criadas até 16/12/2026; regra testada com as contas reais.
+- [x] Cortesia só para quem nunca assinou: quem cancela ou deixa vencer não volta ao gratuito; cortesia da conta com assinatura vencida revogada.
+- [ ] Rodar no banco externo o arquivo único de pendências (etiquetas de leads, contas extras do Instagram, temperatura da IA e publicações do Instagram) — execução externa indisponível daqui.
 - [ ] Conferir a tela de bloqueio e a Cobrança com uma conta nova e uma de cortesia — a sessão externa não abre no ambiente de teste.
 - [ ] Publicar para a trava valer no endereço oficial.
 

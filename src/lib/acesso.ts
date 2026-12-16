@@ -25,17 +25,22 @@ export function ehCortesia(linha: Pick<LinhaAcesso, "stripe_subscription_id">) {
   return linha.stripe_subscription_id.startsWith(PREFIXO_CORTESIA);
 }
 
-/** Assinatura paga só vale no ambiente de cobrança em uso; cortesia vale em qualquer um. */
+/** Conta que já passou pelo pagamento real (checkout abandonado e ambiente de teste não contam). */
+export function jaAssinou(linhas: Pick<LinhaAcesso, "status" | "environment" | "stripe_subscription_id">[]) {
+  return linhas.some((l) => !ehCortesia(l) && l.environment !== "sandbox" && !l.status.startsWith("incomplete"));
+}
+
+/** Assinatura paga só vale no ambiente de cobrança em uso; cortesia só vale para quem nunca assinou. */
 export function avaliarAcesso(linhas: LinhaAcesso[], ambiente: string, agora = Date.now()): TipoAcesso | null {
   const validas = linhas.filter((l) => statusLibera(l.status, l.current_period_end, agora));
   if (validas.some((l) => !ehCortesia(l) && l.environment === ambiente)) return "pago";
-  if (validas.some(ehCortesia)) return "cortesia";
+  if (validas.some(ehCortesia) && !jaAssinou(linhas)) return "cortesia";
   return null;
 }
 
-/** Cortesia automática: só para conta antiga que nunca teve cortesia (uma revogada não volta). */
+/** Cortesia automática: só para conta antiga que nunca assinou nem teve cortesia (uma revogada não volta). */
 export function podeReceberCortesia(linhas: LinhaAcesso[], criadaEm: string | null | undefined) {
-  if (!criadaEm || linhas.some(ehCortesia)) return false;
+  if (!criadaEm || linhas.some(ehCortesia) || jaAssinou(linhas)) return false;
   const criada = new Date(criadaEm).getTime();
   return Number.isFinite(criada) && criada <= new Date(CORTE_CONTAS_ANTIGAS).getTime();
 }
