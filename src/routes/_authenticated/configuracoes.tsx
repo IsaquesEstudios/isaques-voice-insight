@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ArmazenamentoSection } from "@/components/configuracoes/armazenamento-section";
+import { McpSection } from "@/components/configuracoes/mcp-section";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
 
 
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
 });
 
-type SectionId = "perfil" | "empresa" | "notificacoes" | "armazenamento" | "webhooks";
+type SectionId = "perfil" | "empresa" | "notificacoes" | "armazenamento" | "webhooks" | "mcp";
 
 const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "perfil", label: "Perfil", icon: User },
@@ -41,6 +42,7 @@ const sections: { id: SectionId; label: string; icon: typeof User }[] = [
   { id: "notificacoes", label: "Notificações", icon: Bell },
   { id: "armazenamento", label: "Armazenamento", icon: HardDrive },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
+  { id: "mcp", label: "Conexão MCP", icon: Key },
 ];
 
 function ConfiguracoesPage() {
@@ -48,6 +50,7 @@ function ConfiguracoesPage() {
   const hash = useLocation({ select: (l) => l.hash });
   useEffect(() => {
     if (hash === "armazenamento") setActive("armazenamento");
+    if (hash === "mcp") setActive("mcp");
   }, [hash]);
 
   return (
@@ -89,6 +92,7 @@ function ConfiguracoesPage() {
             {active === "notificacoes" && <NotificacoesSection />}
             {active === "armazenamento" && <ArmazenamentoSection />}
             {active === "webhooks" && <PlaceholderSection title="Webhooks" desc="Em breve." />}
+            {active === "mcp" && <McpSection />}
           </div>
         </div>
       </div>

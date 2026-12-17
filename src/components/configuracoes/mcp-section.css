@@ -1,0 +1,87 @@
+.mcp-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--line-height);
+}
+
+.mcp-settings header,
+.mcp-settings section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mcp-settings h2,
+.mcp-settings h3,
+.mcp-settings p,
+.mcp-settings dl,
+.mcp-settings dd {
+  margin: 0;
+}
+
+.mcp-settings h2 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+
+.mcp-settings h3 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.mcp-settings p,
+.mcp-settings dd {
+  color: var(--muted-foreground);
+}
+
+.mcp-settings a {
+  color: var(--primary);
+  text-decoration: underline;
+  align-self: flex-start;
+}
+
+.mcp-settings ol,
+.mcp-settings ul {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.mcp-settings li + li {
+  margin-top: var(--space-2);
+}
+
+.mcp-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.mcp-settings-actions input {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.mcp-settings dl {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mcp-settings-tool {
+  border-bottom-width: var(--border-width);
+  border-bottom-style: solid;
+  border-bottom-color: var(--border);
+  padding-bottom: var(--space-3);
+}
+
+.mcp-settings dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
