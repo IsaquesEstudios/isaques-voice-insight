@@ -197,8 +197,8 @@
 ## Anúncios Meta — páginas para aprovação
 - [x] Criar em Em breve as páginas Métricas, Origem dos leads, Públicos e Gestão de anúncios, sem dados simulados.
 - [x] Mapear as quatro páginas à permissão de equipe Anúncios Meta.
-- [ ] Conferir navegação, preparação para aprovação e apresentação no celular e computador.
-- [ ] Concluir login e operações reais para o vídeo de aprovação — aplicativo Meta atual escolhido; aguarda ativação da tabela externa e autorização dos ativos.
+- [x] Navegação entre quatro páginas, guia e apresentação no computador/celular conferidos isoladamente; sessão real do titular indisponível.
+- [ ] Concluir login e operações reais para o vídeo de aprovação — aplicativo Meta atual escolhido; tabela ausente confirmada (PGRST205), aguarda execução externa e autorização dos ativos.
 - [ ] Gravar um fluxo reproduzível de cada permissão somente após testar a integração real; não usar simulações como comprovação.
 
 - [x] Aplicativo Meta atual escolhido; login com estado criptografado, consultas reais de contas/métricas/campanhas/públicos e pausa confirmada preparados.

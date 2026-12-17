@@ -23,7 +23,7 @@ export const iniciarMarketing = createServerFn({ method: "POST" }).middleware([r
   const { encryptApiKey } = await import("./whatsapp-ai.server");
   const state = await encryptApiKey(JSON.stringify({ userId: context.userId, expira: Date.now() + 10 * 60_000, redirectUri: RETORNO_META_ADS, nonce: crypto.randomUUID() }));
   const url = new URL("https://www.facebook.com/v26.0/dialog/oauth");
-  url.search = new URLSearchParams({ client_id: appId, redirect_uri: RETORNO_META_ADS, state, response_type: "code", scope: "ads_read,ads_management", auth_type: "rerequest" }).toString();
+  url.search = new URLSearchParams({ client_id: appId, redirect_uri: RETORNO_META_ADS, state, response_type: "code", scope: "ads_read,ads_management,pages_show_list,pages_read_engagement", auth_type: "rerequest" }).toString();
   return { url: url.toString() };
 });
 export const concluirMarketing = createServerFn({ method: "POST" }).middleware([requireDonoMarketing]).inputValidator((i: unknown) => z.object({ code: z.string().min(1).max(10000), state: z.string().min(1).max(10000) }).parse(i)).handler(async ({ data, context }) => {

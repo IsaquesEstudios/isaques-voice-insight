@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validarEstadoMarketing, RETORNO_META_ADS, erroMarketing } from "./meta-marketing-regras";
+import { validarEstadoMarketing, RETORNO_META_ADS, erroMarketing, mensagemErroMarketing } from "./meta-marketing-regras";
 describe("autorização de anúncios", () => {
   const agora = 1000000;
   const estado = { userId: "titular", expira: agora + 600000, redirectUri: RETORNO_META_ADS };
@@ -13,3 +13,5 @@ describe("autorização de anúncios", () => {
     expect(erroMarketing(4)).toContain("limitou");
   });
 });
+
+it("explica sessão indisponível em português", () => { expect(mensagemErroMarketing(new Error("Unauthorized: No authorization header provided"))).toContain("Entre novamente"); });

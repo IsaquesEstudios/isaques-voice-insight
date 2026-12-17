@@ -9,3 +9,9 @@ export function erroMarketing(code?: number, status?: number) {
   if (code === 100) return "A Meta recusou os parâmetros ou o ativo não está disponível para esta autorização.";
   return "A Meta não concluiu a operação. Confira sua conexão e tente novamente.";
 }
+
+export function mensagemErroMarketing(erro: unknown) {
+  const texto = erro instanceof Error ? erro.message : "Não foi possível consultar a Meta.";
+  if (/Unauthorized|authorization header|jwt|session expired/i.test(texto)) return "Sua sessão não está disponível. Entre novamente na Omniasyn para consultar os anúncios.";
+  return texto;
+}

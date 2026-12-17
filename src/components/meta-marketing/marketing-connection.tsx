@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Badge, Button, Select } from "@/design-system/the-cozy-codex-533835";
 import { iniciarMarketing, concluirMarketing, statusMarketing, desconectarMarketing, consultarMarketing, pausarMarketing } from "@/lib/meta-marketing.functions";
+import { mensagemErroMarketing } from "@/lib/meta-marketing-regras";
 import type { PaginaMarketing } from "./marketing-page";
 
 export function MarketingConnection({ pagina, contaId, onContaChange }: { pagina: PaginaMarketing; contaId: string; onContaChange: (id: string) => void }) {
@@ -42,11 +43,11 @@ export function MarketingConnection({ pagina, contaId, onContaChange }: { pagina
   const mensagemErro = status.error ?? dados.error;
   return <section aria-label="Integração real com a Meta">
     <div className="meta-marketing-connection">
-      <div><h2>Conexão real de anúncios</h2><p>{status.isPending ? "Verificando preparação..." : status.data?.conectado ? "Autorização salva · contas consultadas na Meta" : status.data?.pronto ? "Pronto para iniciar a autorização" : "Ativação do armazenamento externo pendente"}</p></div>
+      <div><h2>Conexão real de anúncios</h2><p>{status.isPending ? "Verificando preparação..." : status.error ? "Não foi possível verificar a conexão" : status.data?.conectado ? "Autorização salva · contas consultadas na Meta" : status.data?.pronto ? "Pronto para iniciar a autorização" : "Ativação do armazenamento externo pendente"}</p></div>
       <div className="meta-marketing-actions"><Button onClick={conectar} disabled={ocupado || status.isPending || !status.data?.pronto || !status.data?.titular}>{status.data?.conectado ? "Reconectar anúncios Meta" : "Conectar anúncios Meta"}</Button>{status.data?.conectado && status.data.titular && <Button variant="outline" onClick={desconectar} disabled={ocupado}>Desconectar anúncios</Button>}</div>
     </div>
     {!status.isPending && !status.data?.pronto && !status.error && <Alert variant="warning">Antes de conectar, execute a preparação da tabela meta_marketing_conexoes no banco externo e registre https://app.omniasyn.com/meta-metricas como URL de retorno OAuth no seu aplicativo Meta.</Alert>}
-    {mensagemErro && <Alert variant="destructive">{mensagemErro instanceof Error ? mensagemErro.message : "Não foi possível consultar a Meta."}</Alert>}
+    {mensagemErro && <Alert variant="destructive">{mensagemErroMarketing(mensagemErro)}</Alert>}
     {aviso && <p role="status">{aviso}</p>}
     {status.data?.conectado && <>
       <label htmlFor="meta-conta-real">Conta de anúncios<Select id="meta-conta-real" value={conta?.id ?? ""} onChange={e => onContaChange(e.target.value)}>{status.data.contas.map(c => <option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}</Select></label>

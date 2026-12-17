@@ -43,7 +43,7 @@ export function MarketingPage({ pagina, contaId = "", onContaChange = () => {} }
       </div>
       <section><h2>Do anúncio ao atendimento</h2><p>O cruzamento com leads qualificados e reuniões depende de uma origem identificável. Ausência de atribuição não será apresentada como zero.</p>
         <div className="meta-marketing-grid">{["Conversas atribuídas", "Leads qualificados", "Reuniões atribuídas"].map((nome) => <Card key={nome}><div className="meta-marketing-stack"><h3>{nome}</h3><strong className="meta-marketing-value">—</strong><p>Vínculo entre anúncio e atendimento pendente</p></div></Card>)}</div>
-      </section><section className="meta-marketing-empty"><h2>Desempenho por campanha</h2><p>Nenhuma consulta foi realizada. Investimento, moeda, datas e resultados aparecerão conforme os dados retornados pela Meta.</p></section>
+      </section><section className="meta-marketing-empty"><h2>Desempenho por campanha</h2><p>A tabela de dados reais está na seção de conexão acima. Os indicadores consolidados e o vínculo com atendimentos ainda estão em preparação.</p></section>
     </>}
     {pagina === "origem" && <>
       <section><h2>Anúncio de origem na conversa</h2><p>Quando o canal disponibilizar a referência do anúncio, será possível buscar sua campanha e disponibilizar o contexto ao assistente.</p></section>
@@ -59,8 +59,8 @@ export function MarketingPage({ pagina, contaId = "", onContaChange = () => {} }
       <div className="meta-marketing-grid">{[
         ["Em negociação", "Leads que continuam avaliando a oferta."], ["Reunião agendada", "Contatos que avançaram para o agendamento."], ["Clientes convertidos", "Público que pode ser usado para exclusão ou novas ações, quando elegível."],
       ].map(([titulo, texto]) => <Card key={titulo}><div className="meta-marketing-stack"><h3>{titulo}</h3><p>{texto}</p><Badge>Não sincronizado</Badge></div></Card>)}</div>
-      <section className="meta-marketing-form"><h2>Criar público</h2><label htmlFor="publico-nome">Nome do público<Input id="publico-nome" disabled placeholder="Disponível após a integração" /></label>
-        <label htmlFor="publico-etapa">Etapa do atendimento<Select id="publico-etapa" disabled><option>Selecione uma etapa após conectar</option></Select></label>
+      <section className="meta-marketing-form"><h2>Criar público</h2><label htmlFor="publico-nome">Nome do público<Input id="publico-nome" disabled placeholder="Criação de público em preparação" /></label>
+        <label htmlFor="publico-etapa">Etapa do atendimento<Select id="publico-etapa" disabled><option>Seleção de etapa ainda não implementada</option></Select></label>
         <Alert>Não há envio de contatos nesta etapa. O compartilhamento precisará de autorização explícita, base legal adequada e respeito às restrições de dados da Meta.</Alert><Button disabled>Criar público na Meta</Button>
       </section>
     </>}
