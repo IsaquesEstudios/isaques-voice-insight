@@ -41,3 +41,5 @@
 
 
 - Isolate SidebarInset stacking. Why: keep search behind sidebar.
+
+- Meta Ads uses separate encrypted external owner credentials and owner-only writes; verify account membership server-side. Why: isolate ads from social channels.

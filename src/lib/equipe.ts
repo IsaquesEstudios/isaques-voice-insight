@@ -58,6 +58,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     paginas: [
       { id: "embreve.reunioes", nome: "Reunião em vídeo", paths: ["/reunioes"] },
       { id: "embreve.comentarios", nome: "Comentários do Instagram", paths: ["/instagram-comentarios"] },
+      { id: "embreve.anuncios", nome: "Anúncios Meta", paths: ["/meta-metricas", "/meta-origem", "/meta-publicos", "/meta-campanhas"] },
     ],
   },
 ];

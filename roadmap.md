@@ -193,3 +193,14 @@
 - [ ] Testar a conexão real pelo Claude após a ativação e a publicação.
 - [ ] Assistente da Omniasyn consultar sistemas do cliente (MCP externo) — segunda etapa, ainda não iniciada.
 - [ ] Envio de modelo do WhatsApp por contato individual pelo assistente — hoje só explica e lista os modelos aprovados.
+
+## Anúncios Meta — páginas para aprovação
+- [x] Criar em Em breve as páginas Métricas, Origem dos leads, Públicos e Gestão de anúncios, sem dados simulados.
+- [x] Mapear as quatro páginas à permissão de equipe Anúncios Meta.
+- [ ] Conferir navegação, preparação para aprovação e apresentação no celular e computador.
+- [ ] Concluir login e operações reais para o vídeo de aprovação — aplicativo Meta atual escolhido; aguarda ativação da tabela externa e autorização dos ativos.
+- [ ] Gravar um fluxo reproduzível de cada permissão somente após testar a integração real; não usar simulações como comprovação.
+
+- [x] Aplicativo Meta atual escolhido; login com estado criptografado, consultas reais de contas/métricas/campanhas/públicos e pausa confirmada preparados.
+- [ ] Ativar docs/migrations/20261217_meta_marketing.sql no banco externo e registrar o retorno https://app.omniasyn.com/meta-metricas no aplicativo Meta — depende do titular.
+- [ ] Atribuição de anúncios às conversas, criação/sincronização de públicos e gestão de orçamento — não implementadas nesta preparação; não gravar como funções disponíveis.

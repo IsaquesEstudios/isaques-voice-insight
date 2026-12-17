@@ -40,6 +40,10 @@ import { Route as AuthenticatedInstagramMetricasRouteImport } from './routes/_au
 import { Route as AuthenticatedInstagramPublicarRouteImport } from './routes/_authenticated/instagram-publicar'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
+import { Route as AuthenticatedMetaCampanhasRouteImport } from './routes/_authenticated/meta-campanhas'
+import { Route as AuthenticatedMetaMetricasRouteImport } from './routes/_authenticated/meta-metricas'
+import { Route as AuthenticatedMetaOrigemRouteImport } from './routes/_authenticated/meta-origem'
+import { Route as AuthenticatedMetaPublicosRouteImport } from './routes/_authenticated/meta-publicos'
 import { Route as AuthenticatedReunioesRouteImport } from './routes/_authenticated/reunioes'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
 import { Route as AuthenticatedWhatsappAssistentesRouteImport } from './routes/_authenticated/whatsapp-assistentes'
@@ -226,6 +230,29 @@ const AuthenticatedLigacaoRoute = AuthenticatedLigacaoRouteImport.update({
   path: '/ligacao',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMetaCampanhasRoute =
+  AuthenticatedMetaCampanhasRouteImport.update({
+    id: '/meta-campanhas',
+    path: '/meta-campanhas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMetaMetricasRoute =
+  AuthenticatedMetaMetricasRouteImport.update({
+    id: '/meta-metricas',
+    path: '/meta-metricas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMetaOrigemRoute = AuthenticatedMetaOrigemRouteImport.update({
+  id: '/meta-origem',
+  path: '/meta-origem',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMetaPublicosRoute =
+  AuthenticatedMetaPublicosRouteImport.update({
+    id: '/meta-publicos',
+    path: '/meta-publicos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReunioesRoute = AuthenticatedReunioesRouteImport.update({
   id: '/reunioes',
   path: '/reunioes',
@@ -359,6 +386,10 @@ export interface FileRoutesByFullPath {
   '/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
+  '/meta-campanhas': typeof AuthenticatedMetaCampanhasRoute
+  '/meta-metricas': typeof AuthenticatedMetaMetricasRoute
+  '/meta-origem': typeof AuthenticatedMetaOrigemRoute
+  '/meta-publicos': typeof AuthenticatedMetaPublicosRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
@@ -409,6 +440,10 @@ export interface FileRoutesByTo {
   '/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
+  '/meta-campanhas': typeof AuthenticatedMetaCampanhasRoute
+  '/meta-metricas': typeof AuthenticatedMetaMetricasRoute
+  '/meta-origem': typeof AuthenticatedMetaOrigemRoute
+  '/meta-publicos': typeof AuthenticatedMetaPublicosRoute
   '/reunioes': typeof AuthenticatedReunioesRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
@@ -461,6 +496,10 @@ export interface FileRoutesById {
   '/_authenticated/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
+  '/_authenticated/meta-campanhas': typeof AuthenticatedMetaCampanhasRoute
+  '/_authenticated/meta-metricas': typeof AuthenticatedMetaMetricasRoute
+  '/_authenticated/meta-origem': typeof AuthenticatedMetaOrigemRoute
+  '/_authenticated/meta-publicos': typeof AuthenticatedMetaPublicosRoute
   '/_authenticated/reunioes': typeof AuthenticatedReunioesRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/_authenticated/whatsapp-assistentes': typeof AuthenticatedWhatsappAssistentesRoute
@@ -513,6 +552,10 @@ export interface FileRouteTypes {
     | '/instagram-publicar'
     | '/leads'
     | '/ligacao'
+    | '/meta-campanhas'
+    | '/meta-metricas'
+    | '/meta-origem'
+    | '/meta-publicos'
     | '/reunioes'
     | '/whatsapp'
     | '/whatsapp-assistentes'
@@ -563,6 +606,10 @@ export interface FileRouteTypes {
     | '/instagram-publicar'
     | '/leads'
     | '/ligacao'
+    | '/meta-campanhas'
+    | '/meta-metricas'
+    | '/meta-origem'
+    | '/meta-publicos'
     | '/reunioes'
     | '/whatsapp'
     | '/whatsapp-assistentes'
@@ -614,6 +661,10 @@ export interface FileRouteTypes {
     | '/_authenticated/instagram-publicar'
     | '/_authenticated/leads'
     | '/_authenticated/ligacao'
+    | '/_authenticated/meta-campanhas'
+    | '/_authenticated/meta-metricas'
+    | '/_authenticated/meta-origem'
+    | '/_authenticated/meta-publicos'
     | '/_authenticated/reunioes'
     | '/_authenticated/whatsapp'
     | '/_authenticated/whatsapp-assistentes'
@@ -874,6 +925,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLigacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/meta-campanhas': {
+      id: '/_authenticated/meta-campanhas'
+      path: '/meta-campanhas'
+      fullPath: '/meta-campanhas'
+      preLoaderRoute: typeof AuthenticatedMetaCampanhasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/meta-metricas': {
+      id: '/_authenticated/meta-metricas'
+      path: '/meta-metricas'
+      fullPath: '/meta-metricas'
+      preLoaderRoute: typeof AuthenticatedMetaMetricasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/meta-origem': {
+      id: '/_authenticated/meta-origem'
+      path: '/meta-origem'
+      fullPath: '/meta-origem'
+      preLoaderRoute: typeof AuthenticatedMetaOrigemRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/meta-publicos': {
+      id: '/_authenticated/meta-publicos'
+      path: '/meta-publicos'
+      fullPath: '/meta-publicos'
+      preLoaderRoute: typeof AuthenticatedMetaPublicosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/reunioes': {
       id: '/_authenticated/reunioes'
       path: '/reunioes'
@@ -1028,6 +1107,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInstagramPublicarRoute: typeof AuthenticatedInstagramPublicarRoute
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
+  AuthenticatedMetaCampanhasRoute: typeof AuthenticatedMetaCampanhasRoute
+  AuthenticatedMetaMetricasRoute: typeof AuthenticatedMetaMetricasRoute
+  AuthenticatedMetaOrigemRoute: typeof AuthenticatedMetaOrigemRoute
+  AuthenticatedMetaPublicosRoute: typeof AuthenticatedMetaPublicosRoute
   AuthenticatedReunioesRoute: typeof AuthenticatedReunioesRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedWhatsappAssistentesRoute: typeof AuthenticatedWhatsappAssistentesRoute
@@ -1065,6 +1148,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInstagramPublicarRoute: AuthenticatedInstagramPublicarRoute,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
+  AuthenticatedMetaCampanhasRoute: AuthenticatedMetaCampanhasRoute,
+  AuthenticatedMetaMetricasRoute: AuthenticatedMetaMetricasRoute,
+  AuthenticatedMetaOrigemRoute: AuthenticatedMetaOrigemRoute,
+  AuthenticatedMetaPublicosRoute: AuthenticatedMetaPublicosRoute,
   AuthenticatedReunioesRoute: AuthenticatedReunioesRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
   AuthenticatedWhatsappAssistentesRoute: AuthenticatedWhatsappAssistentesRoute,

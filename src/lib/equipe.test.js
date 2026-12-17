@@ -35,3 +35,13 @@ it("quem tinha acesso a Publicar (Em breve) continua com acesso a Publicações 
   expect(podeAcessar("/instagram-publicar", { isOwner: false, permissoes: ["embreve.publicar"] })).toBe(true);
   expect(podeAcessar("/instagram-publicar", { isOwner: false, permissoes: ["instagram.direct"] })).toBe(false);
 });
+
+ describe("acesso às páginas de anúncios Meta", () => {
+  for (const path of ["/meta-metricas", "/meta-origem", "/meta-publicos", "/meta-campanhas"]) {
+    it(`${path} exige a permissão de anúncios para colaboradores`, () => {
+      expect(podeAcessar(path, { isOwner: false, permissoes: [] })).toBe(false);
+      expect(podeAcessar(path, { isOwner: false, permissoes: ["embreve.anuncios"] })).toBe(true);
+      expect(podeAcessar(path, { isOwner: true, permissoes: [] })).toBe(true);
+    });
+  }
+});

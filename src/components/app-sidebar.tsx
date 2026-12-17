@@ -146,6 +146,7 @@ const groups: NavGroup[] = [
     items: [
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
+      { title: "Anúncios Meta", url: "/meta-metricas", icon: Facebook, activePaths: ["/meta-metricas", "/meta-origem", "/meta-publicos", "/meta-campanhas"] },
     ],
   },
 ];

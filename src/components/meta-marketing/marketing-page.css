@@ -1,0 +1,29 @@
+.meta-marketing { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; color: var(--foreground); font-family: var(--font-sans); font-size: var(--text-sm); line-height: var(--line-height); }
+.meta-marketing h1, .meta-marketing h2, .meta-marketing h3, .meta-marketing p { margin: 0; }
+.meta-marketing h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); }
+.meta-marketing h2 { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.meta-marketing h3 { font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.meta-marketing p, .meta-marketing-footer { color: var(--muted-foreground); }
+.meta-marketing-header, .meta-marketing-connection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.meta-marketing-header > div, .meta-marketing-connection > div, .meta-marketing-stack, .meta-marketing section, .meta-marketing-form, .meta-marketing-fields label { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.meta-marketing .meta-marketing-kicker { color: var(--primary); font-weight: var(--weight-semibold); }
+.meta-marketing-nav { display: flex; flex-wrap: wrap; gap: var(--space-4); border-bottom-width: var(--border-width); border-bottom-style: solid; border-bottom-color: var(--border); padding-bottom: var(--space-3); }
+.meta-marketing-nav a, .meta-marketing-guide a { color: var(--muted-foreground); text-decoration: none; }
+.meta-marketing-nav a[aria-current="page"], .meta-marketing-guide a { color: var(--primary); text-decoration: underline; text-underline-offset: var(--space-1); }
+.meta-marketing a:focus-visible { outline-style: solid; outline-color: var(--ring); outline-width: var(--focus-width); outline-offset: var(--space-1); }
+.meta-marketing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-12) * 5)), 1fr)); gap: var(--space-4); }
+.meta-marketing-fields { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.meta-marketing-fields label { flex-grow: 1; }
+.meta-marketing-value { font-size: var(--text-2xl); font-weight: var(--weight-bold); }
+.meta-marketing .meta-marketing-connection { flex-direction: row; }
+.meta-marketing-empty, .meta-marketing-guide { padding: var(--space-6); background: var(--muted); border-radius: var(--radius-md); }
+.meta-marketing-guide ol { margin: 0; padding-left: var(--space-6); }
+.meta-marketing-guide li + li { margin-top: var(--space-2); }
+.meta-marketing-form label { display: flex; flex-direction: column; gap: var(--space-2); }
+.meta-marketing-form > button, .meta-marketing-empty > button { align-self: flex-start; }
+.meta-marketing-footer { border-top-width: var(--border-width); border-top-style: solid; border-top-color: var(--border); padding-top: var(--space-4); font-size: var(--text-xs); }
+
+.meta-marketing-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.meta-marketing-table { overflow-x: auto; max-width: 100%; }
+.meta-marketing-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.meta-marketing-table th, .meta-marketing-table td { padding: var(--space-3); border-bottom-width: var(--border-width); border-bottom-style: solid; border-bottom-color: var(--border); }
