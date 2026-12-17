@@ -1,5 +1,21 @@
 import { expect, test } from "bun:test";
-import { correspondeFiltroConversa, validarArquivoWhatsapp, motivoErroArquivoWhatsapp, mimeArquivoWhatsapp } from "./whatsapp-conversa-regras";
+import { correspondeFiltroConversa, normalizarBuscaConversa, validarArquivoWhatsapp, motivoErroArquivoWhatsapp, mimeArquivoWhatsapp } from "./whatsapp-conversa-regras";
+
+test("busca prioriza telefone completo ou parcial sem depender da formatação", () => {
+  for (const entrada of ["+55 (11) 99999-1234", "5511999991234", "55.11.99999.1234"]) {
+    expect(normalizarBuscaConversa(entrada).telefone).toBe("5511999991234");
+  }
+  expect(normalizarBuscaConversa("99999-1234").telefone).toBe("999991234");
+  expect(normalizarBuscaConversa("1234").telefone).toBe("1234");
+});
+
+test("nomes e etiquetas continuam como texto, inclusive quando contêm números", () => {
+  expect(normalizarBuscaConversa("Maria")).toEqual({ termo: "Maria", telefone: "" });
+  expect(normalizarBuscaConversa("Cliente 123")).toEqual({ termo: "Cliente 123", telefone: "" });
+  expect(normalizarBuscaConversa("VIP")).toEqual({ termo: "VIP", telefone: "" });
+  expect(normalizarBuscaConversa(" ")).toEqual({ termo: "", telefone: "" });
+  expect(normalizarBuscaConversa("%123*").telefone).toBe("");
+});
 
 test("PDF com tipo vazio informado pelo navegador é reconhecido pela extensão", () => {
   expect(mimeArquivoWhatsapp("arquivo.PDF", "")).toBe("application/pdf");

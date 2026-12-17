@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAcesso } from "@/lib/acesso-middleware";
-import { correspondeFiltroConversa, validarArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
+import { correspondeFiltroConversa, normalizarBuscaConversa, validarArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
 import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
 
 // CONNECTED é o status operacional; VERIFIED sozinho confirma apenas a propriedade.
@@ -1090,8 +1090,10 @@ export const listarConversasWhatsapp = createServerFn({ method: "POST" })
       if (idsTag.length === 0) return { itens: [], proximo: null };
       consulta = consulta.in("id", idsTag);
     }
-    const termo = data.busca?.replace(/[,()%*\\"]/g, " ").trim();
-    if (termo) {
+    const { termo, telefone } = normalizarBuscaConversa(data.busca);
+    if (telefone) {
+      consulta = consulta.ilike("contato_wa_id", `%${telefone}%`);
+    } else if (termo) {
       // Busca por nome/número ou por nome de tag (todas as conversas com a tag).
       const { data: tagsAchadas } = await chatDb
         .from("whatsapp_tags")

@@ -1,5 +1,13 @@
 export type FiltroConversa = "todos" | "ia" | "pendente";
 
+/** Telefones são pesquisados pelos dígitos, sem misturar nomes ou etiquetas numéricas. */
+export function normalizarBuscaConversa(busca?: string | null) {
+  const entrada = busca?.trim() ?? "";
+  const telefone = /^[+\d\s().-]+$/.test(entrada) ? entrada.replace(/\D/g, "") : "";
+  const termo = entrada.replace(/[,()%*\\"]/g, " ").trim();
+  return { termo, telefone };
+}
+
 export function mimeArquivoWhatsapp(nome: string, mime: string) {
   if (mime && mime !== "application/octet-stream") return mime;
   const porExtensao: Record<string, string> = {
