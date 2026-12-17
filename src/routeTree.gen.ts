@@ -11,9 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssistentesRouteImport } from './routes/_authenticated/assistentes'
 import { Route as AuthenticatedAtendenteIaRouteImport } from './routes/_authenticated/atendente-ia'
@@ -47,6 +49,7 @@ import { Route as AuthenticatedWhatsappNumerosRouteImport } from './routes/_auth
 import { Route as AuthenticatedWhatsappTemplatesRouteImport } from './routes/_authenticated/whatsapp-templates'
 import { Route as AtaCodeRouteImport } from './routes/ata.$code'
 import { Route as ReuniaoCodeRouteImport } from './routes/reuniao.$code'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicTranscriptRouteImport } from './routes/api/public/transcript'
 import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
 import { Route as ApiPublicGoogleCallbackRouteImport } from './routes/api/public/google/callback'
@@ -65,6 +68,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
@@ -80,6 +88,12 @@ const TermosRoute = TermosRouteImport.update({
   path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
@@ -262,6 +276,11 @@ const ReuniaoCodeRoute = ReuniaoCodeRouteImport.update({
   path: '/reuniao/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTranscriptRoute = ApiPublicTranscriptRouteImport.update({
   id: '/api/public/transcript',
   path: '/api/public/transcript',
@@ -311,9 +330,11 @@ const LovableEmailTransactionalPreviewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/mcp': typeof McpRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/termos': typeof TermosRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
@@ -347,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
   '/reuniao/$code': typeof ReuniaoCodeRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/transcript': typeof ApiPublicTranscriptRoute
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
@@ -358,9 +380,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/mcp': typeof McpRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/termos': typeof TermosRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assistentes': typeof AuthenticatedAssistentesRoute
   '/atendente-ia': typeof AuthenticatedAtendenteIaRoute
@@ -394,6 +418,7 @@ export interface FileRoutesByTo {
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
   '/reuniao/$code': typeof ReuniaoCodeRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/transcript': typeof ApiPublicTranscriptRoute
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
@@ -407,9 +432,11 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/mcp': typeof McpRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/termos': typeof TermosRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assistentes': typeof AuthenticatedAssistentesRoute
   '/_authenticated/atendente-ia': typeof AuthenticatedAtendenteIaRoute
@@ -443,6 +470,7 @@ export interface FileRoutesById {
   '/_authenticated/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
   '/ata/$code': typeof AtaCodeRoute
   '/reuniao/$code': typeof ReuniaoCodeRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/transcript': typeof ApiPublicTranscriptRoute
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
@@ -456,9 +484,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/mcp'
     | '/privacidade'
     | '/reset-password'
     | '/termos'
+    | '/.well-known/oauth-protected-resource'
     | '/agenda'
     | '/assistentes'
     | '/atendente-ia'
@@ -492,6 +522,7 @@ export interface FileRouteTypes {
     | '/whatsapp-templates'
     | '/ata/$code'
     | '/reuniao/$code'
+    | '/.lovable/oauth/consent'
     | '/api/public/transcript'
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
@@ -503,9 +534,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/mcp'
     | '/privacidade'
     | '/reset-password'
     | '/termos'
+    | '/.well-known/oauth-protected-resource'
     | '/agenda'
     | '/assistentes'
     | '/atendente-ia'
@@ -539,6 +572,7 @@ export interface FileRouteTypes {
     | '/whatsapp-templates'
     | '/ata/$code'
     | '/reuniao/$code'
+    | '/.lovable/oauth/consent'
     | '/api/public/transcript'
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
@@ -551,9 +585,11 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/mcp'
     | '/privacidade'
     | '/reset-password'
     | '/termos'
+    | '/.well-known/oauth-protected-resource'
     | '/_authenticated/agenda'
     | '/_authenticated/assistentes'
     | '/_authenticated/atendente-ia'
@@ -587,6 +623,7 @@ export interface FileRouteTypes {
     | '/_authenticated/whatsapp-templates'
     | '/ata/$code'
     | '/reuniao/$code'
+    | '/.lovable/oauth/consent'
     | '/api/public/transcript'
     | '/api/public/cron/whatsapp-disparos'
     | '/api/public/google/callback'
@@ -600,11 +637,14 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  McpRoute: typeof McpRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermosRoute: typeof TermosRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AtaCodeRoute: typeof AtaCodeRoute
   ReuniaoCodeRoute: typeof ReuniaoCodeRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicTranscriptRoute: typeof ApiPublicTranscriptRoute
   ApiPublicCronWhatsappDisparosRoute: typeof ApiPublicCronWhatsappDisparosRoute
   ApiPublicGoogleCallbackRoute: typeof ApiPublicGoogleCallbackRoute
@@ -631,6 +671,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacidade': {
       id: '/privacidade'
       path: '/privacidade'
@@ -650,6 +697,13 @@ declare module '@tanstack/react-router' {
       path: '/termos'
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/agenda': {
@@ -883,6 +937,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReuniaoCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/transcript': {
       id: '/api/public/transcript'
       path: '/api/public/transcript'
@@ -1019,11 +1080,15 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  McpRoute: McpRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermosRoute: TermosRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AtaCodeRoute: AtaCodeRoute,
   ReuniaoCodeRoute: ReuniaoCodeRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicTranscriptRoute: ApiPublicTranscriptRoute,
   ApiPublicCronWhatsappDisparosRoute: ApiPublicCronWhatsappDisparosRoute,
   ApiPublicGoogleCallbackRoute: ApiPublicGoogleCallbackRoute,

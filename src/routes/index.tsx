@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { translateError } from "@/lib/error-messages";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { useEffect, useRef, useState } from "react";
 import { Alert as SecurityAlert } from "@/design-system/the-cozy-codex-533835";
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, MailCheck, X } from "lucide-react";
@@ -22,6 +23,8 @@ import {
 export const Route = createFileRoute("/")({
   // A sessão vive no localStorage do navegador — sem SSR evitamos mismatch de hidratação.
   ssr: false,
+  // Volta para a autorização de um aplicativo (ex.: Claude) depois do login.
+  validateSearch: (s: Record<string, unknown>): { next?: string } => (typeof s["next"] === "string" ? { next: s["next"] } : {}),
   head: () => ({
     meta: [
       { title: "Entrar — Omniasyn" },
@@ -110,6 +113,11 @@ function AuthSecurityCheck({ onToken, onError }: {
 
 function LoginHomePage() {
   const navigate = useNavigate();
+  const retorno = oauthReturnPath(Route.useSearch().next);
+  const entrar = () => {
+    if (retorno !== "/") window.location.assign(retorno);
+    else navigate({ to: "/dashboard", replace: true });
+  };
   useCapturarRef();
   const [tab, setTabState] = useState<"signin" | "signup">("signin");
   const [mode, setMode] = useState<"auth" | "forgot" | "confirm-email">("auth");
@@ -147,7 +155,7 @@ function LoginHomePage() {
         const { data } = await supabase.auth.getUser();
         if (cancelled) return;
         if (data.user) {
-          navigate({ to: "/dashboard", replace: true });
+          entrar();
           return;
         }
       } catch (e) {
@@ -215,13 +223,13 @@ function LoginHomePage() {
         });
         if (error) throw error;
         setAlert({ type: "success", message: "Bem-vindo de volta!" });
-        navigate({ to: "/dashboard", replace: true });
+        entrar();
       } else {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: retorno !== "/" ? new URL(retorno, window.location.origin).href : window.location.origin,
             captchaToken,
             data: {
               full_name: fullName.trim(),
@@ -232,7 +240,7 @@ function LoginHomePage() {
         if (error) throw error;
         if (data.session) {
           setAlert({ type: "success", message: "Conta criada!" });
-          navigate({ to: "/dashboard", replace: true });
+          entrar();
         } else {
           setPendingEmail(email);
           setConfirmPassword("");

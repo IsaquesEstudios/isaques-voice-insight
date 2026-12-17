@@ -184,3 +184,10 @@
 - [x] Testes de filtros, pausa, resposta, conclusão, transferência, duplicidade e permissões; chat e diálogo conferidos em computador/celular com dados locais, webhook inválido recusado.
 - [ ] Conferir resposta pela interface com Página real — sessão externa e autorização da Página indisponíveis.
 - [ ] Ativar tabelas externas e webhook da Meta — depende da configuração externa.
+
+## Conexão com assistentes (Claude)
+- [x] Endereço de conexão protegido por login, tela de autorização e 14 ferramentas (conversas, envio, IA, leads, agenda, equipe, assistentes, publicações) com motivos de erro em português.
+- [ ] Ativar o servidor de autorização (OAuth 2.1 com registro dinâmico) no projeto externo de login — depende do dono no painel do Supabase externo.
+- [ ] Testar a conexão real pelo Claude após a ativação e a publicação.
+- [ ] Assistente da Omniasyn consultar sistemas do cliente (MCP externo) — segunda etapa, ainda não iniciada.
+- [ ] Envio de modelo do WhatsApp por contato individual pelo assistente — hoje só explica e lista os modelos aprovados.

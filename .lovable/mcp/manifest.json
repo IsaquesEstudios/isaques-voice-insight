@@ -1,0 +1,661 @@
+{
+  "version": 1,
+  "sdk_version": "3.7.1",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://krumswystdvenzlbllbe.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "isaques-voice-hub",
+      "version": "0.1.0",
+      "title": "Isaques Voice Hub"
+    },
+    "tools": [
+      {
+        "name": "status_conta",
+        "title": "Situação da conta",
+        "description": "Mostra quem está conectado, se a assinatura libera o uso e quais contas de WhatsApp, Instagram e Facebook estão ligadas. Use primeiro quando algo falhar.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "listar_conversas",
+        "title": "Listar conversas",
+        "description": "Lista as conversas recentes de um canal (WhatsApp, Direct do Instagram ou Messenger do Facebook), com o identificador de cada contato e se ainda é possível responder.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "canal": {
+              "type": "string",
+              "enum": [
+                "whatsapp",
+                "instagram",
+                "facebook"
+              ],
+              "description": "Canal das conversas."
+            },
+            "busca": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Nome, usuário ou telefone para filtrar."
+            },
+            "filtro": {
+              "type": "string",
+              "enum": [
+                "todos",
+                "ia",
+                "pendente"
+              ],
+              "description": "ia: atendidas pela IA; pendente: aguardando resposta humana."
+            },
+            "conta": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Usuário da conta do Instagram ou nome da Página, quando houver mais de uma."
+            }
+          },
+          "required": [
+            "canal"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "ler_conversa",
+        "title": "Ler conversa",
+        "description": "Lê as mensagens mais recentes de uma conversa, incluindo o motivo quando uma mensagem não foi entregue. Não marca a conversa como lida.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "canal": {
+              "type": "string",
+              "enum": [
+                "whatsapp",
+                "instagram",
+                "facebook"
+              ],
+              "description": "Canal da conversa."
+            },
+            "contato": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Nome, usuário, telefone ou identificador do contato."
+            },
+            "conta": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Conta do Instagram ou Página, quando houver mais de uma."
+            }
+          },
+          "required": [
+            "canal",
+            "contato"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "enviar_mensagem",
+        "title": "Enviar mensagem",
+        "description": "Envia uma mensagem de texto para um contato pelo WhatsApp, Direct do Instagram ou Messenger do Facebook. Só funciona com quem já conversou com a conta e dentro da janela de 24 horas da Meta; quando não é possível, devolve o motivo exato. O envio pausa a IA nessa conversa.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "canal": {
+              "type": "string",
+              "enum": [
+                "whatsapp",
+                "instagram",
+                "facebook"
+              ],
+              "description": "Canal do envio."
+            },
+            "destinatario": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Nome, usuário, telefone ou identificador do contato."
+            },
+            "mensagem": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Texto da mensagem."
+            },
+            "conta": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Conta do Instagram ou Página, quando houver mais de uma."
+            }
+          },
+          "required": [
+            "canal",
+            "destinatario",
+            "mensagem"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "pausar_ou_reativar_ia",
+        "title": "Pausar ou reativar a IA",
+        "description": "Pausa a IA em uma conversa (atendimento humano) ou devolve a conversa para a IA.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "canal": {
+              "type": "string",
+              "enum": [
+                "whatsapp",
+                "instagram",
+                "facebook"
+              ],
+              "description": "Canal da conversa."
+            },
+            "contato": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Nome, usuário, telefone ou identificador do contato."
+            },
+            "acao": {
+              "type": "string",
+              "enum": [
+                "pausar",
+                "reativar"
+              ],
+              "description": "pausar: a equipe assume; reativar: a IA volta a responder."
+            },
+            "conta": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Conta do Instagram ou Página, quando houver mais de uma."
+            }
+          },
+          "required": [
+            "canal",
+            "contato",
+            "acao"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "listar_leads",
+        "title": "Listar leads",
+        "description": "Lista os leads captados pelos assistentes, do mais recente para o mais antigo, com filtro por texto ou situação.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "busca": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Parte do nome, telefone ou e-mail."
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Situação exata do lead, por exemplo novo."
+            },
+            "limite": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Quantidade máxima (padrão 30)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "atualizar_lead",
+        "title": "Atualizar lead",
+        "description": "Altera a situação ou a anotação de um lead existente. Leads novos são criados somente pelos assistentes durante o atendimento.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador do lead (veja listar_leads)."
+            },
+            "status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Nova situação."
+            },
+            "anotacao": {
+              "type": "string",
+              "maxLength": 4000,
+              "description": "Nova anotação (substitui a atual)."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "listar_reunioes",
+        "title": "Listar reuniões",
+        "description": "Lista as reuniões e compromissos da agenda (incluindo o Google Agenda, se conectado) em um período.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "de": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 40,
+              "description": "Início do período em ISO 8601 com fuso, por exemplo 2026-12-17T00:00:00-03:00."
+            },
+            "ate": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 40,
+              "description": "Fim do período em ISO 8601 com fuso."
+            }
+          },
+          "required": [
+            "de",
+            "ate"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "agendar_reuniao",
+        "title": "Agendar reunião",
+        "description": "Cria um compromisso na agenda da conta (vai para o Google Agenda quando ele está conectado). Não envia convite nem mensagem ao cliente.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "titulo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "Título do compromisso."
+            },
+            "inicio": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 40,
+              "description": "Início em ISO 8601 com fuso, por exemplo 2026-12-18T14:00:00-03:00."
+            },
+            "fim": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 40,
+              "description": "Fim em ISO 8601 com fuso; precisa ser depois do início."
+            },
+            "descricao": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Detalhes do compromisso."
+            },
+            "contato": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Nome ou telefone do cliente."
+            }
+          },
+          "required": [
+            "titulo",
+            "inicio",
+            "fim"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "adicionar_membro_equipe",
+        "title": "Adicionar colaborador",
+        "description": "Cadastra um colaborador na equipe e envia o convite de acesso para o e-mail dele. Somente o administrador da conta pode usar.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "nome": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120,
+              "description": "Nome do colaborador."
+            },
+            "funcao": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80,
+              "description": "Função, por exemplo Atendente."
+            },
+            "email": {
+              "type": "string",
+              "format": "email",
+              "description": "E-mail que ele usará para entrar."
+            },
+            "telefone": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 20,
+              "description": "WhatsApp com código do país, DDD e número, por exemplo 5511999998888."
+            },
+            "administrador": {
+              "type": "boolean",
+              "description": "true dá os mesmos poderes do dono da conta."
+            },
+            "permissoes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "maxItems": 50,
+              "description": "Páginas liberadas. Valores aceitos: ligacao.ligacao (Ligação), ligacao.recepcionista (Recepcionista), ligacao.campanhas (Campanhas), whatsapp.numeros (Números de WhatsApp), whatsapp.modelos (Modelos), whatsapp.disparos (Disparos), whatsapp.conversas (Conversas), whatsapp.fluxos (Fluxos), instagram.direct (Direct do Instagram), instagram.publicar (Publicações do Instagram), instagram.metricas (Métricas do Instagram), instagram.configuracoes (Configurações do Instagram), facebook.messenger (Messenger do Facebook), facebook.metricas (Métricas do Facebook), facebook.configuracoes (Configurações do Facebook), outros.leads (Leads), outros.agenda (Agenda), outros.assistentes (Assistentes Virtuais), outros.afiliados (Ganhe conosco), outros.api (API), outros.cobranca (Cobrança), outros.emails (E-mails), outros.configuracoes (Configurações), embreve.reunioes (Reunião em vídeo), embreve.comentarios (Comentários do Instagram)."
+            }
+          },
+          "required": [
+            "nome",
+            "funcao",
+            "email",
+            "telefone"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "listar_assistentes",
+        "title": "Listar assistentes",
+        "description": "Lista os assistentes virtuais da conta com suas instruções, temperatura e opções. Use antes de configurar um assistente.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "configurar_assistente",
+        "title": "Configurar assistente",
+        "description": "Altera um assistente virtual existente: instruções, temperatura (0 = respostas mais previsíveis, 1 = mais variadas), atendimento automático e nome no topo das respostas. Só muda os campos informados.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador do assistente (veja listar_assistentes)."
+            },
+            "nome": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80,
+              "description": "Novo nome."
+            },
+            "instrucoes": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60000,
+              "description": "Novo texto completo das instruções (substitui o atual; até 60.000 caracteres)."
+            },
+            "temperatura": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Valor entre 0 e 1."
+            },
+            "atendimentoAutomatico": {
+              "type": "boolean",
+              "description": "false faz o assistente parar de responder sozinho."
+            },
+            "assinarNome": {
+              "type": "boolean",
+              "description": "Mostrar o nome do assistente no topo das respostas."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "consultar_publicacoes_instagram",
+        "title": "Publicações e limite do Instagram",
+        "description": "Mostra o limite de publicações consultado na Meta para a conta e as publicações agendadas, em andamento, publicadas ou com erro (com o motivo).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "conta": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Usuário da conta do Instagram, quando houver mais de uma."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "agendar_publicacao_instagram",
+        "title": "Publicar ou agendar no Instagram",
+        "description": "Publica agora ou agenda uma foto, carrossel, Reels ou Story no Instagram a partir de links públicos (https) dos arquivos. Fotos em JPEG até 8 MB; vídeos em MP4 ou MOV. O link precisa continuar no ar até a hora da publicação. Se a Meta recusar, o motivo aparece em consultar_publicacoes_instagram.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "tipo": {
+              "type": "string",
+              "enum": [
+                "FOTO",
+                "CARROSSEL",
+                "REELS",
+                "STORY"
+              ],
+              "description": "Formato da publicação."
+            },
+            "midias": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2000,
+                    "description": "Link público direto do arquivo, começando com https://."
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "IMAGE",
+                      "VIDEO"
+                    ],
+                    "description": "IMAGE para foto, VIDEO para vídeo."
+                  },
+                  "textoAlternativo": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Descrição da imagem para acessibilidade."
+                  }
+                },
+                "required": [
+                  "url",
+                  "tipo"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "Um arquivo, ou de 2 a 20 no carrossel."
+            },
+            "legenda": {
+              "type": "string",
+              "maxLength": 2200,
+              "description": "Legenda (até 2.200 caracteres, 30 hashtags e 20 menções). Story não tem legenda."
+            },
+            "agendarPara": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Data e hora em ISO 8601 com fuso. Sem este campo, publica agora."
+            },
+            "colaboradores": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 31
+              },
+              "maxItems": 3,
+              "description": "Até 3 usuários convidados como colaboradores."
+            },
+            "marcacoes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 31
+              },
+              "maxItems": 20,
+              "description": "Usuários marcados (não vale para carrossel)."
+            },
+            "primeiroComentario": {
+              "type": "string",
+              "maxLength": 2200,
+              "description": "Comentário publicado logo após a postagem."
+            },
+            "desativarComentarios": {
+              "type": "boolean",
+              "description": "Publicar com os comentários desativados."
+            },
+            "geradoPorIa": {
+              "type": "boolean",
+              "description": "Marcar o conteúdo como criado com IA."
+            },
+            "compartilharReelsNoFeed": {
+              "type": "boolean",
+              "description": "Só para Reels: também mostrar no feed (padrão sim)."
+            },
+            "conta": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Usuário da conta do Instagram, quando houver mais de uma."
+            }
+          },
+          "required": [
+            "tipo",
+            "midias"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
