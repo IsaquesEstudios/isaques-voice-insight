@@ -109,7 +109,7 @@ async function responderComIa(input: {
     const credential = credentialRes.data;
     const number = numberRes.data;
     let manual = Boolean(control?.manual_takeover);
-    // Finalizado ou com humano: só reabre para a IA 6h depois e sem mensagem da equipe nesse tempo.
+    // Finalizado reabre em 6h; transferido para a equipe, só 24h depois e sem mensagem da equipe nesse tempo.
     if (manual && control?.redirecionado_em) {
       const { data: saida } = await chatDb
         .from("whatsapp_mensagens")
@@ -119,7 +119,7 @@ async function responderComIa(input: {
         .order("criado_em", { ascending: false })
         .limit(1)
         .maybeSingle<{ criado_em: string }>();
-      if (podeReabrir(control.redirecionado_em, saida?.criado_em, Date.now())) {
+      if (podeReabrir(control.redirecionado_em, saida?.criado_em, Date.now(), control.redirecionado_motivo)) {
         manual = false;
         await chatDb
           .from("whatsapp_ai_conversation_controls")
@@ -337,6 +337,18 @@ async function responderComIa(input: {
         .eq("inbound_message_id", input.inboundMessageId);
       if (r.error) console.warn("whatsapp ai tokens", r.error.message);
     }
+    // Pausa feita enquanto a IA preparava a resposta: não envia.
+    const { data: pausaAgora } = await chatDb
+      .from("whatsapp_ai_conversation_controls")
+      .select("manual_takeover")
+      .eq("user_id", input.userId)
+      .eq("conversation_id", input.conversationId)
+      .maybeSingle<{ manual_takeover: boolean | null }>();
+    if (!manual && pausaAgora?.manual_takeover) {
+      await chatDb.from("whatsapp_ai_runs").update({ status: "skipped" }).eq("inbound_message_id", input.inboundMessageId);
+      return;
+    }
+
     const { lerMarcadores, pediuHumano } = await import("@/lib/marcadores-ia");
     const marc = lerMarcadores(respostaIa);
     const ultimaEntrada = [...ordered].reverse().find((m) => m.direcao === "entrada")?.texto ?? "";

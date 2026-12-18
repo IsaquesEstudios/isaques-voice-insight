@@ -43,9 +43,13 @@ describe("verificação de conversas sem resposta", () => {
     expect(deveRecuperar({ ...base, temChave: false }).ok).toBe(false);
   });
   test("reabre só 6h após finalizar e sem mensagem da equipe", () => {
-    expect(podeReabrir("2026-11-25T05:00:00Z", "2026-11-25T05:00:00Z", agora)).toBe(true);
-    expect(podeReabrir("2026-11-25T08:00:00Z", "2026-11-25T08:00:00Z", agora)).toBe(false);
-    expect(podeReabrir("2026-11-25T05:00:00Z", "2026-11-25T10:00:00Z", agora)).toBe(false);
+    const fim = "Atendimento concluído (lead qualificado)";
+    expect(podeReabrir("2026-11-25T05:00:00Z", "2026-11-25T05:00:00Z", agora, fim)).toBe(true);
+    expect(podeReabrir("2026-11-25T08:00:00Z", "2026-11-25T08:00:00Z", agora, fim)).toBe(false);
+    expect(podeReabrir("2026-11-25T05:00:00Z", "2026-11-25T10:00:00Z", agora, fim)).toBe(false);
+    // Transferido para a equipe: só reabre 24h depois.
+    expect(podeReabrir("2026-11-25T05:00:00Z", "2026-11-25T05:00:00Z", agora, "Cliente pediu atendente")).toBe(false);
+    expect(podeReabrir("2026-11-24T11:00:00Z", "2026-11-24T11:00:00Z", agora, "Cliente pediu atendente")).toBe(true);
   });
   test("segunda falha e erro de crédito são detectados", () => {
     expect(segundaFalha({ status: "failed", errorMessage: "[recuperacao] 503" })).toBe(true);

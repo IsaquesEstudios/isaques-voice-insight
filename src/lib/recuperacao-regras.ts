@@ -22,6 +22,10 @@ export type Situacao = {
   temChave: boolean;
 };
 
+export const MOTIVO_CONCLUIDO = "Atendimento concluído (lead qualificado)";
+/** Atendimento concluído reabre em 6h; transferido para a equipe, só 24h depois (regra da pausa da IA). */
+const esperaReabrir = (motivo?: string | null) => (motivo === MOTIVO_CONCLUIDO ? REABRIR_MS : PAUSA_CELULAR_MS);
+
 export const TAG_RECUPERACAO = "[recuperacao]";
 
 const ms = (v?: string | null) => {
@@ -48,8 +52,8 @@ export function deveRecuperar(s: Situacao): { ok: boolean; motivo: string } {
   const c = s.controle;
   if (c?.redirecionadoEm) {
     const r = ms(c.redirecionadoEm);
-    // Finalizado ou com humano: só volta para a IA 6h depois.
-    if (r === null || entrada - r < REABRIR_MS) return { ok: false, motivo: "finalizada ou com humano" };
+    // Finalizado: volta para a IA 6h depois; com humano: 24h depois.
+    if (r === null || entrada - r < esperaReabrir(c.motivo)) return { ok: false, motivo: "finalizada ou com humano" };
   } else if (c?.manual) {
     if (c.motivo !== "celular") return { ok: false, motivo: "pausa manual" };
     const h = ms(s.ultimaHumanaEm);
@@ -69,9 +73,10 @@ export function erroBloqueante(mensagem: string): boolean {
 }
 
 /** Finalizado/redirecionado há 6h ou mais, e sem mensagem da equipe nesse tempo: reabre. */
-export function podeReabrir(redirecionadoEm: string | null | undefined, ultimaSaidaEm: string | null | undefined, agora: number): boolean {
+export function podeReabrir(redirecionadoEm: string | null | undefined, ultimaSaidaEm: string | null | undefined, agora: number, motivo?: string | null): boolean {
+  const espera = esperaReabrir(motivo);
   const r = ms(redirecionadoEm);
-  if (r === null || agora - r < REABRIR_MS) return false;
+  if (r === null || agora - r < espera) return false;
   const s = ms(ultimaSaidaEm);
-  return s === null || agora - s >= REABRIR_MS;
+  return s === null || agora - s >= espera;
 }
