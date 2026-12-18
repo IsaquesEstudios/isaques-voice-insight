@@ -14,11 +14,6 @@ const CHAVE = "omniasyn_instagram";
 const CHAVE_CONTA = "omniasyn:instagram-conta";
 const CHAVE_OAUTH = "omniasyn:instagram-oauth";
 
-function ehCelular() {
-  return /Android|iPhone|iPad|iPod|Mobile|IEMobile|Opera Mini/i.test(navigator.userAgent)
-    || (window.matchMedia("(max-width: 767px)").matches && window.matchMedia("(pointer: coarse)").matches);
-}
-
 function montarUrlLoginUnificado(appId: string, configId: string, redirectUri: string, state: string) {
   const params = new URLSearchParams({
     client_id: appId,
@@ -33,7 +28,7 @@ function montarUrlLoginUnificado(appId: string, configId: string, redirectUri: s
   return `https://www.facebook.com/dialog/oauth?${params.toString()}`;
 }
 
-/** Lê e valida o retorno do Login Unificado da Meta após redirecionamento no celular. */
+/** Lê e valida o retorno do Login Unificado da Meta após o redirecionamento. */
 export function lerRetornoOAuthInstagram(): { ok: true; code: string; redirectUri: string } | { ok: false; erro: string } | null {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
@@ -53,35 +48,6 @@ export function lerRetornoOAuthInstagram(): { ok: true; code: string; redirectUr
   } catch {
     return { ok: false, erro: "Sessão de login expirada. Tente conectar novamente." };
   }
-}
-
-type FBLite = {
-  init: (o: Record<string, unknown>) => void;
-  login: (cb: (r: { authResponse?: { code?: string } }) => void, o: Record<string, unknown>) => void;
-};
-
-function sdk(appId: string) {
-  return new Promise<FBLite>((resolve, reject) => {
-    const w = window as unknown as { FB?: FBLite; fbAsyncInit?: () => void };
-    if (w.FB) {
-      w.FB.init({ appId, cookie: true, xfbml: false, version: "v26.0" });
-      return resolve(w.FB);
-    }
-    w.fbAsyncInit = () => {
-      if (!w.FB) return;
-      w.FB.init({ appId, cookie: true, xfbml: false, version: "v26.0" });
-      resolve(w.FB);
-    };
-    if (!document.getElementById("facebook-jssdk")) {
-      const s = document.createElement("script");
-      s.id = "facebook-jssdk";
-      s.src = "https://connect.facebook.net/pt_BR/sdk.js";
-      s.async = true;
-      s.onerror = () => reject(new Error("Falha ao carregar a Meta."));
-      document.body.appendChild(s);
-    }
-    setTimeout(() => reject(new Error("Tempo esgotado ao carregar a Meta.")), 15000);
-  });
 }
 
 export function useInstagram() {
@@ -131,24 +97,11 @@ export function useInstagram() {
     try {
       const cfg = await config();
       if (!cfg.appId || !cfg.configId || !cfg.configurado) throw new Error("A integração com a Meta não está configurada.");
-      if (ehCelular()) {
-        const state = crypto.randomUUID();
-        const redirectUri = `${window.location.origin}/instagram-configuracoes`;
-        sessionStorage.setItem(CHAVE_OAUTH, JSON.stringify({ state, redirectUri }));
-        // No celular, o SDK da Meta força display=touch e esconde a opção do Instagram; o redirecionamento mantém display=popup.
-        window.location.assign(montarUrlLoginUnificado(cfg.appId, cfg.configId, redirectUri, state));
-        return;
-      }
-      const FB = await sdk(cfg.appId);
-      const code = await new Promise<string>((res, rej) =>
-        FB.login((r) => (r.authResponse?.code ? res(r.authResponse.code) : rej(new Error("Login cancelado ou autorização não concluída."))), {
-          config_id: cfg.configId,
-          response_type: "code",
-          override_default_response_type: true,
-          prompt: "login",
-        }),
-      );
-      await finalizarConexao(code);
+      const state = crypto.randomUUID();
+      const redirectUri = `${window.location.origin}/instagram-configuracoes`;
+      sessionStorage.setItem(CHAVE_OAUTH, JSON.stringify({ state, redirectUri }));
+      // O Login Unificado exige redirect_uri explícito; o SDK da Meta abre a janela sem ele (erro "Nenhum URI de redirecionamento") e, no celular, esconde a opção do Instagram.
+      window.location.assign(montarUrlLoginUnificado(cfg.appId, cfg.configId, redirectUri, state));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível conectar.");
       setCarregando(false);
