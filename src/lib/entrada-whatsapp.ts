@@ -28,7 +28,7 @@ export function iaDeveResponder(tipo: string | undefined): boolean {
 }
 
 /** Modo manual vindo do celular expira depois deste tempo sem nova mensagem humana. */
-export const MANUAL_CELULAR_MS = 6 * 60 * 60 * 1000;
+export const MANUAL_CELULAR_MS = 24 * 60 * 60 * 1000;
 
 export function manualExpirado(ultimaHumanaIso: string | null | undefined, agora: number): boolean {
   const t = Date.parse(ultimaHumanaIso ?? "");

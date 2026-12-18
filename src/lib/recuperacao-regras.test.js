@@ -31,8 +31,10 @@ describe("verificação de conversas sem resposta", () => {
   test("pausa manual pela tela não responde", () => {
     expect(deveRecuperar({ ...base, controle: { manual: true } }).ok).toBe(false);
   });
-  test("equipe no celular há menos de 6h não responde", () => {
+  test("equipe no celular há menos de 24h não responde", () => {
     expect(deveRecuperar({ ...base, controle: { manual: true, motivo: "celular" }, ultimaHumanaEm: "2026-11-25T10:00:00Z" }).ok).toBe(false);
+    expect(deveRecuperar({ ...base, controle: { manual: true, motivo: "celular" }, ultimaHumanaEm: "2026-11-24T13:00:00Z" }).ok).toBe(false);
+    expect(deveRecuperar({ ...base, controle: { manual: true, motivo: "celular" }, ultimaHumanaEm: "2026-11-24T11:00:00Z" }).ok).toBe(true);
   });
   test("fluxo ativo não responde", () => {
     expect(deveRecuperar({ ...base, fluxoAtivo: true }).ok).toBe(false);

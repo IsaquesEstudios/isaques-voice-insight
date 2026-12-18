@@ -11,10 +11,11 @@ describe("entrada whatsapp", () => {
   test("botão de modelo vira texto", () => {
     expect(textoDaEntrada({ type: "button", button: { text: "Quero saber mais" } })).toBe("Quero saber mais");
   });
-  test("modo manual do celular expira após 6 horas", () => {
+  test("pausa pelo celular só expira após 24 horas sem resposta da equipe", () => {
     const agora = Date.parse("2026-11-25T12:00:00Z");
-    expect(manualExpirado("2026-11-25T05:59:00Z", agora)).toBe(true);
-    expect(manualExpirado("2026-11-25T07:00:00Z", agora)).toBe(false);
+    expect(manualExpirado("2026-11-24T11:59:00Z", agora)).toBe(true);
+    expect(manualExpirado("2026-11-25T05:59:00Z", agora)).toBe(false);
+    expect(manualExpirado("2026-11-24T13:00:00Z", agora)).toBe(false);
   });
 });
 

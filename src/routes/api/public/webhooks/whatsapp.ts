@@ -129,14 +129,13 @@ async function responderComIa(input: {
         await marcarSituacao(input.conversationId, "ativo");
       }
     }
-    // Modo manual vindo do celular expira em 6h sem nova mensagem humana.
+    // Pausa vinda do celular: a IA só volta 24h depois da última resposta da equipe (qualquer saída, pois a IA não envia enquanto pausada).
     if (manual && !control?.redirecionado_em && control?.redirecionado_motivo === "celular") {
       const { data: humana } = await chatDb
         .from("whatsapp_mensagens")
         .select("criado_em")
         .eq("conversa_id", input.conversationId)
         .eq("direcao", "saida")
-        .eq("status", "sent")
         .order("criado_em", { ascending: false })
         .limit(1)
         .maybeSingle<{ criado_em: string }>();
@@ -630,7 +629,7 @@ async function rodadaRecuperacao(): Promise<Record<string, unknown>> {
         chatDb.from("whatsapp_ai_runs").select("status, updated_at, error_message").eq("inbound_message_id", ultima.wa_message_id).maybeSingle<{ status: string; updated_at: string | null; error_message: string | null }>(),
         chatDb.from("whatsapp_ai_conversation_controls").select("*").eq("user_id", conv.user_id).eq("conversation_id", conv.id).maybeSingle(),
         chatDb.from("whatsapp_fluxo_execucoes").select("status, ultimo_wa_message_id").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(1).maybeSingle<{ status: string; ultimo_wa_message_id: string | null }>(),
-        chatDb.from("whatsapp_mensagens").select("criado_em").eq("conversa_id", conv.id).eq("direcao", "saida").eq("status", "sent").order("criado_em", { ascending: false }).limit(1).maybeSingle<{ criado_em: string }>(),
+        chatDb.from("whatsapp_mensagens").select("criado_em").eq("conversa_id", conv.id).eq("direcao", "saida").order("criado_em", { ascending: false }).limit(1).maybeSingle<{ criado_em: string }>(),
       ]);
       // Qualquer leitura com erro: na dúvida, não responde nesta rodada.
       if (numeroRes.error || chaveRes.error || runRes.error || ctrlRes.error) continue;

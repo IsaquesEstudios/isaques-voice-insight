@@ -265,12 +265,21 @@ export async function processarFluxoWhatsapp(input: {
     .select("id")
     .single();
   if (execErr || !exec) return false;
-  await db.from("whatsapp_ai_conversation_controls").upsert({
-    user_id: input.userId,
-    conversation_id: input.conversaId,
-    manual_takeover: false,
-    atendente_membro_id: null,
-  });
+  // IA pausada continua pausada: só volta ao finalizar o atendimento ou no novo ciclo de 24h.
+  const { data: pausa } = await db
+    .from("whatsapp_ai_conversation_controls")
+    .select("manual_takeover")
+    .eq("user_id", input.userId)
+    .eq("conversation_id", input.conversaId)
+    .maybeSingle();
+  if (!pausa?.manual_takeover) {
+    await db.from("whatsapp_ai_conversation_controls").upsert({
+      user_id: input.userId,
+      conversation_id: input.conversaId,
+      manual_takeover: false,
+      atendente_membro_id: null,
+    });
+  }
   await andar(ctx, def, exec.id, inicio, null);
   return true;
 }

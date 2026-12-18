@@ -3,6 +3,8 @@ export const MIN_ESPERA_MS = 2 * 60 * 1000;
 export const JANELA_MS = 24 * 60 * 60 * 1000;
 export const PROCESSANDO_MAX_MS = 5 * 60 * 1000;
 export const REABRIR_MS = 6 * 60 * 60 * 1000;
+/** Pausa por resposta no celular: a IA só volta 24h depois da última resposta da equipe. */
+export const PAUSA_CELULAR_MS = 24 * 60 * 60 * 1000;
 
 export type Situacao = {
   agora: number;
@@ -51,7 +53,7 @@ export function deveRecuperar(s: Situacao): { ok: boolean; motivo: string } {
   } else if (c?.manual) {
     if (c.motivo !== "celular") return { ok: false, motivo: "pausa manual" };
     const h = ms(s.ultimaHumanaEm);
-    if (h !== null && s.agora - h < REABRIR_MS) return { ok: false, motivo: "equipe no celular" };
+    if (h !== null && s.agora - h < PAUSA_CELULAR_MS) return { ok: false, motivo: "equipe no celular" };
   }
   return { ok: true, motivo: "recuperar" };
 }
