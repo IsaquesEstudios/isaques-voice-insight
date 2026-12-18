@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { deveRecuperar, podeReabrir, segundaFalha, erroBloqueante, TAG_RECUPERACAO } from "@/lib/recuperacao-regras";
-import { textoDaEntrada, iaDeveResponder, manualExpirado, type MensagemEntrada } from "@/lib/entrada-whatsapp";
+import { textoDaEntrada, iaDeveResponder, manualExpirado, celularPodePausar, type MensagemEntrada } from "@/lib/entrada-whatsapp";
 
 type WhatsappChange = {
   field?: string;
@@ -860,10 +860,12 @@ async function salvarMensagemCoexistencia(
   if (pausarIa) {
     const { data: ctrl } = await chatDb
       .from("whatsapp_ai_conversation_controls")
-      .select("conversation_id")
+      .select("conversation_id, manual_takeover")
       .eq("user_id", numero.user_id)
       .eq("conversation_id", conversaId)
-      .maybeSingle();
+      .maybeSingle<{ conversation_id: string; manual_takeover: boolean | null }>();
+    // IA já pausada (painel, transferência ou celular): mantém como está, sem transformar em pausa temporária.
+    if (ctrl && !celularPodePausar(ctrl)) return;
     if (ctrl) {
       await chatDb
         .from("whatsapp_ai_conversation_controls")

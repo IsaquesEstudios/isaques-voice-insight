@@ -35,3 +35,13 @@ export function manualExpirado(ultimaHumanaIso: string | null | undefined, agora
   if (Number.isNaN(t)) return true;
   return agora - t > MANUAL_CELULAR_MS;
 }
+
+/** Escolha feita no painel: vale até o usuário mudar, sem marca de celular nem de transferência antiga. */
+export function controlePainel(manual: boolean) {
+  return { manual_takeover: manual, redirecionado_em: null, redirecionado_motivo: null };
+}
+
+/** Mensagem pelo celular só cria a pausa temporária quando a IA ainda estava ativa; pausa já existente não vira temporária. */
+export function celularPodePausar(atual: { manual_takeover?: boolean | null } | null | undefined): boolean {
+  return !atual?.manual_takeover;
+}

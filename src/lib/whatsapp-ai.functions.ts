@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { controlePainel } from "@/lib/entrada-whatsapp";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
@@ -335,7 +336,8 @@ export const setWhatsappConversationTakeover = createServerFn({ method: "POST" }
     const { error } = await chatDb.from("whatsapp_ai_conversation_controls").upsert({
       user_id: context.userId,
       conversation_id: data.conversationId,
-      manual_takeover: data.manual,
+      // Sem isto, uma marca antiga de "celular" fazia a pausa do painel expirar e a IA voltava a responder.
+      ...controlePainel(data.manual),
     });
     if (error) throw new Error(`Não foi possível alterar o atendimento: ${error.message}`);
     return { ok: true as const };
