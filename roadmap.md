@@ -1,9 +1,10 @@
 # Ajustes WhatsApp e atendimento
 
 ## Grupos na lista de conversas e filtros
-- [ ] Menu de três pontinhos antes de Todos, com Criar grupo e seleção por nome/número.
-- [ ] Envio de convites oficiais e resultado individual, sem adicionar pessoas sem aceite.
-- [ ] Filtros independentes da conversa aberta, testes e conferência visual.
+- [x] Menu de três pontinhos antes de Todos, com Criar grupo e seleção por nome/número; conferido com dados temporários.
+- [x] Envio de convites oficiais e resultado individual, sem adicionar pessoas sem aceite; janela de 24h testada.
+- [x] Filtros independentes da conversa aberta e nova consulta a cada clique; 17 testes passaram e controles conferidos com dados temporários.
+- [ ] Conferir filtros, criação e envio na conta real — sessão externa indisponível neste ambiente; nenhuma mensagem nem grupo real criado nos testes.
 
 ## Configurações, voz, vídeo e grupos
 - [x] Remover Perfil, Empresa e Webhooks de Configurações; adicionar Voz (números) e Vídeo.
