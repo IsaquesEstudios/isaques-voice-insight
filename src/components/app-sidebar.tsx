@@ -119,6 +119,7 @@ const groups: NavGroup[] = [
           "/whatsapp-numeros",
           "/whatsapp-templates",
           "/whatsapp-disparos",
+          "/whatsapp-grupos",
         ],
       },
       {

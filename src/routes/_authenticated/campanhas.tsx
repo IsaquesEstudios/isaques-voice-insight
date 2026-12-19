@@ -64,6 +64,10 @@ import {
   type CampanhaBackend,
   type LinhaSip,
 } from "@/lib/ligacao.functions";
+import { camposDesconhecidos, lerLeads, normalizarTelefone, type LeadCsv } from "@/lib/campanha-csv";
+import { listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
+import { PromptCampos } from "@/components/ligacao/prompt-campos";
+import { Textarea } from "@/components/ui/textarea";
 
 
 export const Route = createFileRoute("/_authenticated/campanhas")({
@@ -86,12 +90,7 @@ export const Route = createFileRoute("/_authenticated/campanhas")({
   component: CampanhasPage,
 });
 
-const E164_RE = /^\+[1-9]\d{7,14}$/;
-
-type ContatoCampanha = {
-  nome: string;
-  telefone: string;
-};
+type ContatoCampanha = LeadCsv;
 
 const STATUS_META: Record<
   string,
@@ -112,50 +111,24 @@ function metaStatus(status: string) {
   );
 }
 
-function normalizarTelefone(valor: string): string {
-  const limpo = valor.replace(/[^\d+]/g, "");
-  if (limpo.startsWith("+")) return limpo;
-  if (limpo.startsWith("55") && limpo.length >= 12) return `+${limpo}`;
-  if (limpo.length >= 10 && limpo.length <= 11) return `+55${limpo}`;
-  return limpo ? `+${limpo}` : "";
-}
+type ListaCsv = { campos: string[]; contatos: ContatoCampanha[]; ignorados: number };
 
-function parseCsvContatos(file: File): Promise<ContatoCampanha[]> {
+function parseCsvContatos(file: File): Promise<ListaCsv> {
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
-      transformHeader: (h) => h.trim().toLowerCase(),
       complete: (results) => {
-        const contatos: ContatoCampanha[] = [];
-        const vistos = new Set<string>();
-
-        for (const row of results.data) {
-          const nome = (row.nome ?? row.name ?? "").trim();
-          const bruto = (
-            row.telefone ??
-            row.phone ??
-            row.numero ??
-            row["número"] ??
-            ""
-          ).trim();
-          if (!bruto) continue;
-          const telefone = normalizarTelefone(bruto);
-          if (!E164_RE.test(telefone)) continue;
-          if (vistos.has(telefone)) continue;
-          vistos.add(telefone);
-          contatos.push({ nome: nome || telefone, telefone });
-        }
-
-        if (contatos.length === 0) {
-          reject(
-            new Error(
-              "Nenhum telefone válido encontrado. O CSV precisa de colunas 'nome' e 'telefone'.",
-            ),
-          );
+        const r = lerLeads(results.meta.fields ?? [], results.data);
+        if (!r.colunaTelefone) {
+          reject(new Error("Não encontrei a coluna de telefone. Use um título como telefone, celular ou whatsapp."));
           return;
         }
-        resolve(contatos);
+        if (r.leads.length === 0) {
+          reject(new Error("Nenhum telefone válido encontrado na lista."));
+          return;
+        }
+        resolve({ campos: r.campos, contatos: r.leads, ignorados: r.ignorados });
       },
       error: (err) => reject(new Error(`Falha ao ler o CSV: ${err.message}`)),
     });
@@ -176,6 +149,10 @@ function CampanhasPage() {
   const [simultaneas, setSimultaneas] = useState("2");
   const [numeroTransferencia, setNumeroTransferencia] = useState("");
   const [contatos, setContatos] = useState<ContatoCampanha[]>([]);
+  const [campos, setCampos] = useState<string[]>([]);
+  const [promptLigacao, setPromptLigacao] = useState("");
+  const [funcionamento, setFuncionamento] = useState("");
+  const [assistenteId, setAssistenteId] = useState("");
   const [arquivoNome, setArquivoNome] = useState<string | null>(null);
   const [lendoCsv, setLendoCsv] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -190,6 +167,13 @@ function CampanhasPage() {
     retry: false,
   });
   const linhas = linhasQuery.data ?? [];
+
+  const assistentesQuery = useQuery({
+    queryKey: ["whatsapp-ai-agents"],
+    queryFn: () => listWhatsappAiAgents(),
+    enabled: dialogAberto,
+  });
+  const assistentes = (assistentesQuery.data ?? []) as { id: string; name: string }[];
 
   const campanhasQuery = useQuery({
     queryKey: ["campanhas"],
@@ -209,6 +193,10 @@ function CampanhasPage() {
     setSimultaneas("2");
     setNumeroTransferencia("");
     setContatos([]);
+    setCampos([]);
+    setPromptLigacao("");
+    setFuncionamento("");
+    setAssistenteId("");
     setArquivoNome(null);
     if (inputArquivoRef.current) inputArquivoRef.current.value = "";
   };
@@ -221,12 +209,17 @@ function CampanhasPage() {
     setLendoCsv(true);
     try {
       const lista = await parseCsvContatos(file);
-      setContatos(lista);
+      setContatos(lista.contatos);
+      setCampos(lista.campos);
       setArquivoNome(file.name);
-      toast.success(`${lista.length} contato(s) válido(s) importados.`);
+      toast.success(
+        `${lista.contatos.length} contato(s) válido(s) importados.` +
+          (lista.ignorados ? ` ${lista.ignorados} linha(s) sem telefone válido ou repetidas foram ignoradas.` : ""),
+      );
     } catch (e) {
       toast.error((e as Error).message);
       setContatos([]);
+      setCampos([]);
       setArquivoNome(null);
     } finally {
       setLendoCsv(false);
@@ -242,6 +235,7 @@ function CampanhasPage() {
 
   const removerArquivo = () => {
     setContatos([]);
+    setCampos([]);
     setArquivoNome(null);
     if (inputArquivoRef.current) inputArquivoRef.current.value = "";
   };
@@ -250,7 +244,8 @@ function CampanhasPage() {
     nome.trim().length > 0 &&
     linhaId.length > 0 &&
     Number(simultaneas) >= 1 &&
-    contatos.length > 0;
+    contatos.length > 0 &&
+    camposDesconhecidos(promptLigacao, campos).length === 0;
 
   const criarMutation = useMutation({
     mutationFn: () =>
@@ -261,6 +256,9 @@ function CampanhasPage() {
           simultaneas: Math.max(1, Math.floor(Number(simultaneas))),
           numero_transferencia: numeroTransferencia.trim(),
           leads: contatos,
+          ...(assistenteId ? { id_assistente: assistenteId } : {}),
+          ...(promptLigacao.trim() ? { prompt_ligacao: promptLigacao.trim() } : {}),
+          ...(funcionamento.trim() ? { prompt_funcionamento: funcionamento.trim() } : {}),
         },
       }),
     onSuccess: (r) => {
@@ -304,7 +302,7 @@ function CampanhasPage() {
                 Nova campanha
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Nova campanha</DialogTitle>
                 <DialogDescription>
@@ -455,11 +453,50 @@ function CampanhasPage() {
                           : "Arraste o CSV aqui ou clique para selecionar"}
                       </p>
                       <p className="text-xs text-muted-foreground/70">
-                        Colunas esperadas: nome, telefone
+                        Precisa de uma coluna de telefone. As outras colunas viram campos do prompt.
                       </p>
                     </button>
                   )}
                 </div>
+
+                {campos.length > 0 ? (
+                  <>
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="assistente-campanha">
+                        Assistente virtual <span className="font-normal text-muted-foreground">(opcional)</span>
+                      </Label>
+                      <Select value={assistenteId} onValueChange={setAssistenteId} disabled={assistentes.length === 0}>
+                        <SelectTrigger id="assistente-campanha">
+                          <SelectValue placeholder={assistentes.length === 0 ? "Nenhum assistente criado" : "Escolha quem conduz as ligações"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {assistentes.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <PromptCampos id="prompt-ligacao" campos={campos} valor={promptLigacao} onChange={setPromptLigacao} maxLength={8000} />
+
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="prompt-funcionamento">
+                        Prompt de funcionamento <span className="font-normal text-muted-foreground">(opcional)</span>
+                      </Label>
+                      <Textarea
+                        id="prompt-funcionamento"
+                        rows={3}
+                        maxLength={4000}
+                        value={funcionamento}
+                        onChange={(e) => setFuncionamento(e.target.value)}
+                        placeholder="Como a ligação deve funcionar: contexto da campanha, o que confirmar, quando transferir ou encerrar."
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Regras e contexto da campanha. A personalidade e o conhecimento continuam vindo do assistente escolhido.
+                      </p>
+                    </div>
+                  </>
+                ) : null}
               </div>
 
               <DialogFooter>

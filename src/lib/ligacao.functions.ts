@@ -276,6 +276,42 @@ export const deletarLinhaSip = createServerFn({ method: "POST" })
     };
   });
 
+/** Dados do assistente virtual escolhido, lidos do dono da conta e repassados ao servidor de ligação. */
+async function assistenteDaLigacao(userId: string, id: string | undefined) {
+  if (!id) return null;
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const { promptUnificado } = await import("./assistente-config");
+  let { data, error } = await chatDb
+    .from("whatsapp_ai_agents")
+    .select("id, name, mission, tone, language, restrictions, knowledge, quando_redirecionar, assuntos")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    ({ data, error } = await chatDb
+      .from("whatsapp_ai_agents")
+      .select("id, name, mission, tone, language, restrictions, knowledge")
+      .eq("id", id)
+      .eq("user_id", userId)
+      .maybeSingle() as never);
+  }
+  const a = data as Record<string, unknown> | null;
+  if (error || !a) throw new Error("Assistente virtual não encontrado.");
+  const texto = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    id: String(a["id"]),
+    nome: texto(a["name"]),
+    missao: texto(a["mission"]),
+    tom: texto(a["tone"]),
+    idioma: texto(a["language"]),
+    restricoes: texto(a["restrictions"]),
+    prompt: promptUnificado(a as never).slice(0, 60_000),
+  };
+}
+
+const idAssistente = z.string().uuid("Assistente inválido").optional();
+const promptFuncionamento = z.string().trim().max(4000, "O prompt de funcionamento aceita até 4.000 caracteres.").optional();
+
 export const fazerLigacao = createServerFn({ method: "POST" })
   .middleware([requireAcesso])
   .inputValidator((input) =>
@@ -283,17 +319,108 @@ export const fazerLigacao = createServerFn({ method: "POST" })
       .object({
         telefone_destino: e164,
         id_configuracao_sip: z.string().min(1, "Escolha uma linha"),
+        id_assistente: idAssistente,
+        prompt_funcionamento: promptFuncionamento,
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
-    const result = await callBackend("POST", "/api/fazer_ligacao", data);
+  .handler(async ({ data, context }) => {
+    let assistente: Awaited<ReturnType<typeof assistenteDaLigacao>>;
+    try {
+      assistente = await assistenteDaLigacao(context.userId, data.id_assistente);
+    } catch (e) {
+      return { ok: false as const, erro: (e as Error).message };
+    }
+    const result = await callBackend("POST", "/api/fazer_ligacao", {
+      telefone_destino: data.telefone_destino,
+      id_configuracao_sip: data.id_configuracao_sip,
+      ...(assistente ? { id_assistente: assistente.id, assistente } : {}),
+      ...(data.prompt_funcionamento ? { prompt_funcionamento: data.prompt_funcionamento } : {}),
+    });
     if (!result.ok) return { ok: false as const, erro: result.erro };
     return {
       ok: true as const,
       mensagem: (result.data.mensagem as string) ?? "Ligação disparada!",
       sala: (result.data.sala as string) ?? null,
     };
+  });
+
+// ============= Ligação pelo computador (a pessoa fala pelo microfone) =============
+
+function salaDoUsuario(userId: string) {
+  return `ligacao-pc-${userId.slice(0, 8)}-`;
+}
+
+/** Cria a sala, disca pelo tronco da linha escolhida e devolve o acesso do navegador. */
+export const iniciarLigacaoPc = createServerFn({ method: "POST" })
+  .middleware([requireAcesso])
+  .inputValidator((input) =>
+    z.object({ telefone_destino: e164, id_configuracao_sip: z.string().min(1, "Escolha uma linha") }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = supabaseAdmin as any;
+    const { data: linha } = await db
+      .from("configuracoes_sip")
+      .select("*")
+      .eq("id", data.id_configuracao_sip)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!linha) return { ok: false as const, erro: "Número de origem não encontrado nesta conta." };
+    const tronco = normalizarLinha(linha as Record<string, unknown>, 0).livekit_trunk_id;
+    if (!tronco) {
+      return { ok: false as const, erro: "Este número ainda não tem tronco de saída. Cadastre-o novamente em Configurações → Voz." };
+    }
+    const { createLivekitRoom, createLivekitSipParticipant, deleteLivekitRoom, getLivekitEnv, signLivekitJwt } =
+      await import("./livekit.server");
+    let env: ReturnType<typeof getLivekitEnv>;
+    try {
+      env = getLivekitEnv();
+    } catch {
+      return { ok: false as const, erro: "O serviço de voz ainda não está configurado neste painel." };
+    }
+    const sala = `${salaDoUsuario(context.userId)}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    // O agente de IA não deve entrar: a conversa é entre a pessoa e o destino.
+    const metadata = JSON.stringify({ modo: "humano", sem_agente: true, origem: "painel" });
+    try {
+      await createLivekitRoom(env, sala, metadata, { emptyTimeout: 60, maxParticipants: 3, departureTimeout: 5 });
+      await createLivekitSipParticipant(env, {
+        trunkId: tronco,
+        numero: data.telefone_destino,
+        room: sala,
+        identity: `telefone-${data.telefone_destino.replace(/\D/g, "")}`,
+        nome: data.telefone_destino,
+      });
+    } catch (e) {
+      console.error("Ligação pelo computador falhou:", e);
+      await deleteLivekitRoom(env, sala).catch(() => undefined);
+      const detalhe = e instanceof Error ? e.message : "";
+      const motivo = /401|403|unauthor|permission/i.test(detalhe)
+        ? "O serviço de voz recusou a autorização para discar."
+        : /trunk|not found|404/i.test(detalhe)
+          ? "O tronco deste número não foi encontrado no serviço de voz. Cadastre o número novamente."
+          : "A operadora não completou a discagem. Confira o número de destino e os dados do tronco.";
+      return { ok: false as const, erro: motivo };
+    }
+    const token = await signLivekitJwt(env, {
+      identity: `painel-${context.userId.slice(0, 8)}-${Math.random().toString(36).slice(2, 6)}`,
+      displayName: "Painel",
+      room: sala,
+      ttlSeconds: 3600,
+    });
+    return { ok: true as const, token, serverUrl: env.url, sala };
+  });
+
+/** Desliga a ligação do computador (encerra a sala e derruba a chamada). */
+export const encerrarLigacaoPc = createServerFn({ method: "POST" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => z.object({ sala: z.string().min(10).max(80) }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (!data.sala.startsWith(salaDoUsuario(context.userId))) return { ok: false as const };
+    const { deleteLivekitRoom, getLivekitEnv } = await import("./livekit.server");
+    await deleteLivekitRoom(getLivekitEnv(), data.sala).catch(() => undefined);
+    return { ok: true as const };
   });
 
 // ============= Campanhas (discador automático) =============
@@ -346,13 +473,45 @@ export const criarCampanha = createServerFn({ method: "POST" })
           .optional()
           .transform((v) => (v ? v : undefined)),
         leads: z
-          .array(z.object({ nome: z.string().trim().min(1), telefone: e164 }))
+          .array(
+            z.object({
+              nome: z.string().trim().min(1),
+              telefone: e164,
+              campos: z.record(z.string().max(60), z.string().max(500)).optional(),
+            }),
+          )
           .min(1, "Importe ao menos um contato válido"),
+        id_assistente: idAssistente,
+        prompt_ligacao: z.string().trim().max(8000, "O prompt da ligação aceita até 8.000 caracteres.").optional(),
+        prompt_funcionamento: promptFuncionamento,
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
-    const result = await callBackend("POST", "/api/criar_campanha", data);
+  .handler(async ({ data, context }) => {
+    const { camposDesconhecidos } = await import("./campanha-csv");
+    const campos = [...new Set(data.leads.flatMap((l) => Object.keys(l.campos ?? {})))];
+    const faltando = camposDesconhecidos(data.prompt_ligacao ?? "", campos);
+    if (faltando.length) {
+      return {
+        ok: false as const,
+        erro: `O prompt usa campos que não existem na lista: ${faltando.map((c) => `[${c}]`).join(", ")}.`,
+      };
+    }
+    let assistente: Awaited<ReturnType<typeof assistenteDaLigacao>>;
+    try {
+      assistente = await assistenteDaLigacao(context.userId, data.id_assistente);
+    } catch (e) {
+      return { ok: false as const, erro: (e as Error).message };
+    }
+    const { id_assistente: _id, prompt_ligacao, prompt_funcionamento, ...resto } = data;
+    void _id;
+    const result = await callBackend("POST", "/api/criar_campanha", {
+      ...resto,
+      campos,
+      ...(prompt_ligacao ? { prompt_ligacao } : {}),
+      ...(prompt_funcionamento ? { prompt_funcionamento } : {}),
+      ...(assistente ? { id_assistente: assistente.id, assistente } : {}),
+    });
     if (!result.ok) return { ok: false as const, erro: result.erro };
     return {
       ok: true as const,

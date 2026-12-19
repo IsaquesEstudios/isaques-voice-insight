@@ -415,3 +415,40 @@ export function slugifyMeetingName(name: string): string {
     .slice(0, 40);
   return slug || "sala";
 }
+
+/**
+ * Disca para um telefone pelo tronco SIP de saída e coloca a chamada na sala.
+ * Usado pela ligação feita direto do computador.
+ */
+export async function createLivekitSipParticipant(
+  env: LivekitEnv,
+  o: { trunkId: string; numero: string; room: string; identity: string; nome: string },
+): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = await new SignJWT({
+    video: { roomAdmin: true, roomCreate: true, room: o.room },
+    sip: { call: true, admin: true },
+  })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuer(env.apiKey)
+    .setIssuedAt(now)
+    .setNotBefore(now - 10)
+    .setExpirationTime(now + 120)
+    .sign(new TextEncoder().encode(env.apiSecret));
+  const res = await fetch(`${livekitHttpUrl(env.url)}/twirp/livekit.SIP/CreateSIPParticipant`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sip_trunk_id: o.trunkId,
+      sip_call_to: o.numero,
+      room_name: o.room,
+      participant_identity: o.identity,
+      participant_name: o.nome,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`LiveKit SIP retornou ${res.status}: ${body || "sem detalhes"}`);
+  }
+}

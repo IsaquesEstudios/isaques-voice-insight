@@ -19,6 +19,7 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
       { id: "whatsapp.numeros", nome: "Números de WhatsApp", paths: ["/whatsapp-numeros"] },
       { id: "whatsapp.modelos", nome: "Modelos", paths: ["/whatsapp-templates"] },
       { id: "whatsapp.disparos", nome: "Disparos", paths: ["/whatsapp-disparos"] },
+      { id: "whatsapp.grupos", nome: "Grupos", paths: ["/whatsapp-grupos"] },
       { id: "whatsapp.conversas", nome: "Conversas", paths: ["/whatsapp"] },
       { id: "whatsapp.fluxos", nome: "Fluxos", paths: ["/whatsapp-fluxos"] },
     ],

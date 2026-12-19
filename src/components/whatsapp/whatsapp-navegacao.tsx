@@ -23,6 +23,7 @@ const paginas = [
   { titulo: "Números", url: "/whatsapp-numeros" },
   { titulo: "Templates", url: "/whatsapp-templates" },
   { titulo: "Disparos", url: "/whatsapp-disparos" },
+  { titulo: "Grupos", url: "/whatsapp-grupos" },
 ] as const;
 
 /** Atalhos entre as páginas do WhatsApp, à direita da faixa superior. */

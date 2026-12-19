@@ -1,5 +1,13 @@
 # Ajustes WhatsApp e atendimento
 
+## Configurações, voz, vídeo e grupos
+- [x] Remover Perfil, Empresa e Webhooks de Configurações; adicionar Voz (números) e Vídeo.
+- [x] Ligação pelo computador: teclado, número de origem, falar pelo microfone ou assistente virtual com prompt de funcionamento.
+- [x] Campanhas: campos descobertos pelo CSV, coloridos como [campo] no prompt, e prompt de funcionamento; 5 testes das regras passam.
+- [x] Grupos do WhatsApp: criar, listar e copiar convite pelo número oficial, com o motivo da recusa da Meta; 3 testes passam.
+- [ ] Servidor de ligações (externo) ler `assistente`, `campos`, `prompt_ligacao` e `prompt_funcionamento`, e o agente de voz não entrar em salas com `sem_agente` — depende do servidor de ligações do dono.
+- [ ] Testar ligação real pelo computador e criação real de grupo — exigem número com tronco ativo e conta oficial verificada; a sessão externa não abre no ambiente de teste.
+
 ## Acesso por assinatura e cortesia
 - [x] Verificação no servidor em todas as funções do painel, respostas automáticas da IA, campanhas e publicações agendadas.
 - [x] Cortesia automática e registrada no banco para contas criadas até 16/12/2026; regra testada com as contas reais.

@@ -1,59 +1,31 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  PhoneCall,
-  PhoneOutgoing,
-  Loader2,
-  Check,
-  TriangleAlert,
-  Trash2,
-  Plus,
-  Server,
-  UserPlus,
-  MoreVertical,
-} from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Bot, Check, Delete, Headset, Loader2, PhoneCall, PhoneOutgoing, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
+import { ChamadaPc } from "@/components/ligacao/chamada-pc";
+import { LINHAS_KEY, normalizePhone } from "@/components/ligacao/linhas-sip-card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { translateError } from "@/lib/error-messages";
-import {
-  listarLinhasSip,
-  criarLinhaSip,
-  deletarLinhaSip,
-  fazerLigacao,
-} from "@/lib/ligacao.functions";
+import { encerrarLigacaoPc, fazerLigacao, iniciarLigacaoPc, listarLinhasSip } from "@/lib/ligacao.functions";
+import { listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/ligacao")({
   head: () => ({
     meta: [
       { title: "Ligação — Omniasyn" },
-      { name: "description", content: "Gerencie suas linhas SIP e dispare ligações com a IA." },
+      { name: "description", content: "Digite o número e ligue pelo computador, falando você mesmo ou com um assistente virtual." },
       { property: "og:title", content: "Ligação — Omniasyn" },
-      { property: "og:description", content: "Gerencie suas linhas SIP e dispare ligações com a IA." },
+      { property: "og:description", content: "Ligue pelo computador, com sua voz ou com um assistente virtual." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -62,100 +34,73 @@ export const Route = createFileRoute("/_authenticated/ligacao")({
 });
 
 const E164_RE = /^\+[1-9]\d{7,14}$/;
-
-function normalizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return "";
-  return `+${digits}`;
-}
-
-const LINHAS_KEY = ["ligacao-linhas"];
+const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "0"] as const;
+type Modo = "pc" | "ia";
+type Chamada = { token: string; serverUrl: string; sala: string; numero: string };
 
 function LigacaoPage() {
-  const queryClient = useQueryClient();
   const [destino, setDestino] = useState("");
   const [linhaId, setLinhaId] = useState("");
-  const [novaAberta, setNovaAberta] = useState(false);
-  const [form, setForm] = useState({
-    nome_identificacao: "",
-    telefone_associado: "",
-    sip_host: "",
-    sip_usuario: "",
-    sip_senha: "",
-  });
+  const [modo, setModo] = useState<Modo>("pc");
+  const [assistenteId, setAssistenteId] = useState("");
+  const [funcionamento, setFuncionamento] = useState("");
+  const [chamada, setChamada] = useState<Chamada | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
-  const linhasQuery = useQuery({
-    queryKey: LINHAS_KEY,
-    queryFn: () => listarLinhasSip(),
-    retry: false,
-  });
-
+  const linhasQuery = useQuery({ queryKey: LINHAS_KEY, queryFn: () => listarLinhasSip(), retry: false });
   const linhas = linhasQuery.data?.ok ? linhasQuery.data.linhas : [];
   const erroLinhas = linhasQuery.data && !linhasQuery.data.ok ? linhasQuery.data.erro : null;
 
+  const assistentesQuery = useQuery({
+    queryKey: ["whatsapp-ai-agents"],
+    queryFn: () => listWhatsappAiAgents(),
+    enabled: modo === "ia",
+  });
+  const assistentes = (assistentesQuery.data ?? []) as { id: string; name: string }[];
+
   useEffect(() => {
-    if (linhas.length && !linhas.some((l) => l.id === linhaId)) {
-      setLinhaId(linhas[0]!.id);
-    }
+    if (linhas.length && !linhas.some((l) => l.id === linhaId)) setLinhaId(linhas[0]!.id);
   }, [linhas, linhaId]);
 
-  const criar = useMutation({
-    mutationFn: (payload: typeof form) => criarLinhaSip({ data: payload }),
-    onSuccess: (r) => {
-      if (!r.ok) {
-        toast.error(r.erro);
-        return;
-      }
-      toast.success(
-        r.livekit_trunk_id
-          ? `${r.mensagem} Tronco LiveKit: ${r.livekit_trunk_id}`
-          : r.mensagem,
-      );
+  const numero = normalizePhone(destino);
+  const destinoValido = E164_RE.test(numero);
 
-      setNovaAberta(false);
-      setForm({
-        nome_identificacao: "",
-        telefone_associado: "",
-        sip_host: "",
-        sip_usuario: "",
-        sip_senha: "",
-      });
-      queryClient.invalidateQueries({ queryKey: LINHAS_KEY });
+  const ligarPc = useMutation({
+    mutationFn: () => iniciarLigacaoPc({ data: { telefone_destino: numero, id_configuracao_sip: linhaId } }),
+    onSuccess: (r) => {
+      if (!r.ok) return void toast.error(r.erro);
+      setAviso(null);
+      setChamada({ token: r.token, serverUrl: r.serverUrl, sala: r.sala, numero });
     },
     onError: (e) => toast.error(translateError(e)),
   });
 
-  const excluir = useMutation({
-    mutationFn: (id: string) => deletarLinhaSip({ data: { id } }),
-    onSuccess: (r) => {
-      if (!r.ok) {
-        toast.error(r.erro);
-        return;
-      }
-      toast.success(r.mensagem);
-      queryClient.invalidateQueries({ queryKey: LINHAS_KEY });
-    },
-    onError: (e) => toast.error(translateError(e)),
-  });
-
-  const ligar = useMutation({
+  const ligarIa = useMutation({
     mutationFn: () =>
       fazerLigacao({
-        data: { telefone_destino: normalizePhone(destino), id_configuracao_sip: linhaId },
+        data: {
+          telefone_destino: numero,
+          id_configuracao_sip: linhaId,
+          ...(assistenteId ? { id_assistente: assistenteId } : {}),
+          ...(funcionamento.trim() ? { prompt_funcionamento: funcionamento.trim() } : {}),
+        },
       }),
     onSuccess: (r) => {
-      if (!r.ok) toast.error(r.erro);
+      if (!r.ok) return void toast.error(r.erro);
+      setAviso(`${r.mensagem} O assistente virtual conduz a conversa com ${numero}.`);
     },
     onError: (e) => toast.error(translateError(e)),
   });
 
-  const destinoValido = E164_RE.test(normalizePhone(destino));
-  const formValido =
-    form.nome_identificacao.trim() &&
-    E164_RE.test(normalizePhone(form.telefone_associado)) &&
-    form.sip_host.trim() &&
-    form.sip_usuario.trim() &&
-    form.sip_senha;
+  const desligar = (motivo: string) => {
+    if (!chamada) return;
+    void encerrarLigacaoPc({ data: { sala: chamada.sala } }).catch(() => undefined);
+    setChamada(null);
+    setAviso(motivo);
+  };
+
+  const pendente = ligarPc.isPending || ligarIa.isPending;
+  const podeLigar = destinoValido && !!linhaId && !pendente && (modo === "pc" || !!assistenteId);
 
   return (
     <DashboardShell>
@@ -163,149 +108,9 @@ function LigacaoPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Ligação</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Gerencie suas linhas SIP e dispare ligações atendidas pela IA.
+            Digite o número e ligue pelo computador: fale você mesmo ou deixe um assistente virtual conduzir.
           </p>
         </div>
-
-        <Card className="border-border bg-card/20 backdrop-blur-2xl">
-          <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Server className="h-4 w-4 text-primary" />
-                Linhas telefônicas (SIP)
-              </CardTitle>
-              <CardDescription>
-                Cadastre um ou mais troncos SIP para originar as chamadas.
-              </CardDescription>
-            </div>
-            <Dialog open={novaAberta} onOpenChange={setNovaAberta}>
-              <DialogTrigger asChild>
-                <Button size="sm">
-                  <Plus className="mr-1 h-4 w-4" />
-                  Nova linha
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Nova linha SIP</DialogTitle>
-                  <DialogDescription>
-                    Dados do tronco fornecidos pela sua operadora.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="nome">Nome de identificação</Label>
-                    <Input
-                      id="nome"
-                      placeholder="Vendas SP"
-                      value={form.nome_identificacao}
-                      onChange={(e) => setForm({ ...form, nome_identificacao: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tel-assoc">Telefone associado (E.164)</Label>
-                    <Input
-                      id="tel-assoc"
-                      placeholder="+5511999998888"
-                      value={form.telefone_associado}
-                      onChange={(e) => setForm({ ...form, telefone_associado: e.target.value })}
-                      onBlur={() =>
-                        setForm((f) => ({
-                          ...f,
-                          telefone_associado: normalizePhone(f.telefone_associado) || f.telefone_associado,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="sip-host">Host SIP</Label>
-                    <Input
-                      id="sip-host"
-                      placeholder="sip.operadora.com.br"
-                      value={form.sip_host}
-                      onChange={(e) => setForm({ ...form, sip_host: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="sip-user">Usuário SIP</Label>
-                    <Input
-                      id="sip-user"
-                      value={form.sip_usuario}
-                      onChange={(e) => setForm({ ...form, sip_usuario: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="sip-pass">Senha SIP</Label>
-                    <Input
-                      id="sip-pass"
-                      type="password"
-                      value={form.sip_senha}
-                      onChange={(e) => setForm({ ...form, sip_senha: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button
-                    onClick={() =>
-                      criar.mutate({
-                        ...form,
-                        telefone_associado: normalizePhone(form.telefone_associado),
-                      })
-                    }
-                    disabled={!formValido || criar.isPending}
-                  >
-                    {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Cadastrar linha"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {linhasQuery.isLoading ? (
-              <Skeleton className="h-16 w-full" />
-            ) : erroLinhas ? (
-              <Alert variant="destructive">
-                <TriangleAlert className="h-4 w-4" />
-                <AlertDescription>{erroLinhas}</AlertDescription>
-              </Alert>
-            ) : linhas.length === 0 ? (
-              <Alert>
-                <TriangleAlert className="h-4 w-4" />
-                <AlertDescription>Nenhuma linha cadastrada ainda.</AlertDescription>
-              </Alert>
-            ) : (
-              <ul className="divide-y divide-border rounded-lg border border-border">
-                {linhas.map((linha) => (
-                  <li key={linha.id} className="flex items-center justify-between gap-3 p-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {linha.nome_identificacao}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {linha.telefone_associado}
-                      </p>
-                      {linha.livekit_trunk_id ? (
-                        <p className="truncate font-mono text-[11px] text-muted-foreground/80">
-                          {linha.livekit_trunk_id}
-                        </p>
-                      ) : null}
-
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Excluir ${linha.nome_identificacao}`}
-                      onClick={() => excluir.mutate(linha.id)}
-                      disabled={excluir.isPending}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
 
         <Card className="border-border bg-card/20 backdrop-blur-2xl">
           <CardHeader>
@@ -313,74 +118,135 @@ function LigacaoPage() {
               <PhoneOutgoing className="h-4 w-4 text-primary" />
               Fazer ligação
             </CardTitle>
-            <CardDescription>
-              Escolha a linha de origem e o número de destino. A chamada pode gerar custo na operadora.
-            </CardDescription>
+            <CardDescription>A chamada sai pelo número escolhido e pode gerar custo na operadora.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>Linha de origem</Label>
-              <Select value={linhaId} onValueChange={setLinhaId} disabled={linhas.length === 0}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione uma linha" />
-                </SelectTrigger>
-                <SelectContent>
-                  {linhas.map((linha) => (
-                    <SelectItem key={linha.id} value={linha.id}>
-                      {linha.nome_identificacao} — {linha.telefone_associado}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <CardContent>
+            {chamada ? (
+              <ChamadaPc token={chamada.token} serverUrl={chamada.serverUrl} numero={chamada.numero} onFim={desligar} />
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="destino">Número de destino</Label>
+                    <Input
+                      id="destino"
+                      inputMode="tel"
+                      placeholder="+5511999998888"
+                      value={destino}
+                      onChange={(e) => setDestino(e.target.value)}
+                      aria-describedby="destino-ajuda"
+                    />
+                    <p id="destino-ajuda" className={cn("text-xs", destino && !destinoValido ? "text-destructive" : "text-muted-foreground")}>
+                      Com código do país e DDD, por exemplo +5511999998888.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2" aria-label="Teclado numérico">
+                    {TECLAS.map((t) => (
+                      <Button key={t} type="button" variant="outline" onClick={() => setDestino((d) => d + t)}>
+                        {t}
+                      </Button>
+                    ))}
+                    <Button type="button" variant="outline" aria-label="Apagar último dígito" title="Apagar último dígito" onClick={() => setDestino((d) => d.slice(0, -1))}>
+                      <Delete className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="destino">Telefone de destino (E.164)</Label>
-              <Input
-                id="destino"
-                placeholder="+5511999998888"
-                value={destino}
-                onChange={(e) => setDestino(e.target.value)}
-                onBlur={() => {
-                  const n = normalizePhone(destino);
-                  if (n.length > 1) setDestino(n);
-                }}
-              />
-              {destino && !destinoValido && (
-                <p className="text-xs text-destructive">Use o formato E.164, ex: +5511999998888</p>
-              )}
-            </div>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="linha-origem">Número de origem</Label>
+                    <Select value={linhaId} onValueChange={setLinhaId} disabled={linhas.length === 0}>
+                      <SelectTrigger id="linha-origem">
+                        <SelectValue placeholder="Selecione um número" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {linhas.map((l) => (
+                          <SelectItem key={l.id} value={l.id}>
+                            {l.nome_identificacao} — {l.telefone_associado}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {erroLinhas ? (
+                      <p role="alert" className="text-xs text-destructive">{erroLinhas}</p>
+                    ) : !linhasQuery.isLoading && linhas.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Nenhum número cadastrado.{" "}
+                        <Link to="/configuracoes" hash="voz" className="font-medium text-primary underline-offset-4 hover:underline">
+                          Cadastrar em Configurações → Voz
+                        </Link>
+                      </p>
+                    ) : null}
+                  </div>
 
-            <div className="flex items-center justify-between gap-2">
-            <Button
-              size="lg"
-              className="min-w-0 flex-1"
-              onClick={() => ligar.mutate()}
-              disabled={!destinoValido || !linhaId || ligar.isPending}
-            >
-              {ligar.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Discando…
-                </>
-              ) : (
-                <>
-                  <PhoneCall className="mr-2 h-4 w-4" />
-                  Ligar agora
-                </>
-              )}
-            </Button>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-foreground">Quem conversa</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button type="button" variant={modo === "pc" ? "default" : "outline"} aria-pressed={modo === "pc"} onClick={() => setModo("pc")}>
+                        <Headset className="mr-2 h-4 w-4" />
+                        Eu, pelo computador
+                      </Button>
+                      <Button type="button" variant={modo === "ia" ? "default" : "outline"} aria-pressed={modo === "ia"} onClick={() => setModo("ia")}>
+                        <Bot className="mr-2 h-4 w-4" />
+                        Assistente virtual
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {modo === "pc"
+                        ? "Você fala e ouve pelo microfone e pelo alto-falante deste computador."
+                        : "O assistente escolhido faz a ligação e conversa no seu lugar."}
+                    </p>
+                  </fieldset>
 
-            </div>
+                  {modo === "ia" ? (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="assistente-ligacao">Assistente virtual</Label>
+                        <Select value={assistenteId} onValueChange={setAssistenteId} disabled={assistentes.length === 0}>
+                          <SelectTrigger id="assistente-ligacao">
+                            <SelectValue placeholder={assistentesQuery.isLoading ? "Carregando…" : "Escolha um assistente"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {assistentes.map((a) => (
+                              <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {!assistentesQuery.isLoading && assistentes.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            Nenhum assistente criado.{" "}
+                            <Link to="/assistentes" className="font-medium text-primary underline-offset-4 hover:underline">Criar assistente</Link>
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="funcionamento-ligacao">Prompt de funcionamento (opcional)</Label>
+                        <Textarea
+                          id="funcionamento-ligacao"
+                          rows={3}
+                          maxLength={4000}
+                          value={funcionamento}
+                          onChange={(e) => setFuncionamento(e.target.value)}
+                          placeholder="Contexto desta ligação: por que está ligando, o que confirmar e quando encerrar."
+                        />
+                      </div>
+                    </>
+                  ) : null}
 
-            {ligar.isSuccess && ligar.data.ok && (
-              <Alert className="border-primary/30 bg-primary/5">
-                <Check className="h-4 w-4 text-primary" />
-                <AlertDescription>
-                  {ligar.data.mensagem} Atenda seu telefone — a IA vai falar com você.
-                </AlertDescription>
-              </Alert>
+                  <Button size="lg" className="w-full" disabled={!podeLigar} onClick={() => (modo === "pc" ? ligarPc.mutate() : ligarIa.mutate())}>
+                    {pendente ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PhoneCall className="mr-2 h-4 w-4" />}
+                    {pendente ? "Discando…" : "Ligar agora"}
+                  </Button>
+                </div>
+              </div>
             )}
+
+            {aviso && !chamada ? (
+              <Alert className="mt-4 border-primary/30 bg-primary/5" role="status">
+                {/não|bloqueou|sem ser/i.test(aviso) ? <TriangleAlert className="h-4 w-4" /> : <Check className="h-4 w-4 text-primary" />}
+                <AlertDescription>{aviso}</AlertDescription>
+              </Alert>
+            ) : null}
           </CardContent>
         </Card>
       </div>
