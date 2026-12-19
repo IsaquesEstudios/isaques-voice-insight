@@ -1,4 +1,5 @@
 import { motivoFalhaWhatsapp } from "@/lib/whatsapp-erros";
+import { FiltrosConversas } from "@/components/whatsapp/criar-grupo-conversas";
 import { WhatsappNavegacao, RedesSociaisFaixa } from "@/components/whatsapp/whatsapp-navegacao";
 import { validarArquivoWhatsapp, motivoErroArquivoWhatsapp, mimeArquivoWhatsapp, type FiltroConversa } from "@/lib/whatsapp-conversa-regras";
 import { Button as ActionButton } from "@/design-system/the-cozy-codex-533835";
@@ -657,7 +658,7 @@ function WhatsappPage() {
     // Conferência frequente: não depende só do aviso instantâneo.
     refetchInterval: 5_000,
     refetchOnWindowFocus: true,
-    staleTime: 5_000,
+    staleTime: 0,
   });
 
   // Abrir a conversa zera as notificações na hora.
@@ -1181,14 +1182,7 @@ function WhatsappPage() {
         <div className="grid flex-1 gap-4 lg:grid-cols-[320px_1fr]">
           <Card className="border-border/60 bg-card/70">
             <CardContent className="flex h-[calc(100dvh-12.5rem)] min-h-[360px] flex-col gap-3 p-3">
-              <div className="whatsapp-filtros" role="group" aria-label="Filtro de conversas">
-                {(["todos", "ia", "pendente"] as const).map((filtro) => (
-                  <ActionButton key={filtro} size="sm" variant="outline"
-                    aria-pressed={filtroConversa === filtro} onClick={() => setFiltroConversa(filtro)}>
-                    {filtro === "todos" ? "Todos" : filtro === "ia" ? "IA" : "Responder"}
-                  </ActionButton>
-                ))}
-              </div>
+              <FiltrosConversas numeroId={numeroFiltro} numeroNome={numeroFiltro ? rotuloNumero(numeroFiltro) : "Selecione um número"} filtro={filtroConversa} mudar={setFiltroConversa} />
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -1224,7 +1218,9 @@ function WhatsappPage() {
                 </div>
               ) : null}
               <div className="min-h-0 flex-1">
-                {conversas.isLoading || (conversas.isFetching && !conversas.isFetchingNextPage && filtradas.length === 0) ? (
+                {conversas.isError ? (
+                  <p role="alert">Não foi possível carregar as conversas. <ActionButton variant="outline" size="sm" onClick={() => void conversas.refetch()}>Tentar novamente</ActionButton></p>
+                ) : conversas.isLoading || (conversas.isFetching && !conversas.isFetchingNextPage && filtradas.length === 0) ? (
                   <TresPontos />
                 ) : filtradas.length === 0 ? (
                   <p className="px-2 py-6 text-center text-sm text-muted-foreground">

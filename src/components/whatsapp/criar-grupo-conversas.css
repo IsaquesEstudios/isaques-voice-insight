@@ -1,0 +1,9 @@
+.grupo-conversas-form, .grupo-conversas-campo, .grupo-conversas-pessoas { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.grupo-conversas-form { gap: var(--space-4); }
+.grupo-conversas-form p { margin: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.grupo-conversas-form label { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.grupo-conversas-linha, .grupo-conversas-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.grupo-conversas-acoes { justify-content: flex-end; }
+.grupo-conversas-pessoas { max-height: calc(var(--control-lg) * 4); overflow-y: auto; }
+.grupo-conversas-dialog { max-height: calc(100vh - var(--space-8)); overflow-y: auto; }
+.grupo-conversas-icone { width: var(--space-4); height: var(--space-4); }

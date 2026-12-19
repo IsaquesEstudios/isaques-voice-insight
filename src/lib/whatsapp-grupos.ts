@@ -2,6 +2,27 @@
 
 export const LIMITES_GRUPO = { nome: 128, descricao: 2048, participantes: 8 } as const;
 
+export function telefoneConvite(valor: string): string {
+  const telefone = valor.replace(/\D/g, "");
+  if (!/^\d{8,15}$/.test(telefone)) throw new Error("Informe o número com código do país e DDD.");
+  return telefone;
+}
+
+export function pessoasDoGrupo(valores: string[]): string[] {
+  const pessoas = [...new Set(valores.map(telefoneConvite))];
+  if (pessoas.length > LIMITES_GRUPO.participantes) throw new Error("Selecione no máximo 8 pessoas.");
+  return pessoas;
+}
+
+export function conviteNaJanela(ultimaEntrada: string | null, agora = Date.now()): boolean {
+  const entrada = ultimaEntrada ? Date.parse(ultimaEntrada) : NaN;
+  return Number.isFinite(entrada) && entrada <= agora && agora - entrada < 24 * 60 * 60 * 1000;
+}
+
+export function linkConviteValido(link: unknown): link is string {
+  return typeof link === "string" && /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]+$/.test(link);
+}
+
 export const AVISO_ELEGIBILIDADE =
   "A Meta só libera grupos para números com Conta Comercial Oficial (selo verificado) que usam apenas a API oficial, sem o aplicativo WhatsApp Business no mesmo número.";
 

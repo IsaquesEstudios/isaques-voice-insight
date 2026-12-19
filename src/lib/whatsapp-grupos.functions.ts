@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
-import { explicarErroGrupo, LIMITES_GRUPO } from "@/lib/whatsapp-grupos";
+import { explicarErroGrupo, LIMITES_GRUPO, linkConviteValido, pessoasDoGrupo } from "@/lib/whatsapp-grupos";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const numero = z.string().regex(/^\d{5,30}$/, "Número inválido");
@@ -93,8 +93,21 @@ export const obterConviteGrupoWhatsapp = createServerFn({ method: "POST" })
     const r = await chamarMeta(context.userId, data.phoneNumberId, `${encodeURIComponent(data.grupoId)}/invite_link`);
     if (!r.ok) return r;
     const link = r.json["invite_link"];
-    if (typeof link !== "string" || !link.startsWith("https://")) {
+    if (!linkConviteValido(link)) {
       return { ok: false, erro: "A Meta ainda não gerou o convite deste grupo. Tente de novo em alguns segundos." };
     }
     return { ok: true, link };
+  });
+
+/** Convida somente os números escolhidos, sem inserir participantes à força. */
+export const enviarConvitesGrupoWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireAcesso])
+  .inputValidator((d) => z.object({
+    phoneNumberId: numero,
+    grupoId: grupo,
+    pessoas: z.array(z.string()).max(LIMITES_GRUPO.participantes).transform(pessoasDoGrupo),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { enviarConvites } = await import("./whatsapp-grupos.server");
+    return enviarConvites(context.userId, data);
   });
