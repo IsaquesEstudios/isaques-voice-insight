@@ -27,6 +27,8 @@ import {
   LayoutDashboard,
   Bot,
   Video,
+  PhoneCall,
+  Megaphone,
   Settings,
   Users,
   KeyRound,
@@ -145,6 +147,9 @@ const groups: NavGroup[] = [
     label: "Em breve",
     icon: Rocket,
     items: [
+      { title: "Ligação", url: "/ligacao", icon: PhoneCall },
+      { title: "Recepcionista IA", url: "/atendente-ia", icon: Bot },
+      { title: "Campanhas de ligação", url: "/campanhas", icon: Megaphone },
       { title: "Reunião em vídeo", url: "/reunioes", icon: Video },
       { title: "Comentários", url: "/instagram-comentarios", icon: MessageSquare },
       { title: "Anúncios Meta", url: "/meta-metricas", icon: Facebook, activePaths: ["/meta-metricas", "/meta-origem", "/meta-publicos", "/meta-campanhas"] },
