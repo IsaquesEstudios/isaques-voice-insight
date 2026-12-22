@@ -151,6 +151,18 @@ export async function processarRetornos() {
               .eq("referencia", referencia);
             continue;
           }
+          // A equipe pode ter assumido a conversa enquanto a IA preparava o retorno: não envia.
+          const { data: pausa } = await chatDb
+            .from("whatsapp_ai_conversation_controls")
+            .select("manual_takeover")
+            .eq("user_id", userId)
+            .eq("conversation_id", c.id)
+            .maybeSingle();
+          if (pausa?.manual_takeover) {
+            await chatDb.from("whatsapp_retornos").delete()
+              .eq("conversa_id", c.id).eq("horas", proxima).eq("referencia", referencia).eq("status", "enviando");
+            continue;
+          }
           const res = await fetch(`${GRAPH}/${num.phone_number_id}/messages`, {
             method: "POST",
             headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

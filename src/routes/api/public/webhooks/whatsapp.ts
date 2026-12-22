@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { deveRecuperar, podeReabrir, segundaFalha, erroBloqueante, TAG_RECUPERACAO } from "@/lib/recuperacao-regras";
-import { textoDaEntrada, iaDeveResponder, manualExpirado, celularPodePausar, type MensagemEntrada } from "@/lib/entrada-whatsapp";
+import { textoDaEntrada, iaDeveResponder, manualExpirado, pausaPeloCelular, type MensagemEntrada } from "@/lib/entrada-whatsapp";
 
 type WhatsappChange = {
   field?: string;
@@ -146,6 +146,7 @@ async function responderComIa(input: {
           .update({ manual_takeover: false, redirecionado_motivo: null })
           .eq("user_id", input.userId)
           .eq("conversation_id", input.conversationId);
+        await marcarSituacao(input.conversationId, "ativo");
       }
     }
     if (manual || !agent || !credential || !number) {
@@ -338,16 +339,18 @@ async function responderComIa(input: {
       if (r.error) console.warn("whatsapp ai tokens", r.error.message);
     }
     // Pausa feita enquanto a IA preparava a resposta: não envia.
-    const { data: pausaAgora } = await chatDb
-      .from("whatsapp_ai_conversation_controls")
-      .select("manual_takeover")
-      .eq("user_id", input.userId)
-      .eq("conversation_id", input.conversationId)
-      .maybeSingle<{ manual_takeover: boolean | null }>();
-    if (!manual && pausaAgora?.manual_takeover) {
+    const pausouAgora = async () => {
+      const { data } = await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .select("manual_takeover")
+        .eq("user_id", input.userId)
+        .eq("conversation_id", input.conversationId)
+        .maybeSingle<{ manual_takeover: boolean | null }>();
+      if (manual || !data?.manual_takeover) return false;
       await chatDb.from("whatsapp_ai_runs").update({ status: "skipped" }).eq("inbound_message_id", input.inboundMessageId);
-      return;
-    }
+      return true;
+    };
+    if (await pausouAgora()) return;
 
     const { lerMarcadores, pediuHumano } = await import("@/lib/marcadores-ia");
     const marc = lerMarcadores(respostaIa);
@@ -389,6 +392,8 @@ async function responderComIa(input: {
         ? `*${nomeAssinatura}*\n\n${reply}`
         : reply;
 
+    // Última conferência, no instante do envio: a equipe pode ter respondido pelo celular nesse meio tempo.
+    if (await pausouAgora()) return;
     const sendResponse = await fetch(`${GRAPH}/${input.phoneNumberId}/messages`, {
       method: "POST",
       headers: {
@@ -837,6 +842,24 @@ async function salvarMensagemCoexistencia(
     .maybeSingle();
   if (dup) return;
 
+  // A pausa vem antes de tudo: a IA pode estar a instantes de enviar a resposta dela.
+  if (pausarIa) {
+    const filtro = { user_id: numero.user_id, conversation_id: conversaId };
+    const { data: ctrl } = await chatDb
+      .from("whatsapp_ai_conversation_controls")
+      .select("conversation_id, manual_takeover, redirecionado_em, redirecionado_motivo")
+      .match(filtro)
+      .maybeSingle<{ conversation_id: string; manual_takeover: boolean | null; redirecionado_em: string | null; redirecionado_motivo: string | null }>();
+    const pausa = pausaPeloCelular(ctrl);
+    if (pausa && ctrl) {
+      const r = await chatDb.from("whatsapp_ai_conversation_controls").update(pausa).match(filtro);
+      if (r.error) await chatDb.from("whatsapp_ai_conversation_controls").update({ manual_takeover: true }).match(filtro);
+    } else if (pausa) {
+      const r = await chatDb.from("whatsapp_ai_conversation_controls").insert({ ...filtro, manual_takeover: true, redirecionado_motivo: "celular" });
+      if (r.error) await chatDb.from("whatsapp_ai_conversation_controls").insert({ ...filtro, manual_takeover: true });
+    }
+  }
+
   const base = {
     conversa_id: conversaId,
     user_id: numero.user_id,
@@ -866,45 +889,6 @@ async function salvarMensagemCoexistencia(
       .from("whatsapp_conversas")
       .update({ ultima_mensagem: texto, ultima_em: quando })
       .eq("id", conversaId);
-  }
-
-  if (pausarIa) {
-    const { data: ctrl } = await chatDb
-      .from("whatsapp_ai_conversation_controls")
-      .select("conversation_id, manual_takeover")
-      .eq("user_id", numero.user_id)
-      .eq("conversation_id", conversaId)
-      .maybeSingle<{ conversation_id: string; manual_takeover: boolean | null }>();
-    // IA já pausada (painel, transferência ou celular): mantém como está, sem transformar em pausa temporária.
-    if (ctrl && !celularPodePausar(ctrl)) return;
-    if (ctrl) {
-      await chatDb
-        .from("whatsapp_ai_conversation_controls")
-        .update({ manual_takeover: true })
-        .eq("user_id", numero.user_id)
-        .eq("conversation_id", conversaId);
-      // Só marca como "celular" quando não é um redirecionamento/conclusão da IA.
-      await chatDb
-        .from("whatsapp_ai_conversation_controls")
-        .update({ redirecionado_motivo: "celular" })
-        .eq("user_id", numero.user_id)
-        .eq("conversation_id", conversaId)
-        .is("redirecionado_em", null);
-    } else {
-      const r = await chatDb.from("whatsapp_ai_conversation_controls").insert({
-        user_id: numero.user_id,
-        conversation_id: conversaId,
-        manual_takeover: true,
-        redirecionado_motivo: "celular",
-      });
-      if (r.error) {
-        await chatDb.from("whatsapp_ai_conversation_controls").insert({
-          user_id: numero.user_id,
-          conversation_id: conversaId,
-          manual_takeover: true,
-        });
-      }
-    }
   }
 }
 
