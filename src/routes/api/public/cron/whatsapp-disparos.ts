@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Endereço chamado pelo agendamento (pg_cron) para enviar campanhas e lembretes vencidos.
+// Endereço chamado pelo agendamento (pg_cron) para enviar campanhas, lembretes e publicações na hora.
 async function executar(request: Request) {
   const segredo = process.env["DISPAROS_CRON_SECRET"];
   if (!segredo) return new Response("Agendamento não configurado.", { status: 500 });
@@ -12,6 +12,9 @@ async function executar(request: Request) {
 
   const { processarPendentes } = await import("@/lib/whatsapp-disparos.server");
   const { processarRetornos } = await import("@/lib/whatsapp-retorno.server");
+  // Publicações nas redes: começam primeiro, para sair no horário mesmo quando o resto da rodada demora.
+  const { avisarFalhas, rodadaPublicacoes } = await import("@/lib/publicacoes-fila.server");
+  const publicacoes = rodadaPublicacoes().catch(() => ({ publicacoes: 0 }));
   // Verificação de conversas sem resposta (a própria rodada limita a uma a cada 5 min).
   const recuperacao = await fetch(`${url.origin}/api/public/webhooks/whatsapp?recuperar=1`, {
     method: "POST",
@@ -25,9 +28,7 @@ async function executar(request: Request) {
   // Lembretes de reunião aos clientes.
   const { processarLembretesReuniao } = await import("@/lib/reunioes-lembretes.server");
   const lembretes = await processarLembretesReuniao().catch(() => ({ lembretesReuniao: 0 }));
-  // Publicações agendadas do Instagram que chegaram no horário.
-  const { processarPostagensInstagram } = await import("@/lib/instagram-publicacoes.server");
-  const postagens = await processarPostagensInstagram().catch(() => ({ postagensInstagram: 0 }));
+  const postagens = { ...(await publicacoes), avisosPublicacao: await avisarFalhas().catch(() => 0) };
   const resultado = { armazenamento, ...postagens, ...lembretes, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },

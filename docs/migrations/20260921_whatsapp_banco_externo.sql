@@ -238,13 +238,14 @@ begin
 end $$;
 
 -- 9) Agendamento interno dos disparos (uma vez só, vale para todas as contas)
+-- Use o valor de DISPAROS_CRON_SECRET somente ao executar; nunca o salve neste arquivo (o repositório é público).
 select cron.unschedule('omniasyn-disparos')
 where exists (select 1 from cron.job where jobname = 'omniasyn-disparos');
 
 select cron.schedule(
   'omniasyn-disparos',
   '* * * * *',
-  $$ select net.http_post(url := 'https://app.omniasyn.com/api/public/cron/whatsapp-disparos?secret=S2Ez7u2tUMd01EW6KkPRkErfzPd5Y7XPNg9JnJgt49xc7QDb') $$
+  $$ select net.http_post(url := 'https://app.omniasyn.com/api/public/cron/whatsapp-disparos?secret=COLE_AQUI_A_SENHA_DA_ROTINA') $$
 );
 
 -- 10) Tags de conversas e cache leve de imagens -------------------------

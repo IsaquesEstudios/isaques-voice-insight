@@ -6,9 +6,8 @@ import { toast } from "sonner";
 import { CalendarClock, Clapperboard, CircleDot, ImageIcon, Images, Instagram, Link2, Send, Trash2, Upload, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useInstagram, SeletorContaInstagram } from "@/lib/instagram-conexao";
-import { removerMidiaInstagram } from "@/lib/instagram.functions";
 import {
-  excluirPostagemInstagram, painelPostagensInstagram, prepararArquivoPostagem, repetirPostagemInstagram, salvarPostagemInstagram,
+  descartarArquivoPostagem, excluirPostagemInstagram, painelPostagensInstagram, prepararArquivoPostagem, repetirPostagemInstagram, salvarPostagemInstagram,
 } from "@/lib/instagram-publicacoes.functions";
 import {
   LIMITES_POSTAGEM as L, NOMES_TIPO, RECURSOS, contarLegenda, normalizarPostagem,
@@ -81,7 +80,7 @@ function PublicacoesPage() {
   const salvar = useServerFn(salvarPostagemInstagram);
   const excluir = useServerFn(excluirPostagemInstagram);
   const repetir = useServerFn(repetirPostagemInstagram);
-  const removerArquivo = useServerFn(removerMidiaInstagram);
+  const removerArquivo = useServerFn(descartarArquivoPostagem);
 
   const [tipo, setTipo] = useState<TipoPostagem>("FOTO");
   const [itens, setItens] = useState<Item[]>([]);

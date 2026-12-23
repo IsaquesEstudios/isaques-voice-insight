@@ -221,5 +221,14 @@
 
 ## Pausa da IA no WhatsApp
 - [x] IA pausada (equipe, botão, transferência, conclusão ou menu) só volta ao finalizar ou após 12h sem mensagens; mensagem de finalização devolve a conversa à IA.
-- [ ] Ativar docs/migrations/20261222_mensagem_finalizacao.sql no banco externo — depende do titular.
+- [x] Ativar docs/migrations/20261222_mensagem_finalizacao.sql no banco externo.
 - [ ] Publicar para a correção chegar aos clientes — depende do titular.
+
+## Publicações por rede e conta — servidor
+- [x] Um destino por conta (formato, legenda, horário, limite, falha e repetição próprios), fila revezada entre clientes e arquivos excluídos após o recebimento pela Meta; 29 testes sobre Postgres local com Meta simulada.
+- [x] Permissão de colaborador conferida no servidor e senha da rotina retirada do repositório.
+- [ ] Trocar a senha exposta da rotina (DISPAROS_CRON_SECRET e agendamento do banco) — depende do titular.
+- [x] Ativar docs/migrations/20261223_publicacoes_redes.sql no banco externo.
+- [ ] Testar uma publicação real no Instagram — depende do titular.
+- [ ] Tela com seções por conta, prévia, edição e calendário.
+- [ ] Publicar no Facebook e no TikTok — exige permissões das plataformas e envio próprio.
