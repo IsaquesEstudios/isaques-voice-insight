@@ -23,9 +23,10 @@ export function textoDaEntrada(m: MensagemEntrada): string | null {
   return null;
 }
 
-/** Tipos que a IA deve responder. */
+/** Tipos que a IA deve responder. Reação, mensagem apagada ou editada não são perguntas do cliente. */
+export const TIPOS_IA = ["text", "button", "interactive", "audio", "image", "sticker", "unsupported", "video", "document"];
 export function iaDeveResponder(tipo: string | undefined): boolean {
-  return ["text", "button", "interactive", "audio", "image", "sticker", "unsupported", "video", "document"].includes(tipo ?? "");
+  return TIPOS_IA.includes(tipo ?? "");
 }
 
 /** Regra única: com a IA pausada (equipe, botão, transferência ou conclusão), ela só volta após este tempo sem mensagens. */

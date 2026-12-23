@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { deveRecuperar, segundaFalha, erroBloqueante, TAG_RECUPERACAO } from "@/lib/recuperacao-regras";
-import { textoDaEntrada, iaDeveResponder, ehFinalizacao, SILENCIO_IA_MS, type MensagemEntrada } from "@/lib/entrada-whatsapp";
+import { textoDaEntrada, iaDeveResponder, TIPOS_IA, ehFinalizacao, SILENCIO_IA_MS, type MensagemEntrada } from "@/lib/entrada-whatsapp";
+import { conversaAtual } from "@/lib/historico-ia";
 import { carregarMensagemFinalizacao, devolverParaIa, pausarPelaEquipe, pausaVencida } from "@/lib/atendimento-humano.server";
 
 type WhatsappChange = {
@@ -34,6 +35,13 @@ type WhatsappChange = {
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 
+// Arquivos vão dentro do pedido ao Gemini: 14 MB somados viram cerca de 19 MB, abaixo do limite de 20 MB.
+const MIDIA_MAX_BYTES = 14 * 1024 * 1024;
+const MIDIAS_IA: Record<string, ["audio" | "image" | "video" | "pdf", string]> = {
+  audio: ["audio", "audio/ogg"], image: ["image", "image/jpeg"], sticker: ["image", "image/webp"], video: ["video", "video/mp4"], document: ["pdf", "application/pdf"],
+};
+const ehPdf = (mime?: string | null) => (mime ?? "").toLowerCase().startsWith("application/pdf");
+
 async function responderComIa(input: {
   userId: string;
   conversationId: string;
@@ -51,11 +59,20 @@ async function responderComIa(input: {
   // Agrupa rajadas: espera 8s e só responde se esta ainda for a última mensagem do cliente.
   // A resposta usa todo o histórico recente, incluindo todas as mensagens desde a última da IA.
   if (!input.semEspera) await new Promise((resolve) => setTimeout(resolve, 10_000));
+  // Uma resposta por vez: se a anterior desta conversa ainda está saindo, espera (até 40s) para considerar o que ela disse.
+  for (let i = 0; i < 20; i++) {
+    const { data: outra } = await chatDb.from("whatsapp_ai_runs").select("inbound_message_id")
+      .eq("conversation_id", input.conversationId).eq("status", "processing").neq("inbound_message_id", input.inboundMessageId)
+      .gte("created_at", new Date(Date.now() - 2 * 60_000).toISOString()).limit(1).maybeSingle();
+    if (!outra) break;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
   const { data: ultima } = await chatDb
     .from("whatsapp_mensagens")
     .select("wa_message_id")
     .eq("conversa_id", input.conversationId)
     .eq("direcao", "entrada")
+    .in("tipo", TIPOS_IA)
     .order("criado_em", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -176,58 +193,45 @@ async function responderComIa(input: {
       media_id?: string | null;
       media_mime?: string | null;
       criado_em?: string | null;
-      media?: { kind: "audio" | "image"; mimeType: string; data: string };
+      media?: { kind: "audio" | "image" | "video" | "pdf"; mimeType: string; data: string };
+      naoLido?: boolean;
     };
-    const todas = [...((history ?? []) as Hist[])].reverse();
+    const todas = [...((history ?? []) as Hist[])].reverse()
+      .filter((m) => m.direcao !== "entrada" || !m.tipo || iaDeveResponder(m.tipo));
     const finalizacao = await carregarMensagemFinalizacao(chatDb, input.userId, input.agentId);
-    // Conversa nova: depois da mensagem de finalização ou de 24h sem mensagens.
-    let inicio = 0;
-    for (let i = 1; i < todas.length; i++) {
-      const ant = Date.parse(todas[i - 1].criado_em ?? "");
-      const atual = Date.parse(todas[i].criado_em ?? "");
-      if (!Number.isNaN(ant) && !Number.isNaN(atual) && atual - ant > 24 * 60 * 60 * 1000) inicio = i;
-      if (todas[i - 1].direcao !== "entrada" && (/atendimento encerrado/i.test(todas[i - 1].texto ?? "") || ehFinalizacao(todas[i - 1].texto, finalizacao))) inicio = i;
-    }
-    // Também descarta o que tiver mais de 24h em relação à mensagem atual.
-    const ultimaMs = Date.parse(todas[todas.length - 1]?.criado_em ?? "");
-    if (!Number.isNaN(ultimaMs)) {
-      while (inicio < todas.length - 1) {
-        const t = Date.parse(todas[inicio].criado_em ?? "");
-        if (Number.isNaN(t) || ultimaMs - t <= 24 * 60 * 60 * 1000) break;
-        inicio += 1;
-      }
-    }
-    const ordered = todas.slice(inicio);
+    const ordered = conversaAtual(todas, finalizacao);
     const jaCumprimentou = ordered.some((m) => m.direcao !== "entrada");
 
-    // Áudios e imagens recebidos desde a última resposta: baixa da Meta e envia ao Gemini.
+    // Áudios, imagens, vídeos e PDFs recebidos desde a última resposta: baixa da Meta e envia ao Gemini.
     let lastOut = -1;
     ordered.forEach((m, i) => {
       if (m.direcao !== "entrada") lastOut = i;
     });
+    // O último PDF segue junto depois de respondido: o cliente costuma perguntar mais sobre ele.
+    const ultimoPdf = ordered.map((m) => m.direcao === "entrada" && m.tipo === "document" && ehPdf(m.media_mime)).lastIndexOf(true);
     let midias = 0;
-    for (let i = lastOut + 1; i < ordered.length && midias < 6; i++) {
-      const m = ordered[i];
-      if ((m.tipo !== "audio" && m.tipo !== "image" && m.tipo !== "sticker") || !m.media_id) continue;
+    let bytesLivres = MIDIA_MAX_BYTES;
+    for (const [i, m] of ordered.entries()) {
+      if ((i <= lastOut && i !== ultimoPdf) || !["audio", "image", "sticker", "video", "document"].includes(m.tipo ?? "")) continue;
+      m.naoLido = true;
+      if (!m.media_id || midias >= 6 || (m.tipo === "document" && !ehPdf(m.media_mime))) continue;
       try {
         const metaRes = await fetch(`${GRAPH}/${m.media_id}`, {
           headers: { Authorization: `Bearer ${account.access_token}` },
         });
-        const meta = (await metaRes.json().catch(() => ({}))) as { url?: string; mime_type?: string };
-        if (!metaRes.ok || !meta.url) continue;
+        const meta = (await metaRes.json().catch(() => ({}))) as { url?: string; mime_type?: string; file_size?: number | string };
+        if (!metaRes.ok || !meta.url || Number(meta.file_size ?? 0) > bytesLivres) continue;
         const fileRes = await fetch(meta.url, {
           headers: { Authorization: `Bearer ${account.access_token}` },
         });
         if (!fileRes.ok) continue;
         const buf = new Uint8Array(await fileRes.arrayBuffer());
-        if (buf.byteLength > 15 * 1024 * 1024) continue;
-        const fallback = m.tipo === "audio" ? "audio/ogg" : m.tipo === "sticker" ? "image/webp" : "image/jpeg";
+        if (buf.byteLength > bytesLivres) continue;
+        const [kind, fallback] = MIDIAS_IA[m.tipo ?? ""] ?? MIDIAS_IA.image;
         const mime = (meta.mime_type ?? m.media_mime ?? fallback).split(";")[0].trim();
-        m.media = {
-          kind: m.tipo === "audio" ? "audio" : "image",
-          mimeType: mime,
-          data: Buffer.from(buf).toString("base64"),
-        };
+        m.media = { kind, mimeType: mime, data: Buffer.from(buf).toString("base64") };
+        m.naoLido = false;
+        bytesLivres -= buf.byteLength;
         midias++;
       } catch (e) {
         console.error("whatsapp ai media", e instanceof Error ? e.message : e);
@@ -412,6 +416,7 @@ async function responderComIa(input: {
         .select("wa_message_id, criado_em")
         .eq("conversa_id", input.conversationId)
         .eq("direcao", "entrada")
+        .in("tipo", TIPOS_IA)
         .order("criado_em", { ascending: false })
         .limit(1)
         .maybeSingle<{ wa_message_id: string | null; criado_em: string }>();
@@ -603,13 +608,15 @@ async function rodadaRecuperacao(): Promise<Record<string, unknown>> {
     const alvos: Parameters<typeof responderComIa>[0][] = [];
     for (const conv of (conversas ?? []) as { id: string; user_id: string; phone_number_id: string; contato_wa_id: string; contato_nome: string | null }[]) {
       if (alvos.length >= 10) break;
-      const { data: ultima } = await chatDb
+      const { data: recentes } = await chatDb
         .from("whatsapp_mensagens")
         .select("wa_message_id, direcao, tipo, criado_em")
         .eq("conversa_id", conv.id)
         .order("criado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle<{ wa_message_id: string | null; direcao: string; tipo: string | null; criado_em: string }>();
+        .limit(10);
+      // Reação ou mensagem apagada depois da pergunta não a esconde.
+      const ultima = ((recentes ?? []) as { wa_message_id: string | null; direcao: string; tipo: string | null; criado_em: string }[])
+        .find((m) => m.direcao !== "entrada" || iaDeveResponder(m.tipo ?? undefined));
       if (!ultima?.wa_message_id || ultima.direcao !== "entrada" || !iaDeveResponder(ultima.tipo ?? undefined)) continue;
 
       const [numeroRes, chaveRes, runRes, ctrlRes, fluxoRes] = await Promise.all([

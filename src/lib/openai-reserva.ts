@@ -10,6 +10,9 @@ export type MensagemOpenAi =
 export const AUDIO_NAO_OUVIDO =
   "[O cliente enviou um áudio que não pôde ser ouvido. Peça, com gentileza, que ele escreva a mensagem.]";
 
+export const ARQUIVO_NAO_LIDO =
+  "[O arquivo enviado pelo cliente não pôde ser aberto. Não invente o conteúdo: peça, com gentileza, que ele escreva a informação.]";
+
 /** Identifica cada áudio pela posição, para casar com a transcrição feita à parte. */
 export const chaveAudio = (mensagem: number, parte: number) => `${mensagem}:${parte}`;
 
@@ -37,6 +40,7 @@ export function paraMensagensOpenAi(
       if (parte.inline_data) {
         const { mime_type: mime, data } = parte.inline_data;
         if (mime.startsWith("image/")) partes.push({ type: "image_url", image_url: { url: `data:${mime};base64,${data}` } });
+        else if (!mime.startsWith("audio/")) partes.push({ type: "text", text: ARQUIVO_NAO_LIDO });
         else {
           const transcricao = transcricoes[chaveAudio(i, j)]?.trim();
           partes.push({ type: "text", text: transcricao ? `Transcrição do áudio do cliente: ${transcricao}` : AUDIO_NAO_OUVIDO });

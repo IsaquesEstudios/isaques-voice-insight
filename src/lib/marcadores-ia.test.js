@@ -35,3 +35,12 @@ it("frases comuns com 'pessoa' não pedem atendente", () => {
   expect(pediuHumano("Tem plano para uma pessoa?")).toBe(false);
   expect(pediuHumano("Quero falar com uma pessoa")).toBe(true);
 });
+
+describe("pedido de humano em frases reais", () => {
+  for (const t of ["não quero robô, quero falar com um atendente", "Não quero falar com robô, me passa um humano", "quero um atendente", "queria atendimento humano",
+    "me transfere para uma atendente", "posso falar com o corretor?", "chama alguém de verdade", "consigo falar com uma consultora?"])
+    it(`transfere: ${t}`, () => expect(pediuHumano(t)).toBe(true));
+  for (const t of ["qual o horário de atendimento para pessoa idosa?", "atendimento é para pessoa física?", "vou falar com o corretor do meu banco e te aviso",
+    "quero conversar sobre plano para pessoa jurídica", "quero um atendente virtual para minha loja", "não preciso de atendente", "não quero mais falar com atendente"])
+    it(`não transfere: ${t}`, () => expect(pediuHumano(t)).toBe(false));
+});

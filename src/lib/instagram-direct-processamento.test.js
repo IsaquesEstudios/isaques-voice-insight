@@ -1,5 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
-let manual, falhaIa, falhaMeta, resposta, statuses, enviados, caminhos, historico;
+let jaCumprimentou, anterior, manual, falhaIa, falhaMeta, resposta, statuses, enviados, caminhos, historico;
 const conta = { user_id: "owner", ig_id: "ig", page_id: "page", token_ciphertext: "encrypted", ia_automatica: true, ia_agent_id: "agent" };
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (table) => {
   let update;
@@ -14,7 +14,7 @@ mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (
   return q;
 } } }));
 mock.module("@/lib/whatsapp-ai.server", () => ({ decryptApiKey: async () => "secret-not-logged", generateGeminiReply: async (input) => {
-  historico = input.history;
+  historico = input.history; jaCumprimentou = input.jaCumprimentou;
   if (falhaIa) throw new Error("secret-provider-response");
   return resposta;
 } }));
@@ -22,7 +22,7 @@ class ErroMetaDirect extends Error { constructor(status) { super("safe"); this.s
 mock.module("./instagram-direct.server", () => ({ ErroMetaDirect, graphDirect: async (path, _token, body) => {
   caminhos.push(path);
   if (body) { if (falhaMeta) throw new ErroMetaDirect("failed_permission"); enviados.push(body); return { message_id: "reply" }; }
-  const messages = { data: [{ id: "old", from: { id: "client" }, message: "Anterior", created_time: new Date(Date.now() - 60000).toISOString() }] };
+  const messages = { data: [...(anterior ? [anterior] : []), { id: "old", from: { id: "client" }, message: "Anterior", created_time: new Date(Date.now() - 60000).toISOString() }] };
   if (path.includes("/conversations?")) return { data: [
     { id: "wrong", participants: { data: [{ id: "other" }] }, messages: { data: [] } },
     { id: "correct", participants: { data: [{ id: "client" }] }, messages },
@@ -30,7 +30,7 @@ mock.module("./instagram-direct.server", () => ({ ErroMetaDirect, graphDirect: a
   return { messages };
 } }));
 const { processarEventosDirect } = await import("./instagram-direct-ai.server");
-beforeEach(() => { manual = false; falhaIa = false; falhaMeta = false; resposta = "Olá!"; statuses = []; enviados = []; caminhos = []; historico = []; });
+beforeEach(() => { anterior = null; manual = false; falhaIa = false; falhaMeta = false; resposta = "Olá!"; statuses = []; enviados = []; caminhos = []; historico = []; });
 const entradas = () => [{ id: "ig", messaging: [{ sender: { id: "client" }, recipient: { id: "ig" }, timestamp: Date.now() - 1000, message: { mid: "new", text: "Oi" } }] }];
 
 test("responde ao contato certo sem filtro user_id inválido e sem descartar evento ainda ausente na Graph", async () => {
@@ -70,4 +70,13 @@ test("transferência para atendente fica registrada para o aviso do painel", asy
   await processarEventosDirect(entradas());
   expect(enviados).toEqual([{ recipient: { id: "client" }, messaging_type: "RESPONSE", message: { text: "Vou te transferir para um atendente, só um momento." } }]);
   expect(statuses).toEqual(["transferred"]);
+});
+test("conversa em andamento não é tratada como atendimento novo", async () => {
+  await processarEventosDirect(entradas());
+  expect(jaCumprimentou).toBe(false);
+  const saida = (ms) => ({ id: "ia", from: { id: "page" }, message: "Olá! Como posso ajudar?", created_time: new Date(Date.now() - ms).toISOString() });
+  anterior = saida(30_000);
+  await processarEventosDirect(entradas());
+  expect(jaCumprimentou).toBe(true);
+  expect(historico.map((m) => m.direcao)).toEqual(["entrada", "saida", "entrada"]);
 });

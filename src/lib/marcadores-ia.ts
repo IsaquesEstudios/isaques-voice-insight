@@ -11,12 +11,18 @@ export function lerMarcadores(texto: string): { redirecionar: string | null; con
   return { redirecionar, concluido, limpo };
 }
 
-const PEDIDO_HUMANO =
-  /\b(falar|conversar|atendimento|passa|passar|chama|chamar|transfer\w*)\b[^.!?\n]{0,30}\b(humano|human[ao]|pessoa|atendente|consultor[a]?|algu[eé]m de verdade|gente de verdade|corretor[a]?)\b/i;
+const ALVO = "(?:human[ao]|pessoa(?!\\s+(?:f[ií]sica|jur[ií]dica|idosa))|atendente|consultora?|algu[eé]m de verdade|gente de verdade|corretora?)(?![\\p{L}\\p{N}])(?!\\s+(?:virtual|autom[aá]tic[ao]|de ia))";
+// "Vou falar com o corretor" e "conversar com meu consultor" falam de outra pessoa, não pedem transferência.
+const PEDIDO_HUMANO = new RegExp(
+  `(?<!(?:vou|vamos|irei|fui|estou|t[oô]|depois de)\\s+)(?<![\\p{L}\\p{N}])(?:falar|conversar|passa|passar|chama|chamar|transfer\\p{L}*)(?![\\p{L}\\p{N}])(?![^.!?\\n]{0,30}\\s(?:meu|minha|sobre)\\s)[^.!?\\n]{0,30}(?<![\\p{L}\\p{N}])${ALVO}`, "iu");
+const QUER_HUMANO = new RegExp(`(?<![\\p{L}\\p{N}])(?:quero|queria|prefiro)\\s+(?:uma?\\s+)?(?:atendente|human[ao])(?![\\p{L}\\p{N}])(?!\\s+(?:virtual|autom[aá]tic[ao]|de ia|para|pra|n[oa])(?![\\p{L}\\p{N}]))`, "iu");
+const ATENDIMENTO_HUMANO = /(?<![\p{L}\p{N}])atendimento\s+(?:humano|(?:com|por)\s+(?:uma?\s+)?(?:atendente|human[ao]|pessoa))(?![\p{L}\p{N}])/iu;
+const NEGACAO = /(?<![\p{L}\p{N}])n[aã]o\s+(?:quero|queria|preciso|precisa|gostaria)(?![\p{L}\p{N}])/iu;
 
 export function pediuHumano(mensagem: string): boolean {
   const m = mensagem.normalize("NFC").trim();
-  if (!m) return false;
-  if (/^\s*(atendente|humano|pessoa)\s*[!.?]*$/i.test(m)) return true;
-  return PEDIDO_HUMANO.test(m) && !/\b(n[aã]o)\s+(quero|preciso)\b/i.test(m);
+  if (/^(atendente|humano|pessoa)\s*[!.?]*$/i.test(m)) return true;
+  // Por trecho: em "não quero robô, quero um atendente", a negação vale só para o robô.
+  return m.split(/[,;.!?\n]|\smas\s/i).some((trecho) =>
+    !NEGACAO.test(trecho) && [PEDIDO_HUMANO, QUER_HUMANO, ATENDIMENTO_HUMANO].some((r) => r.test(trecho)));
 }

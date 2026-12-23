@@ -40,7 +40,7 @@ const chatDb = { from: (nome) => {
     eq: (c, v) => filtro((l) => l[c] === v), neq: (c, v) => filtro((l) => l[c] !== v), match: (o) => filtro((l) => Object.entries(o).every(([c, v]) => l[c] === v)),
     gt: (c, v) => filtro((l) => t(l[c]) > t(v)), lt: (c, v) => filtro((l) => t(l[c]) < t(v)), gte: (c, v) => filtro((l) => t(l[c]) >= t(v)), lte: (c, v) => filtro((l) => t(l[c]) <= t(v)),
     in: (c, v) => filtro((l) => v.includes(l[c])), contains: () => filtro(() => false), is: (c, v) => filtro((l) => (l[c] ?? null) === v),
-    maybeSingle: um, single: um, then: (ok, erro) => Promise.resolve().then(executar).then(ok, erro),
+    maybeSingle: um, single: um, then: (ok, erro) => Promise.resolve().then(executar).then((r) => ({ ...r, data: r.data?.map((l) => ({ ...l })) ?? null })).then(ok, erro),
   };
   return q;
 } };
@@ -57,13 +57,17 @@ mock.module("@/lib/assinatura-mensagem.server", () => ({ assinaturaDoRemetente: 
 const H = 3_600_000;
 const FINAL = "Atendimento finalizado! Obrigado pelo contato com a gente.";
 const original = { fetch: globalThis.fetch, setTimeout: globalThis.setTimeout, env: { ...process.env } };
-let enviadas, POST, enviarPainel, chave;
+let enviadas, POST, enviarPainel, chave, pedidos, aoGerar, midiaFalha;
 
 beforeAll(async () => {
   process.env.META_APP_SECRET = "segredo-teste"; process.env.DISPAROS_CRON_SECRET = "cron-teste"; process.env.WHATSAPP_AI_ENCRYPTION_KEY = "chave-teste";
   delete process.env.STRIPE_SECRET_KEY;
-  globalThis.setTimeout = (f, _ms, ...a) => original.setTimeout(f, 0, ...a);
+  // Esperas viram zero; a de "uma resposta por vez" (2s) vira 10ms para a outra ter tempo de terminar.
+  globalThis.setTimeout = (f, ms, ...a) => original.setTimeout(f, ms === 2_000 ? 10 : 0, ...a);
   globalThis.fetch = async (url, init) => {
+    if (String(url).includes("generativelanguage")) { pedidos.push(JSON.parse(init.body)); await aoGerar?.(); }
+    if (String(url) === "https://graph.facebook.com/arquivo") return new Response("conteudo");
+    if (!init?.body && String(url).includes("/midia-")) return midiaFalha ? Response.json({}, { status: 400 }) : Response.json({ url: "https://graph.facebook.com/arquivo", mime_type: String(url).endsWith("pdf") ? "application/pdf" : "video/mp4", file_size: 8 });
     if (String(url).includes("generativelanguage")) return Response.json({ candidates: [{ content: { parts: [{ text: "Resposta da IA" }] }, finishReason: "STOP" }] });
     if (!String(url).startsWith("https://graph.facebook.com/")) throw new Error(`Chamada externa inesperada: ${url}`);
     const corpo = JSON.parse(init.body);
@@ -78,7 +82,7 @@ beforeAll(async () => {
 afterAll(() => { globalThis.fetch = original.fetch; globalThis.setTimeout = original.setTimeout; process.env = original.env; });
 
 beforeEach(() => {
-  enviadas = []; semColuna = false;
+  enviadas = []; pedidos = []; aoGerar = null; midiaFalha = false; semColuna = false;
   tabelas = {
     assinaturas: [{ user_id: "dono", status: "active", environment: "sandbox", current_period_end: null, stripe_subscription_id: "cortesia_dono" }, { user_id: "dono", status: "active", environment: "live", current_period_end: null, stripe_subscription_id: "cortesia_dono" }],
     whatsapp_numeros: [{ phone_number_id: "num", user_id: "dono", waba_id: "conta", whatsapp_ai_agent_id: "ag" }],
@@ -250,5 +254,75 @@ describe("equipe e IA na mesma conversa", () => {
     expect(controle().manual_takeover).toBe(true);
     await celular("✅ Atendimento encerrado.");
     expect(controle().manual_takeover).toBe(false);
+  });
+});
+
+describe("o que a IA recebe e quando responde", () => {
+  const evento = (type, extra = {}, h = 0) => ({ id: `cli-${++seq}`, from: "5511", type, timestamp: ts(h), ...extra });
+  const enviar = (...messages) => webhook("messages", { messages });
+  const textos = (p) => p.contents.flatMap((c) => c.parts.map((x) => x.text ?? "")).join("\n");
+  const arquivos = (p) => p.contents.flatMap((c) => c.parts.filter((x) => x.inline_data).map((x) => x.inline_data.mime_type));
+
+  for (const tipo of ["reaction", "revoke", "edit"]) {
+    test(`${tipo} logo depois da pergunta não cala a IA nem entra na conversa`, async () => {
+      await enviar(evento("text", { text: { body: "Qual o preço?" } }, 1 / 3600), evento(tipo));
+      expect(enviadas).toEqual(["Resposta da IA"]);
+      expect(textos(pedidos[0])).toContain("Qual o preço?");
+      expect(textos(pedidos[0])).not.toContain(`[${tipo}]`);
+    });
+  }
+
+  test("verificação automática acha a pergunta escondida por uma reação", async () => {
+    antiga("entrada", 0.2, "Qual o preço?"); antiga("entrada", 0.15, "[reaction]");
+    tabelas.whatsapp_mensagens.at(-1).tipo = "reaction";
+    tabelas.whatsapp_conversas[0].ultima_em = ha(0.15);
+    await rodada();
+    expect(enviadas).toEqual(["Resposta da IA"]);
+  });
+
+  test("reação depois da resposta não gera outra resposta", async () => {
+    antiga("entrada", 0.2); antiga("saida", 0.18); antiga("entrada", 0.15, "[reaction]");
+    tabelas.whatsapp_mensagens.at(-1).tipo = "reaction";
+    tabelas.whatsapp_conversas[0].ultima_em = ha(0.15);
+    await rodada();
+    expect(enviadas).toEqual([]);
+  });
+
+  test("a IA sabe a data e a hora", async () => {
+    await cliente("Estão abertos agora?");
+    expect(textos(pedidos[0])).toMatch(/Data e hora atuais: .+\d{2}\/\d{2}\/\d{4}.+\d{2}:\d{2}.+Brasília/);
+  });
+
+  test("PDF e vídeo chegam à IA, e o PDF continua disponível na pergunta seguinte", async () => {
+    await enviar(evento("document", { document: { id: "midia-pdf", mime_type: "application/pdf", filename: "contrato.pdf" } }, 2 / 3600), evento("video", { video: { id: "midia-video", mime_type: "video/mp4" } }));
+    expect(arquivos(pedidos[0])).toEqual(["application/pdf", "video/mp4"]);
+    await new Promise((r) => original.setTimeout(r, 1100));
+    await cliente("E qual é a multa?");
+    expect(arquivos(pedidos.at(-1))).toEqual(["application/pdf"]);
+  });
+
+  test("arquivo que não abre: a IA é avisada para não inventar", async () => {
+    midiaFalha = true;
+    await enviar(evento("document", { document: { id: "midia-pdf", mime_type: "application/pdf", filename: "contrato.pdf" } }));
+    await enviar(evento("document", { document: { id: "midia-doc", mime_type: "application/msword", filename: "proposta.doc" } }, -1 / 3600));
+    expect(arquivos(pedidos[0])).toEqual([]);
+    expect(textos(pedidos[0])).toContain("não pôde ser aberto");
+    expect(textos(pedidos.at(-1))).toContain("proposta.doc");
+    expect(enviadas).toHaveLength(2);
+  });
+
+  test("mensagem nova durante a resposta espera a anterior e já a considera", async () => {
+    let segunda;
+    aoGerar = async () => {
+      aoGerar = null;
+      segunda = cliente("E o prazo?", -2 / 3600);
+      await new Promise((r) => original.setTimeout(r, 60));
+      expect(pedidos).toHaveLength(1);
+    };
+    await cliente("Qual o preço?");
+    await segunda;
+    expect(pedidos).toHaveLength(2);
+    expect(enviadas).toHaveLength(2);
+    expect(pedidos[1].contents.some((c) => c.role === "model")).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { automacaoLiberada } from "@/lib/acesso.server";
 import { decryptApiKey, generateGeminiReply } from "@/lib/whatsapp-ai.server";
 import { carregarTemperatura } from "./assistente-config.server";
+import { conversaAtual } from "./historico-ia";
 import { lerMarcadores, pediuHumano } from "@/lib/marcadores-ia";
 import { decidirReuniao, expedienteTexto } from "@/lib/agenda-ia";
 import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, respostaResultado, reunioesMarcadasDoCliente, salvarProposta } from "@/lib/agenda-ia.server";
@@ -83,10 +84,11 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           const livresReuniao = cfgReuniao.ativo ? await horariosLivresAgenda(userId, cfgReuniao).catch(() => []) : [];
           const marcadasCliente = cfgReuniao.ativo ? await reunioesMarcadasDoCliente({ userId, canal: "Instagram", contatoId: igsid,
             textosCliente: historico.filter((m) => m.from?.id === igsid).map((m) => m.message ?? "") }).catch(() => []) : [];
+          const atendimento = conversaAtual(historico.map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: (m.id === entrada.mid ? entrada.texto : descreverMensagemGraph(m)) || null, criado_em: m.created_time })));
           etapa = "failed_ai";
           const raw = await generateGeminiReply({ ...(cfgReuniao.ativo ? { agenda: { livres: livresReuniao, proposta: propostaReuniao?.inicio ?? null, reunioes: marcadasCliente, expediente: expedienteTexto(cfgReuniao) } } : {}), apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)), reservaApiKey: await chaveReservaOpenAi(chatDb, userId),
             agent: { ...agente.data, temperatura: await carregarTemperatura(chatDb, userId, agentId) } as Parameters<typeof generateGeminiReply>[0]["agent"],
-            history: historico.slice(-20).map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: (m.id === entrada.mid ? entrada.texto : descreverMensagemGraph(m)) || null })) });
+            history: atendimento.slice(-20).map(({ direcao, texto }) => ({ direcao, texto })), jaCumprimentou: atendimento.some((m) => m.direcao === "saida") });
           const marc = lerMarcadores(raw);
           const transferir = Boolean(marc.redirecionar || pediuHumano(entrada.texto));
           // Revalida depois da geração: o atendente pode ter assumido ou desligado a IA neste intervalo.

@@ -69,3 +69,18 @@ test("ChatGPT compatível recebe temperatura 0,9 sem quebrar GPT-5", async () =>
   expect(openai[0].corpo).not.toHaveProperty("temperature");
   expect(openai.at(-1).corpo.temperature).toBe(0.9);
 });
+
+test("instrução longa vai direto na resposta, sem criar cache pago no Google", async () => {
+  const chamadas = simular({ gemini: () => json(200, { name: "cachedContents/x", candidates: [{ content: { parts: [{ text: "ok" }] } }] }) });
+  await generateGeminiReply({ apiKey: "longa", agent: { ...agente, knowledge: "x".repeat(20_000) }, history: historico });
+  expect(chamadas).toHaveLength(1);
+  expect(chamadas[0].corpo.system_instruction.parts[0].text).toContain("x".repeat(20_000));
+});
+
+test("PDF na IA reserva vira aviso de arquivo não aberto, não de áudio", async () => {
+  const chamadas = simular({ gemini: () => json(400, { error: { message: "API key not valid" } }) });
+  await generateGeminiReply({ apiKey: "g", reservaApiKey: "o", agent: agente, history: [{ direcao: "entrada", texto: "📎 a.pdf", tipo: "document", media: { kind: "pdf", mimeType: "application/pdf", data: "eA==" } }] });
+  const textos = JSON.stringify(chamadas.at(-1).corpo.messages);
+  expect(textos).toContain("não pôde ser aberto");
+  expect(textos).not.toContain("áudio que não pôde");
+});
