@@ -265,7 +265,7 @@ export async function processarFluxoWhatsapp(input: {
     .select("id")
     .single();
   if (execErr || !exec) return false;
-  // IA pausada continua pausada: só volta ao finalizar o atendimento ou no novo ciclo de 24h.
+  // IA pausada continua pausada: só volta ao finalizar o atendimento ou após 12h sem mensagens.
   const { data: pausa } = await db
     .from("whatsapp_ai_conversation_controls")
     .select("manual_takeover")

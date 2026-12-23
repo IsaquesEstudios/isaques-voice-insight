@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { controlePainel } from "@/lib/entrada-whatsapp";
+import { controlePainel, FINALIZACAO_MIN, normalizarFinalizacao } from "@/lib/entrada-whatsapp";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
@@ -18,6 +18,10 @@ const agentSchema = z.object({
   restrictions: z.string().trim().max(3000).optional().default(""),
   knowledge: z.string().trim().max(60000),
   temperatura: z.number().min(0).max(1).default(TEMPERATURA_PADRAO),
+  /** Ausente = não alterar (ex.: edição pelo MCP). */
+  mensagemFinalizacao: z.string().trim().max(1000)
+    .refine((v) => !v || normalizarFinalizacao(v).length >= FINALIZACAO_MIN, "Escreva uma mensagem de finalização mais completa, com pelo menos 15 letras, para não ser confundida com uma resposta comum.")
+    .optional(),
   captureFields: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   autoAtender: z.boolean().default(true),
   assinarNome: z.boolean().default(false),
@@ -101,12 +105,14 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
     const ass = await chatDb.from("whatsapp_ai_agents").select("id, assuntos").eq("user_id", context.userId);
     const reu = await chatDb.from("whatsapp_ai_agents").select("id, reunioes").eq("user_id", context.userId);
     const temp = await chatDb.from("whatsapp_ai_agents").select("id, temperatura").eq("user_id", context.userId);
+    const fin = await chatDb.from("whatsapp_ai_agents").select("id, mensagem_finalizacao").eq("user_id", context.userId);
+    const mapaF = new Map(((fin.error ? [] : fin.data) as { id: string; mensagem_finalizacao: string | null }[]).map((r) => [r.id, r.mensagem_finalizacao ?? ""]));
     const mapaT = new Map(((temp.error ? [] : temp.data) as { id: string; temperatura: unknown }[]).map((r) => [r.id, normalizarTemperatura(r.temperatura)]));
     const mapaR = new Map(((reu.error ? [] : reu.data) as { id: string; reunioes: unknown }[]).map((r) => [r.id, r.reunioes ?? null]));
     const mapaA = new Map(((ass.error ? [] : ass.data) as { id: string; assuntos: unknown }[]).map((r) => [r.id, r.assuntos ?? []]));
     const mapaN = new Map(((notif.error ? [] : notif.data) as { id: string }[]).map((r) => [r.id, r]));
     const mapa = new Map(((retorno.error ? [] : retorno.data) as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
-    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null, temperatura: mapaT.get(a.id) ?? TEMPERATURA_PADRAO })) as unknown as typeof data;
+    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null, temperatura: mapaT.get(a.id) ?? TEMPERATURA_PADRAO, mensagem_finalizacao: mapaF.get(a.id) ?? "" })) as unknown as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
@@ -119,6 +125,10 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
     const temp = await chatDb.from("whatsapp_ai_agents").select("temperatura").eq("user_id", context.userId).limit(1);
     if (temp.error && !/temperatura/.test(temp.error.message ?? "")) throw new Error("Não foi possível verificar a temperatura da IA. Tente novamente.");
     if (temp.error && data.temperatura !== TEMPERATURA_PADRAO) throw new Error("O ajuste de temperatura ainda precisa ser ativado no banco externo. Suas alterações não foram salvas.");
+    const fin = data.mensagemFinalizacao === undefined ? null
+      : await chatDb.from("whatsapp_ai_agents").select("mensagem_finalizacao").eq("user_id", context.userId).limit(1);
+    if (fin?.error && !/mensagem_finalizacao/.test(fin.error.message ?? "")) throw new Error("Não foi possível verificar a mensagem de finalização. Tente novamente.");
+    if (fin?.error && data.mensagemFinalizacao) throw new Error("A mensagem de finalização ainda precisa ser ativada no banco externo (docs/migrations/20261222_mensagem_finalizacao.sql). Suas alterações não foram salvas.");
     const legado = await chatDb.from("whatsapp_ai_agents").select("assuntos").eq("user_id", context.userId).limit(1);
     if (legado.error && !/assuntos/i.test(legado.error.message ?? "")) throw new Error("Não foi possível verificar as instruções do assistente. Tente novamente.");
     const record = {
@@ -134,6 +144,7 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
       restrictions: data.restrictions,
       knowledge,
       ...(!temp.error ? { temperatura: data.temperatura } : {}),
+      ...(fin && !fin.error ? { mensagem_finalizacao: data.mensagemFinalizacao } : {}),
       ...(!legado.error ? { assuntos: [] } : {}),
       capture_fields: data.captureFields,
       auto_atender: data.autoAtender,
@@ -336,7 +347,7 @@ export const setWhatsappConversationTakeover = createServerFn({ method: "POST" }
     const { error } = await chatDb.from("whatsapp_ai_conversation_controls").upsert({
       user_id: context.userId,
       conversation_id: data.conversationId,
-      // Sem isto, uma marca antiga de "celular" fazia a pausa do painel expirar e a IA voltava a responder.
+      // O botão encerra transferência ou pausa anterior; desligada, a IA volta após 12h sem mensagens.
       ...controlePainel(data.manual),
     });
     if (error) throw new Error(`Não foi possível alterar o atendimento: ${error.message}`);
@@ -395,7 +406,9 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
         area = AREA_LABEL[agente.area] ?? agente.area;
       }
     }
-    const texto = `✅ Atendimento encerrado.\nVocê foi atendido(a) por ${atendente} — ${area}.\nObrigado pelo contato! Se precisar de algo, é só enviar uma nova mensagem.`;
+    const { carregarMensagemFinalizacao } = await import("./atendimento-humano.server");
+    const configurada = await carregarMensagemFinalizacao(chatDb, context.userId, numero.whatsapp_ai_agent_id);
+    const texto = configurada || `✅ Atendimento encerrado.\nVocê foi atendido(a) por ${atendente} — ${area}.\nObrigado pelo contato! Se precisar de algo, é só enviar uma nova mensagem.`;
 
     const { data: conta } = await chatDb
       .from("whatsapp_accounts")
@@ -429,55 +442,11 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
     });
     await chatDb.from("whatsapp_conversas").update({ ultima_mensagem: texto, ultima_em: agora }).eq("id", conversa.id);
     // Próximo contato do cliente volta a ser atendido pela IA (ou pelo fluxo, que recomeça).
-    let pediuAvaliacao = false;
-    try {
-      const { encerrarFluxoWhatsapp } = await import("@/lib/whatsapp-fluxos.server");
-      pediuAvaliacao = await encerrarFluxoWhatsapp({
-        userId: context.userId,
-        conversaId: conversa.id,
-        phoneNumberId: conversa.phone_number_id,
-        contatoWaId: conversa.contato_wa_id,
-        token: conta.access_token,
-      });
-    } catch (e) {
-      console.error("encerrar fluxo", e instanceof Error ? e.message : e);
-    }
-    let autoAtender = true;
-    if (numero.whatsapp_ai_agent_id) {
-      const { data: ag, error: agErr } = await chatDb
-        .from("whatsapp_ai_agents")
-        .select("auto_atender")
-        .eq("id", numero.whatsapp_ai_agent_id)
-        .maybeSingle<{ auto_atender: boolean | null }>();
-      if (!agErr) autoAtender = ag?.auto_atender !== false;
-    }
-    // Novo ciclo começa do zero: sem transferência pendente e sem dados do atendimento anterior.
-    const { error: ctrlErr } = await chatDb.from("whatsapp_ai_conversation_controls").upsert({
-      user_id: context.userId,
-      conversation_id: conversa.id,
-      manual_takeover: !autoAtender,
-      atendente_membro_id: null,
-      redirecionado_em: null,
-      redirecionado_motivo: null,
+    const { devolverParaIa } = await import("./atendimento-humano.server");
+    await devolverParaIa(chatDb, {
+      userId: context.userId, conversaId: conversa.id, phoneNumberId: conversa.phone_number_id,
+      contatoWaId: conversa.contato_wa_id, agentId: numero.whatsapp_ai_agent_id, token: conta.access_token,
     });
-    if (ctrlErr) {
-      await chatDb.from("whatsapp_ai_conversation_controls").upsert({
-        user_id: context.userId,
-        conversation_id: conversa.id,
-        manual_takeover: !autoAtender,
-      });
-    }
-    await chatDb
-      .from("whatsapp_conversas")
-      .update({ dados_capturados: {} })
-      .eq("id", conversa.id)
-      .then(({ error }) => error && console.error("limpar dados capturados", error.message));
-    void pediuAvaliacao;
-    // O filtro Responder precisa distinguir encerramento de uma pausa manual da IA.
-    await chatDb.from("whatsapp_conversas")
-      .update({ status_atendimento: "encerrado", status_atendimento_em: agora })
-      .eq("id", conversa.id).eq("user_id", context.userId)
-      .then(({ error }) => error && error.code !== "42703" && error.code !== "PGRST204" && console.error("encerrar situacao", error.message));
     return { ok: true as const };
   });
 

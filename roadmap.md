@@ -220,5 +220,6 @@
 - [ ] Atribuição de anúncios às conversas, criação/sincronização de públicos e gestão de orçamento — não implementadas nesta preparação; não gravar como funções disponíveis.
 
 ## Pausa da IA no WhatsApp
-- [x] IA pausada só volta ao finalizar o atendimento ou após 24h (painel, celular e menus automáticos).
+- [x] IA pausada (equipe, botão, transferência, conclusão ou menu) só volta ao finalizar ou após 12h sem mensagens; mensagem de finalização devolve a conversa à IA.
+- [ ] Ativar docs/migrations/20261222_mensagem_finalizacao.sql no banco externo — depende do titular.
 - [ ] Publicar para a correção chegar aos clientes — depende do titular.

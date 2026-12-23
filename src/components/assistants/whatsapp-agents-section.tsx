@@ -56,6 +56,7 @@ const emptyForm: FormState = {
   notificarEmails: [],
   reunioes: REUNIAO_PADRAO,
   temperatura: TEMPERATURA_PADRAO,
+  mensagemFinalizacao: "",
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -84,6 +85,7 @@ function agentToForm(agent: Agent): FormState {
     notificarEmails: (agent as { notificar_emails?: string[] | null }).notificar_emails ?? [],
     reunioes: normalizarReuniao((agent as { reunioes?: unknown }).reunioes),
     temperatura: normalizarTemperatura((agent as { temperatura?: unknown }).temperatura),
+    mensagemFinalizacao: (agent as { mensagem_finalizacao?: string | null }).mensagem_finalizacao ?? "",
   };
 }
 
@@ -117,6 +119,7 @@ function useSalvarAssistente(aoSalvar: () => void) {
           reunioes: value.reunioes,
           assuntos: [],
           temperatura: value.temperatura,
+          mensagem_finalizacao: value.mensagemFinalizacao.trim(),
         };
         queryClient.setQueryData<Agent[]>(["whatsapp-ai-agents"], (lista) =>
           lista?.map((agente) => (agente.id === value.id ? ({ ...agente, ...salvo } as Agent) : agente)),

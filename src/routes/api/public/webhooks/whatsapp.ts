@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
-import { deveRecuperar, podeReabrir, segundaFalha, erroBloqueante, TAG_RECUPERACAO } from "@/lib/recuperacao-regras";
-import { textoDaEntrada, iaDeveResponder, manualExpirado, pausaPeloCelular, type MensagemEntrada } from "@/lib/entrada-whatsapp";
+import { deveRecuperar, segundaFalha, erroBloqueante, TAG_RECUPERACAO } from "@/lib/recuperacao-regras";
+import { textoDaEntrada, iaDeveResponder, ehFinalizacao, SILENCIO_IA_MS, type MensagemEntrada } from "@/lib/entrada-whatsapp";
+import { carregarMensagemFinalizacao, devolverParaIa, pausarPelaEquipe, pausaVencida } from "@/lib/atendimento-humano.server";
 
 type WhatsappChange = {
   field?: string;
@@ -104,50 +105,20 @@ async function responderComIa(input: {
     // Falha de leitura no banco nunca vira "ignorada": vai para nova tentativa.
     const erroLeitura = controlRes.error ?? agentRes.error ?? credentialRes.error ?? numberRes.error;
     if (erroLeitura) throw new Error(`Leitura temporária falhou: ${erroLeitura.message}`);
-    const control = controlRes.data as { manual_takeover?: boolean; redirecionado_em?: string | null; redirecionado_motivo?: string | null } | null;
+    const control = controlRes.data as { manual_takeover?: boolean; updated_at?: string | null } | null;
     const agent = agentRes.data;
     const credential = credentialRes.data;
     const number = numberRes.data;
     let manual = Boolean(control?.manual_takeover);
-    // Finalizado reabre em 6h; transferido para a equipe, só 24h depois e sem mensagem da equipe nesse tempo.
-    if (manual && control?.redirecionado_em) {
-      const { data: saida } = await chatDb
-        .from("whatsapp_mensagens")
-        .select("criado_em")
-        .eq("conversa_id", input.conversationId)
-        .eq("direcao", "saida")
-        .order("criado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle<{ criado_em: string }>();
-      if (podeReabrir(control.redirecionado_em, saida?.criado_em, Date.now(), control.redirecionado_motivo)) {
-        manual = false;
-        await chatDb
-          .from("whatsapp_ai_conversation_controls")
-          .update({ manual_takeover: false, redirecionado_em: null, redirecionado_motivo: null })
-          .eq("user_id", input.userId)
-          .eq("conversation_id", input.conversationId);
-        await marcarSituacao(input.conversationId, "ativo");
-      }
-    }
-    // Pausa vinda do celular: a IA só volta 24h depois da última resposta da equipe (qualquer saída, pois a IA não envia enquanto pausada).
-    if (manual && !control?.redirecionado_em && control?.redirecionado_motivo === "celular") {
-      const { data: humana } = await chatDb
-        .from("whatsapp_mensagens")
-        .select("criado_em")
-        .eq("conversa_id", input.conversationId)
-        .eq("direcao", "saida")
-        .order("criado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle<{ criado_em: string }>();
-      if (manualExpirado(humana?.criado_em, Date.now())) {
-        manual = false;
-        await chatDb
-          .from("whatsapp_ai_conversation_controls")
-          .update({ manual_takeover: false, redirecionado_motivo: null })
-          .eq("user_id", input.userId)
-          .eq("conversation_id", input.conversationId);
-        await marcarSituacao(input.conversationId, "ativo");
-      }
+    // Pausada por qualquer motivo (equipe, botão, transferência ou conclusão): só volta depois de 12h sem mensagens.
+    if (manual && await pausaVencida(chatDb, { conversaId: input.conversationId, agentId: input.agentId, pausadaEm: control?.updated_at, agora: Date.now() })) {
+      manual = false;
+      await chatDb
+        .from("whatsapp_ai_conversation_controls")
+        .update({ manual_takeover: false, redirecionado_em: null, redirecionado_motivo: null })
+        .eq("user_id", input.userId)
+        .eq("conversation_id", input.conversationId);
+      await marcarSituacao(input.conversationId, "ativo");
     }
     if (manual || !agent || !credential || !number) {
       await chatDb
@@ -208,13 +179,14 @@ async function responderComIa(input: {
       media?: { kind: "audio" | "image"; mimeType: string; data: string };
     };
     const todas = [...((history ?? []) as Hist[])].reverse();
-    // Conversa nova: depois de "Atendimento encerrado" ou de 24h sem mensagens.
+    const finalizacao = await carregarMensagemFinalizacao(chatDb, input.userId, input.agentId);
+    // Conversa nova: depois da mensagem de finalização ou de 24h sem mensagens.
     let inicio = 0;
     for (let i = 1; i < todas.length; i++) {
       const ant = Date.parse(todas[i - 1].criado_em ?? "");
       const atual = Date.parse(todas[i].criado_em ?? "");
       if (!Number.isNaN(ant) && !Number.isNaN(atual) && atual - ant > 24 * 60 * 60 * 1000) inicio = i;
-      if (todas[i - 1].direcao !== "entrada" && /atendimento encerrado/i.test(todas[i - 1].texto ?? "")) inicio = i;
+      if (todas[i - 1].direcao !== "entrada" && (/atendimento encerrado/i.test(todas[i - 1].texto ?? "") || ehFinalizacao(todas[i - 1].texto, finalizacao))) inicio = i;
     }
     // Também descarta o que tiver mais de 24h em relação à mensagem atual.
     const ultimaMs = Date.parse(todas[todas.length - 1]?.criado_em ?? "");
@@ -640,17 +612,16 @@ async function rodadaRecuperacao(): Promise<Record<string, unknown>> {
         .maybeSingle<{ wa_message_id: string | null; direcao: string; tipo: string | null; criado_em: string }>();
       if (!ultima?.wa_message_id || ultima.direcao !== "entrada" || !iaDeveResponder(ultima.tipo ?? undefined)) continue;
 
-      const [numeroRes, chaveRes, runRes, ctrlRes, fluxoRes, humanaRes] = await Promise.all([
+      const [numeroRes, chaveRes, runRes, ctrlRes, fluxoRes] = await Promise.all([
         chatDb.from("whatsapp_numeros").select("whatsapp_ai_agent_id").eq("phone_number_id", conv.phone_number_id).eq("user_id", conv.user_id).maybeSingle<{ whatsapp_ai_agent_id: string | null }>(),
         chatDb.from("whatsapp_ai_credentials").select("user_id").eq("user_id", conv.user_id).maybeSingle(),
         chatDb.from("whatsapp_ai_runs").select("status, updated_at, error_message").eq("inbound_message_id", ultima.wa_message_id).maybeSingle<{ status: string; updated_at: string | null; error_message: string | null }>(),
         chatDb.from("whatsapp_ai_conversation_controls").select("*").eq("user_id", conv.user_id).eq("conversation_id", conv.id).maybeSingle(),
         chatDb.from("whatsapp_fluxo_execucoes").select("status, ultimo_wa_message_id").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(1).maybeSingle<{ status: string; ultimo_wa_message_id: string | null }>(),
-        chatDb.from("whatsapp_mensagens").select("criado_em").eq("conversa_id", conv.id).eq("direcao", "saida").order("criado_em", { ascending: false }).limit(1).maybeSingle<{ criado_em: string }>(),
       ]);
       // Qualquer leitura com erro: na dúvida, não responde nesta rodada.
       if (numeroRes.error || chaveRes.error || runRes.error || ctrlRes.error) continue;
-      const ctrl = ctrlRes.data as { manual_takeover?: boolean; redirecionado_em?: string | null; redirecionado_motivo?: string | null } | null;
+      const ctrl = ctrlRes.data as { manual_takeover?: boolean; updated_at?: string | null } | null;
       const fluxo = fluxoRes.error ? null : fluxoRes.data;
       const fluxoAtivo = Boolean(
         fluxo && (fluxo.ultimo_wa_message_id === ultima.wa_message_id || !["finalizado", "encerrado"].includes(fluxo.status)),
@@ -662,8 +633,9 @@ async function rodadaRecuperacao(): Promise<Record<string, unknown>> {
         entradaEm: ultima.criado_em,
         tipo: ultima.tipo,
         run,
-        controle: ctrl ? { manual: ctrl.manual_takeover, redirecionadoEm: ctrl.redirecionado_em ?? null, motivo: ctrl.redirecionado_motivo ?? null } : null,
-        ultimaHumanaEm: humanaRes.data?.criado_em ?? null,
+        controle: ctrl ? { manual: ctrl.manual_takeover } : null,
+        silencioCumprido: Boolean(ctrl?.manual_takeover)
+          && await pausaVencida(chatDb, { conversaId: conv.id, agentId, pausadaEm: ctrl?.updated_at, agora }),
         fluxoAtivo,
         temAgente: Boolean(agentId),
         temChave: Boolean(chaveRes.data),
@@ -792,9 +764,9 @@ async function salvarMensagemCoexistencia(
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const { data: numero } = await chatDb
     .from("whatsapp_numeros")
-    .select("user_id")
+    .select("user_id, waba_id, whatsapp_ai_agent_id")
     .eq("phone_number_id", phoneNumberId)
-    .maybeSingle<{ user_id: string }>();
+    .maybeSingle<{ user_id: string; waba_id: string; whatsapp_ai_agent_id: string | null }>();
   if (!numero) return;
 
   const midia = m.image ?? m.audio ?? m.video ?? m.document ?? m.sticker;
@@ -843,20 +815,23 @@ async function salvarMensagemCoexistencia(
   if (dup) return;
 
   // A pausa vem antes de tudo: a IA pode estar a instantes de enviar a resposta dela.
+  let finalizou = false;
   if (pausarIa) {
-    const filtro = { user_id: numero.user_id, conversation_id: conversaId };
-    const { data: ctrl } = await chatDb
-      .from("whatsapp_ai_conversation_controls")
-      .select("conversation_id, manual_takeover, redirecionado_em, redirecionado_motivo")
-      .match(filtro)
-      .maybeSingle<{ conversation_id: string; manual_takeover: boolean | null; redirecionado_em: string | null; redirecionado_motivo: string | null }>();
-    const pausa = pausaPeloCelular(ctrl);
-    if (pausa && ctrl) {
-      const r = await chatDb.from("whatsapp_ai_conversation_controls").update(pausa).match(filtro);
-      if (r.error) await chatDb.from("whatsapp_ai_conversation_controls").update({ manual_takeover: true }).match(filtro);
-    } else if (pausa) {
-      const r = await chatDb.from("whatsapp_ai_conversation_controls").insert({ ...filtro, manual_takeover: true, redirecionado_motivo: "celular" });
-      if (r.error) await chatDb.from("whatsapp_ai_conversation_controls").insert({ ...filtro, manual_takeover: true });
+    const configurada = await carregarMensagemFinalizacao(chatDb, numero.user_id, numero.whatsapp_ai_agent_id);
+    // Avisos do celular podem chegar atrasados ou fora de ordem: vale a mensagem mais recente.
+    const { data: posterior } = await chatDb
+      .from("whatsapp_mensagens")
+      .select("texto")
+      .eq("conversa_id", conversaId)
+      .eq("direcao", "saida")
+      .gt("criado_em", quando)
+      .order("criado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ texto: string | null }>();
+    const finalizacao = m.type === "text" && ehFinalizacao(texto, configurada);
+    finalizou = finalizacao && !posterior;
+    if (!finalizacao && !(posterior && ehFinalizacao(posterior.texto, configurada))) {
+      await pausarPelaEquipe(chatDb, numero.user_id, conversaId);
     }
   }
 
@@ -890,9 +865,19 @@ async function salvarMensagemCoexistencia(
       .update({ ultima_mensagem: texto, ultima_em: quando })
       .eq("id", conversaId);
   }
+
+  // A equipe finalizou pelo celular: a conversa volta para a IA, como no botão Finalizar.
+  if (finalizou) {
+    const { data: conta } = await chatDb.from("whatsapp_accounts").select("access_token")
+      .eq("user_id", numero.user_id).eq("waba_id", numero.waba_id).maybeSingle<{ access_token: string | null }>();
+    await devolverParaIa(chatDb, {
+      userId: numero.user_id, conversaId, phoneNumberId, contatoWaId: waId,
+      agentId: numero.whatsapp_ai_agent_id, token: conta?.access_token ?? null,
+    });
+  }
 }
 
-/** Novo ciclo (24h sem mensagens) devolve a conversa ao padrão do assistente. */
+/** Novo ciclo (12h sem mensagens com a IA pausada; 24h nos demais casos) devolve a conversa ao padrão do assistente. */
 async function aplicarCicloIa(input: { userId: string; conversaId: string; agentId: string; quando: string }) {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const [{ data: anterior }, { data: ctrl }, agenteRes] = await Promise.all([
@@ -906,10 +891,10 @@ async function aplicarCicloIa(input: { userId: string; conversaId: string; agent
       .maybeSingle<{ criado_em: string }>(),
     chatDb
       .from("whatsapp_ai_conversation_controls")
-      .select("conversation_id")
+      .select("conversation_id, manual_takeover, updated_at")
       .eq("user_id", input.userId)
       .eq("conversation_id", input.conversaId)
-      .maybeSingle(),
+      .maybeSingle<{ conversation_id: string; manual_takeover: boolean | null; updated_at: string | null }>(),
     chatDb
       .from("whatsapp_ai_agents")
       .select("auto_atender")
@@ -917,9 +902,10 @@ async function aplicarCicloIa(input: { userId: string; conversaId: string; agent
       .maybeSingle<{ auto_atender: boolean | null }>(),
   ]);
   const autoAtender = agenteRes.error ? true : agenteRes.data?.auto_atender !== false;
-  const novoCiclo =
-    !anterior?.criado_em ||
-    Date.parse(input.quando) - Date.parse(anterior.criado_em) > 24 * 60 * 60 * 1000;
+  // Conta da última mensagem ou da última mudança no controle: uma pausa recém-feita não é desfeita.
+  const desde = Math.max(Date.parse(anterior?.criado_em ?? "") || 0, Date.parse(ctrl?.updated_at ?? "") || 0);
+  const espera = ctrl?.manual_takeover && autoAtender ? SILENCIO_IA_MS : 24 * 60 * 60 * 1000;
+  const novoCiclo = Date.parse(input.quando) - desde >= espera;
   if (!novoCiclo && ctrl) return;
   if (!novoCiclo && !ctrl && autoAtender) return;
   const registro = {
@@ -927,12 +913,14 @@ async function aplicarCicloIa(input: { userId: string; conversaId: string; agent
     conversation_id: input.conversaId,
     manual_takeover: !autoAtender,
     atendente_membro_id: null,
+    // IA de volta: marca antiga faria a conversa parecer transferida.
+    ...(autoAtender ? { redirecionado_em: null, redirecionado_motivo: null } : {}),
   };
   const { error } = await chatDb.from("whatsapp_ai_conversation_controls").upsert(registro);
   if (error) {
-    const { atendente_membro_id: _m, ...semMembro } = registro;
-    void _m;
-    await chatDb.from("whatsapp_ai_conversation_controls").upsert(semMembro);
+    await chatDb.from("whatsapp_ai_conversation_controls").upsert({
+      user_id: registro.user_id, conversation_id: registro.conversation_id, manual_takeover: registro.manual_takeover,
+    });
   }
 }
 

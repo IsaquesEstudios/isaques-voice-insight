@@ -11,6 +11,7 @@ mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
 
 let linha;
 let semTemperatura;
+let semFinalizacao;
 let falhaGravacao;
 let gravacoes;
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: () => {
@@ -22,6 +23,7 @@ mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (
     then: (resolve, reject) => Promise.resolve().then(() => {
       expect(filtros.user_id).toBe("owner-test");
       if (campos.includes("temperatura") && semTemperatura) return { data: null, error: { message: "column temperatura does not exist" } };
+      if (campos.includes("mensagem_finalizacao") && semFinalizacao) return { data: null, error: { message: "column mensagem_finalizacao does not exist" } };
       if (alteracoes) {
         expect(filtros.id).toBe(linha.id);
         if (falhaGravacao) return { data: null, error: { message: "save failed" } };
@@ -40,7 +42,7 @@ const entrada = { id: "00000000-0000-4000-8000-000000000001", name: "Ana", area:
 
 beforeEach(() => {
   linha = { id: entrada.id, user_id: "owner-test", knowledge: "Prompt antigo", assuntos: entrada.assuntos, quando_redirecionar: entrada.quandoRedirecionar };
-  semTemperatura = false; falhaGravacao = false; gravacoes = 0;
+  semTemperatura = false; semFinalizacao = false; falhaGravacao = false; gravacoes = 0;
 });
 
 test("salva prompt reunido e temperatura 0,2 juntos e lê novamente sem assuntos separados", async () => {
@@ -82,4 +84,25 @@ test("rejeita temperaturas fora de zero a um antes de gravar", () => {
   expect(() => saveWhatsappAiAgent({ data: { ...entrada, temperatura: -0.1 } })).toThrow();
   expect(() => saveWhatsappAiAgent({ data: { ...entrada, temperatura: 1.1 } })).toThrow();
   expect(gravacoes).toBe(0);
+});
+
+test("mensagem de finalização é salva, lida e preservada quando não informada", async () => {
+  await saveWhatsappAiAgent({ data: { ...entrada, mensagemFinalizacao: "Atendimento finalizado, obrigado!" } });
+  await saveWhatsappAiAgent({ data: entrada });
+  const [salvo] = await listWhatsappAiAgents();
+  expect(salvo.mensagem_finalizacao).toBe("Atendimento finalizado, obrigado!");
+});
+
+test("mensagem de finalização curta demais é recusada", () => {
+  expect(() => saveWhatsappAiAgent({ data: { ...entrada, mensagemFinalizacao: "Obrigado" } })).toThrow();
+  expect(gravacoes).toBe(0);
+});
+
+test("sem a coluna da mensagem de finalização, avisa em vez de fingir que salvou", async () => {
+  semFinalizacao = true;
+  await expect(saveWhatsappAiAgent({ data: { ...entrada, mensagemFinalizacao: "Atendimento finalizado, obrigado!" } })).rejects.toThrow("ainda precisa ser ativada");
+  expect(gravacoes).toBe(0);
+  await saveWhatsappAiAgent({ data: { ...entrada, mensagemFinalizacao: "" } });
+  expect(gravacoes).toBe(1);
+  expect(linha).not.toHaveProperty("mensagem_finalizacao");
 });

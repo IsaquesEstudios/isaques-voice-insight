@@ -1066,7 +1066,7 @@ function WhatsappPage() {
                         <AlertDialogHeader>
                           <AlertDialogTitle>Encerrar este atendimento?</AlertDialogTitle>
                           <AlertDialogDescription>
-                            O cliente receberá uma mensagem informando que o atendimento foi encerrado, com o nome do atendente e a área. Se ele escrever de novo, a IA volta a atender.
+                            O cliente receberá a mensagem de finalização configurada no assistente ou, se não houver, um aviso de encerramento com o nome do atendente e a área. Se ele escrever de novo, a IA volta a atender.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
@@ -1083,7 +1083,7 @@ function WhatsappPage() {
                         title={
                           conversaSelecionada?.manual_takeover
                             ? "Clique para ativar a IA"
-                            : "Clique para desativar a IA"
+                            : "Clique para desativar a IA (ela volta após 12h sem mensagens)"
                         }
                         aria-label={
                           conversaSelecionada?.manual_takeover ? "Ativar IA" : "Desativar IA"

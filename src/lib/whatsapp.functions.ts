@@ -1004,27 +1004,6 @@ function tabelaAusente(error: { code?: string; message?: string }) {
   );
 }
 
-// Ao responder pelo painel, assumimos a conversa apenas quando o usuário ainda
-// não escolheu explicitamente quem atende. Se ele reativou a IA, a escolha dele
-// é preservada e a IA continua respondendo.
-async function marcarAtendimentoManual(userId: string, conversaId: string) {
-  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-  const { data: existente } = await chatDb
-    .from("whatsapp_ai_conversation_controls")
-    .select("conversation_id")
-    .eq("user_id", userId)
-    .eq("conversation_id", conversaId)
-    .maybeSingle();
-  if (existente) return;
-  await chatDb.from("whatsapp_ai_conversation_controls").insert({
-    user_id: userId,
-    conversation_id: conversaId,
-    manual_takeover: true,
-  });
-}
-
-
-
 // Colunas de mídia são opcionais: o painel continua funcionando sem elas.
 function colunaAusente(error: { code?: string; message?: string }) {
   return (
@@ -1330,7 +1309,7 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
 
     const { data: numero } = await supabaseAdmin
       .from("whatsapp_numeros")
-      .select("waba_id")
+      .select("waba_id, whatsapp_ai_agent_id")
       .eq("phone_number_id", conversa.phone_number_id)
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -1375,6 +1354,13 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
       );
     }
 
+    // Responder pelo painel também é atendimento humano: pausa a IA; a mensagem de finalização a devolve.
+    const { carregarMensagemFinalizacao, devolverParaIa, pausarPelaEquipe } = await import("./atendimento-humano.server");
+    const { ehFinalizacao } = await import("./entrada-whatsapp");
+    const agentId = (numero.whatsapp_ai_agent_id as string | null) ?? null;
+    const finalizou = ehFinalizacao(data.texto, await carregarMensagemFinalizacao(chatDb, context.userId, agentId));
+    if (!finalizou) await pausarPelaEquipe(chatDb, context.userId, conversa.id);
+
     await chatDb.from("whatsapp_mensagens").insert({
       conversa_id: conversa.id,
       user_id: context.userId,
@@ -1392,10 +1378,12 @@ export const enviarMensagemWhatsapp = createServerFn({ method: "POST" })
       .eq("id", conversa.id)
       .lte("ultima_em", data.enviadoEm);
 
-    await marcarAtendimentoManual(context.userId, conversa.id);
-
-
-
+    if (finalizou) {
+      await devolverParaIa(chatDb, {
+        userId: context.userId, conversaId: conversa.id, phoneNumberId: conversa.phone_number_id,
+        contatoWaId: conversa.contato_wa_id, agentId, token: conta.access_token,
+      });
+    }
 
     return { ok: true };
   });
@@ -1519,6 +1507,9 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
       throw new Error(envioJson.error?.code ? `O arquivo foi ${motivoFalhaWhatsapp(`failed:${envioJson.error.code}`)}.` : `A Meta recusou o envio do arquivo${codigo}. Tente novamente.`);
     }
 
+    const { pausarPelaEquipe } = await import("./atendimento-humano.server");
+    await pausarPelaEquipe(chatDb, context.userId, conversa.id);
+
     const resumo =
       legenda ??
       (data.tipo === "image" ? "📷 Foto" : data.tipo === "audio" ? "🎤 Áudio" : `📎 ${data.nomeArquivo}`);
@@ -1549,9 +1540,6 @@ export const enviarMidiaWhatsapp = createServerFn({ method: "POST" })
       .from("whatsapp_conversas")
       .update({ ultima_mensagem: resumo, ultima_em: agora })
       .eq("id", conversa.id);
-
-    await marcarAtendimentoManual(context.userId, conversa.id);
-
 
     return { ok: true, mensagemId: (mensagemSalva?.id as string | undefined) ?? null };
   });

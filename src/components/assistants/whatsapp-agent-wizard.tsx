@@ -41,6 +41,7 @@ export type FormState = {
   notificarEmails: string[];
   reunioes: ReuniaoConfig;
   temperatura: number;
+  mensagemFinalizacao: string;
 };
 
 const ETAPAS = ["Identidade", "Opções", "Inteligência"];
@@ -231,6 +232,11 @@ export function AgentWizardDialog({
                       <p className="mt-1 text-xs text-muted-foreground">Ligado: as respostas da IA começam com o nome do assistente em negrito.</p>
                     </div>
                     <Switch id="assinar-nome" checked={form.assinarNome} onCheckedChange={(assinarNome) => setForm({ ...form, assinarNome })} />
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <Label htmlFor="mensagem-finalizacao">Mensagem de finalização</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">Quando alguém da equipe responde (pelo celular ou pelo painel) ou a conversa é transferida, a IA para na hora e só volta após 12h sem mensagens. Terminou antes? Envie esta mensagem ao cliente ou clique em Finalizar, e a IA volta a atender essa conversa. Vazio: usa "✅ Atendimento encerrado".</p>
+                    <Textarea id="mensagem-finalizacao" className="mt-3" rows={3} maxLength={1000} value={form.mensagemFinalizacao} placeholder="Ex.: Atendimento finalizado! Obrigado pelo contato. Se precisar, é só chamar." onChange={(e) => setForm({ ...form, mensagemFinalizacao: e.target.value })} />
                   </div>
                   <div className="rounded-lg border border-border p-3">
                     <div className="flex items-start justify-between gap-4">

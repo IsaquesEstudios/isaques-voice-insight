@@ -1,4 +1,6 @@
 // Retorno após ausência: a IA lê as últimas mensagens e retoma a conversa, só das 9h às 18h (Brasília).
+import { carregarMensagemFinalizacao } from "@/lib/atendimento-humano.server";
+import { ehFinalizacao } from "@/lib/entrada-whatsapp";
 import { dentroDaJanelaDe24h, horarioRetorno, JANELA_MS, janelaDe24hAberta } from "@/lib/retorno-ausencia";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
@@ -65,6 +67,7 @@ export async function processarRetornos() {
     ]);
     if (!numeros?.length || !cred?.gemini_api_key_ciphertext) continue;
 
+    const finalizacao = await carregarMensagemFinalizacao(chatDb, userId, ag.id as string);
     for (const num of numeros as { phone_number_id: string; waba_id: string }[]) {
       const { data: conversas } = await chatDb
         .from("whatsapp_conversas")
@@ -88,7 +91,7 @@ export async function processarRetornos() {
         const ultimaCliente = [...msgs].reverse().find((m) => m.direcao === "entrada");
         // Só retoma quando a última mensagem foi nossa (o cliente sumiu) e a conversa não foi encerrada.
         if (!ultima || ultima.direcao === "entrada" || !ultimaCliente) continue;
-        if (/atendimento encerrado/i.test(ultima.texto ?? "")) continue;
+        if (/atendimento encerrado/i.test(ultima.texto ?? "") || ehFinalizacao(ultima.texto, finalizacao)) continue;
 
         // Referência: a última mensagem antes dos retornos já enviados.
         const { data: feitos } = await chatDb

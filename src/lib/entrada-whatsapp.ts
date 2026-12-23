@@ -1,4 +1,4 @@
-import { MOTIVO_CONCLUIDO } from "./recuperacao-regras";
+import { MOTIVO_CONCLUIDO, MOTIVO_EQUIPE } from "./recuperacao-regras";
 export type MensagemEntrada = {
   type?: string;
   text?: { body?: string };
@@ -28,34 +28,55 @@ export function iaDeveResponder(tipo: string | undefined): boolean {
   return ["text", "button", "interactive", "audio", "image", "sticker", "unsupported", "video", "document"].includes(tipo ?? "");
 }
 
-/** Modo manual vindo do celular expira depois deste tempo sem nova mensagem humana. */
-export const MANUAL_CELULAR_MS = 24 * 60 * 60 * 1000;
+/** Regra única: com a IA pausada (equipe, botão, transferência ou conclusão), ela só volta após este tempo sem mensagens. */
+export const SILENCIO_IA_MS = 12 * 60 * 60 * 1000;
 
-export function manualExpirado(ultimaHumanaIso: string | null | undefined, agora: number): boolean {
-  const t = Date.parse(ultimaHumanaIso ?? "");
-  if (Number.isNaN(t)) return true;
-  return agora - t > MANUAL_CELULAR_MS;
+/**
+ * A pausa vence com 12h seguidas sem mensagem de nenhum lado, contadas da última saída ou do momento da pausa, o que for mais recente.
+ * Olha todos os intervalos, e não só o último: o cliente pode mandar várias mensagens ao voltar.
+ */
+export function silencioCumprido(inicios: (string | null | undefined)[], entradas: string[], agora: number): boolean {
+  const validos = inicios.map((v) => Date.parse(v ?? "")).filter((t) => !Number.isNaN(t));
+  if (!validos.length) return true;
+  let anterior = Math.max(...validos);
+  const tempos = entradas.map((v) => Date.parse(v)).filter((t) => t > anterior).sort((a, b) => a - b);
+  for (const t of [...tempos, agora]) {
+    if (t - anterior >= SILENCIO_IA_MS) return true;
+    anterior = t;
+  }
+  return false;
 }
 
-/** Escolha feita no painel: vale até o usuário mudar, sem marca de celular nem de transferência antiga. */
+/** Escolha feita no botão do painel, sem marca de pausa temporária nem de transferência antiga. */
 export function controlePainel(manual: boolean) {
   return { manual_takeover: manual, redirecionado_em: null, redirecionado_motivo: null };
-}
-
-/** Mensagem pelo celular só cria a pausa temporária quando a IA ainda estava ativa; pausa já existente não vira temporária. */
-export function celularPodePausar(atual: { manual_takeover?: boolean | null } | null | undefined): boolean {
-  return !atual?.manual_takeover;
 }
 
 export type ControleAtual = { manual_takeover?: boolean | null; redirecionado_em?: string | null; redirecionado_motivo?: string | null };
 
 /**
- * O que gravar quando a equipe responde pelo celular; null mantém o controle como está.
- * IA ativa ou atendimento concluído pela IA: a equipe assumiu, e a IA só volta 24h depois da última resposta dela.
- * Pausa do painel e transferência para atendente não mudam.
+ * O que gravar quando a equipe responde; null mantém o controle como está.
+ * IA ativa ou atendimento concluído pela IA: a equipe assumiu, e a IA só volta após 12h de silêncio.
+ * Pausa do botão e transferência continuam como estão: a IA já está parada, e o prazo recomeça a cada mensagem.
  */
-export function pausaPeloCelular(atual: ControleAtual | null | undefined) {
+export function pausaPelaEquipe(atual: ControleAtual | null | undefined) {
   const concluido = Boolean(atual?.redirecionado_em) && atual?.redirecionado_motivo === MOTIVO_CONCLUIDO;
-  if (!celularPodePausar(atual) && !concluido) return null;
-  return { manual_takeover: true, redirecionado_em: null, redirecionado_motivo: "celular" } as const;
+  if (atual?.manual_takeover && !concluido) return null;
+  return { manual_takeover: true, redirecionado_em: null, redirecionado_motivo: MOTIVO_EQUIPE } as const;
+}
+
+/** Tamanho mínimo da mensagem de finalização: um texto curto demais apareceria em conversas comuns. */
+export const FINALIZACAO_MIN = 15;
+
+/** Compara textos sem depender de acento, maiúscula, emoji, pontuação ou espaço. */
+export function normalizarFinalizacao(texto: string | null | undefined): string {
+  return (texto ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/** A mensagem finaliza o atendimento? Vale a configurada no assistente e a padrão do botão Finalizar. */
+export function ehFinalizacao(texto: string | null | undefined, configurada?: string | null): boolean {
+  const t = normalizarFinalizacao(texto);
+  if (t === "atendimento encerrado" || t.startsWith("atendimento encerrado voce foi atendido")) return true;
+  const c = normalizarFinalizacao(configurada);
+  return c.length >= FINALIZACAO_MIN && ` ${t} `.includes(` ${c} `);
 }
