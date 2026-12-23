@@ -1,4 +1,6 @@
-import { beforeEach, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+const notificacoes = { ...(await import("./notificacoes-atendimento.server")) };
+afterAll(() => { mock.module("./notificacoes-atendimento.server", () => notificacoes); });
 let jaCumprimentou, anterior, duplicado, manual, falhaIa, falhaMeta, resposta, statuses, enviados, caminhos, historico;
 const conta = { user_id: "owner", fb_id: "ig", page_id: "page", token_ciphertext: "encrypted", ia_automatica: true, ia_agent_id: "agent" };
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: { from: (table) => {
@@ -29,6 +31,8 @@ mock.module("./facebook-direct.server", () => ({ ErroMetaDirect, graphDirect: as
   ] };
   return { messages };
 } }));
+const avisos = [];
+mock.module("./notificacoes-atendimento.server", () => ({ ...notificacoes, notificarTransferenciaDirect: async (_db, input) => { avisos.push(input); } }));
 mock.module("./openai-reserva.server", () => ({ chaveReservaOpenAi: async () => null }));
 const { processarEventosDirect } = await import("./facebook-direct-ai.server");
 beforeEach(() => { anterior = null; duplicado = false; manual = false; falhaIa = false; falhaMeta = false; resposta = "Olá!"; statuses = []; enviados = []; caminhos = []; historico = []; });
@@ -71,6 +75,8 @@ test("transferência para atendente fica registrada para o aviso do painel", asy
   await processarEventosDirect(entradas());
   expect(enviados).toEqual([{ recipient: { id: "client" }, messaging_type: "RESPONSE", message: { text: "Vou te transferir para um atendente, só um momento." } }]);
   expect(statuses).toEqual(["transferred"]);
+  expect(avisos).toHaveLength(1);
+  expect(avisos[0]).toMatchObject({ canal: "Messenger", contaId: "ig", contatoId: "client", agentId: "agent", motivo: "quer falar com uma pessoa" });
 });
 
 test("reenvio duplicado não gera nem envia outra resposta", async () => { duplicado = true; await processarEventosDirect(entradas()); expect(historico).toEqual([]); expect(enviados).toEqual([]); });

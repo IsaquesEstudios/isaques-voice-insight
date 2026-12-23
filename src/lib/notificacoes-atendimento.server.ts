@@ -1,5 +1,7 @@
 import { atendimentoCompleto, dadosFinaisDoAtendente, nomeDosDados, detalhesNotificacao, dividirDetalhes, limparVariavel, montarMensagem, MODELO_NOTIFICACAO_IDIOMA, MODELO_NOTIFICACAO_NOME, type TipoNotificacao } from "./notificacoes-atendimento";
 
+import { SILENCIO_IA_MS } from "./entrada-whatsapp";
+
 type ChatDb = typeof import("@/integrations/supabase/chat-db.server").chatDb;
 type Msg = { direcao: string; texto: string | null };
 
@@ -27,10 +29,13 @@ async function resumirConversa(apiKey: string, historico: Msg[], motivo: string,
   }
 }
 
+/** Um aviso por número; devolve quantos números receberam todas as partes. Instabilidade da Meta tem uma nova tentativa. */
 async function enviarModelo(phoneNumberId: string, accessToken: string, numeros: string[], cliente: [string, string], partes: string[]) {
+  let entregues = 0;
   for (const to of numeros) {
+    let ok = true;
     for (const detalhes of partes) {
-      const r = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
+      const enviar = () => fetch(`${GRAPH}/${phoneNumberId}/messages`, {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -41,51 +46,94 @@ async function enviarModelo(phoneNumberId: string, accessToken: string, numeros:
             components: [{ type: "body", parameters: [...cliente, detalhes].map((text) => ({ type: "text", text })) }],
           },
         }),
-      });
-      if (!r.ok) console.error("notificacao whatsapp", to, r.status, await r.text().catch(() => ""));
+      }).catch(() => null);
+      let r = await enviar();
+      if (r && (r.status === 429 || r.status >= 500)) {
+        await new Promise((f) => setTimeout(f, 2_000));
+        r = await enviar();
+      }
+      if (!r?.ok) {
+        ok = false;
+        console.error("notificacao whatsapp", r?.status ?? "sem resposta", (await r?.text().catch(() => "")) ?? "");
+      }
     }
+    if (ok) entregues += 1;
   }
+  return entregues;
 }
 
+async function enviarEmails(emails: string[], aviso: { assunto: string; cliente: string; contato: string; detalhes: string }, chave: string) {
+  if (!emails.length) return 0;
+  const { sendTemplateEmail } = await import("./email-templates/send-email");
+  let entregues = 0;
+  for (const [i, email] of [...new Set(emails)].entries()) {
+    try {
+      const r = await sendTemplateEmail("aviso-atendimento", email, {
+        templateData: { ...aviso, detalhes: aviso.detalhes.split(" | ").filter(Boolean) },
+        idempotencyKey: `aviso-${chave}-${i}`,
+      });
+      if (r.sent) entregues += 1;
+    } catch (e) {
+      console.error("notificacao email", e instanceof Error ? e.message : e);
+    }
+  }
+  return entregues;
+}
+
+const CANAIS_DIRECT = {
+  Instagram: { perfis: "instagram_contact_profiles", conta: "ig_id", contato: "igsid", sem: "Instagram Direct" },
+  Messenger: { perfis: "facebook_contact_profiles", conta: "fb_id", contato: "psid", sem: "Messenger" },
+} as const;
+
 /**
- * Avisa a equipe, pelos destinos configurados no assistente, que a IA do Instagram Direct
- * transferiu a conversa. O envio sai por um número de WhatsApp da própria conta.
+ * Avisa a equipe, pelos destinos configurados no assistente, que a IA do Instagram Direct ou do
+ * Messenger transferiu a conversa. O WhatsApp sai por um número da própria conta.
  * Nunca lança erro: falhas não podem atrapalhar o atendimento do cliente.
  */
-export async function notificarTransferenciaInstagram(
+export async function notificarTransferenciaDirect(
   chatDb: ChatDb,
-  input: { userId: string; igId: string; igsid: string; agentId: string; apiKey: string; historico: Msg[]; motivo: string },
+  input: { canal: keyof typeof CANAIS_DIRECT; userId: string; contaId: string; contatoId: string; mensagemId: string; agentId: string; apiKey: string; historico: Msg[]; motivo: string },
 ) {
   try {
     const { data: cfg, error } = await chatDb
       .from("whatsapp_ai_agents")
-      .select("name, notificar_whatsapp, notificar_whatsapp_numeros")
+      .select("name, notificar_whatsapp, notificar_whatsapp_numeros, notificar_email, notificar_emails")
       .eq("id", input.agentId)
       .eq("user_id", input.userId)
-      .maybeSingle<{ name: string | null; notificar_whatsapp: boolean | null; notificar_whatsapp_numeros: string[] | null }>();
+      .maybeSingle<{ name: string | null; notificar_whatsapp: boolean | null; notificar_whatsapp_numeros: string[] | null; notificar_email: boolean | null; notificar_emails: string[] | null }>();
     const numeros = !error && cfg?.notificar_whatsapp ? (cfg.notificar_whatsapp_numeros ?? []) : [];
-    if (!cfg || !numeros.length) return;
+    const emails = !error && cfg?.notificar_email ? (cfg.notificar_emails ?? []) : [];
+    if (!cfg || (!numeros.length && !emails.length)) return;
+
+    const canal = CANAIS_DIRECT[input.canal];
+    const { data: perfil } = await chatDb.from(canal.perfis).select("dados").eq("user_id", input.userId).eq(canal.conta, input.contaId).eq(canal.contato, input.contatoId)
+      .maybeSingle<{ dados: { name?: string; username?: string } | null }>();
+    const resumo = input.apiKey ? await resumirConversa(input.apiKey, input.historico, input.motivo) : input.motivo;
+    const detalhes = detalhesNotificacao({ tipo: "transbordo", agente: cfg.name ?? "assistente", resumo });
+    const nome = limparVariavel(perfil?.dados?.name?.trim() || "Não informado");
+    const contato = limparVariavel(perfil?.dados?.username ? `${input.canal} @${perfil.dados.username}` : canal.sem);
+    await enviarEmails(emails, { assunto: `Cliente precisa de atendimento humano: ${nome}`, cliente: nome, contato, detalhes }, `${input.canal}-${input.mensagemId}`);
+    if (!numeros.length) return;
+
     const { data: linhas } = await chatDb.from("whatsapp_numeros").select("phone_number_id, waba_id, whatsapp_ai_agent_id").eq("user_id", input.userId).limit(50);
     const lista = (linhas ?? []) as { phone_number_id: string; waba_id: string; whatsapp_ai_agent_id: string | null }[];
     // Prefere o número atendido pelo mesmo assistente; senão, qualquer número da conta.
     const numero = lista.find((n) => n.whatsapp_ai_agent_id === input.agentId) ?? lista[0];
-    if (!numero) { console.warn("notificacao instagram: conta sem número de WhatsApp para enviar o aviso"); return; }
+    if (!numero) { console.warn("notificacao direct: conta sem número de WhatsApp para enviar o aviso"); return; }
     const { data: conta } = await chatDb.from("whatsapp_accounts").select("access_token").eq("user_id", input.userId).eq("waba_id", numero.waba_id).maybeSingle<{ access_token: string }>();
     if (!conta?.access_token) return;
-    const { data: perfil } = await chatDb.from("instagram_contact_profiles").select("dados").eq("user_id", input.userId).eq("ig_id", input.igId).eq("igsid", input.igsid)
-      .maybeSingle<{ dados: { name?: string; username?: string } | null }>();
-    const resumo = input.apiKey ? await resumirConversa(input.apiKey, input.historico, input.motivo) : input.motivo;
-    const partes = dividirDetalhes(detalhesNotificacao({ tipo: "transbordo", agente: cfg.name ?? "assistente", resumo }));
-    const nome = limparVariavel(perfil?.dados?.name?.trim() || "Não informado");
-    const contato = limparVariavel(perfil?.dados?.username ? `Instagram @${perfil.dados.username}` : "Instagram Direct");
-    await enviarModelo(numero.phone_number_id, conta.access_token, numeros, [nome, contato], partes);
+    await enviarModelo(numero.phone_number_id, conta.access_token, numeros, [nome, contato], dividirDetalhes(detalhes));
   } catch (e) {
-    console.error("notificacao instagram", e instanceof Error ? e.message : e);
+    console.error("notificacao direct", e instanceof Error ? e.message : e);
   }
 }
 
+/** Depois deste tempo, uma nova transferência ou conclusão é outro acontecimento e avisa de novo. */
+const REPETIR_APOS_MS = { transbordo: 10 * 60_000, completo: SILENCIO_IA_MS };
+
 /**
- * Envia a notificação de fim de atendimento uma única vez por conversa e tipo.
+ * Envia a notificação de fim de atendimento uma vez por acontecimento: a mesma transferência ou conclusão não repete,
+ * e uma nova, em outro momento, avisa de novo.
  * Nunca lança erro: falhas não podem atrapalhar o atendimento do cliente.
  */
 export async function notificarAtendimento(
@@ -124,22 +172,26 @@ export async function notificarAtendimento(
       .maybeSingle<{ dados_capturados: Record<string, string> | null; contato_nome: string | null }>();
     if (input.tipo === "completo" && !input.concluido && !atendimentoCompleto(cfg.capture_fields ?? [], conv?.dados_capturados)) return;
 
-    // Marca antes de enviar: só a primeira chamada para esta conversa segue.
+    // Marca antes de enviar: só a primeira chamada deste acontecimento segue.
+    // Dados completos (sem conclusão da IA) são conferidos a cada mensagem: avisam só uma vez por atendimento.
     const coluna = input.tipo === "completo" ? "notificado_completo_em" : "notificado_transbordo_em";
-    const { data: marcado, error: marcaErro } = await chatDb
+    const marca = new Date().toISOString();
+    const marcar = chatDb
       .from("whatsapp_ai_conversation_controls")
-      .update({ [coluna]: new Date().toISOString() })
+      .update({ [coluna]: marca })
       .eq("user_id", input.userId)
-      .eq("conversation_id", input.conversationId)
-      .is(coluna, null)
-      .select("conversation_id");
+      .eq("conversation_id", input.conversationId);
+    const { data: marcado, error: marcaErro } = await (input.tipo === "transbordo" || input.concluido
+      ? marcar.or(`${coluna}.is.null,${coluna}.lt."${new Date(Date.now() - REPETIR_APOS_MS[input.tipo]).toISOString()}"`)
+      : marcar.is(coluna, null)
+    ).select("conversation_id");
     if (marcaErro) {
       console.warn("notificacao: rode docs/migrations/20261110_notificacoes_atendimento.sql", marcaErro.message);
       return;
     }
     if (!marcado?.length) {
       // Sem linha de controle ainda: cria já marcada (se outra chamada criou antes, ignora).
-      const ins = await chatDb.from("whatsapp_ai_conversation_controls").insert({ user_id: input.userId, conversation_id: input.conversationId, [coluna]: new Date().toISOString() });
+      const ins = await chatDb.from("whatsapp_ai_conversation_controls").insert({ user_id: input.userId, conversation_id: input.conversationId, [coluna]: marca });
       if (ins.error) return;
     }
 
@@ -152,7 +204,7 @@ export async function notificarAtendimento(
         : input.concluido
           ? await resumirConversa(input.apiKey, input.historico, "Lead concluiu o atendimento", "Liste, em uma única linha separada por \" | \", TODOS os dados que o cliente informou e todos os valores apresentados pelo atendente (números, valores, datas, escolhas), no formato \"Campo: valor\". Não resuma, não omita nenhum dado e copie os valores exatamente como aparecem na conversa.")
           : undefined;
-    const { assunto, texto } = montarMensagem({
+    const { assunto } = montarMensagem({
       tipo: input.tipo,
       agente: cfg.name ?? "assistente",
       clienteNome: conv?.contato_nome ?? null,
@@ -161,14 +213,15 @@ export async function notificarAtendimento(
       resumo,
     });
 
-    void texto;
     const nome = limparVariavel((dadosFinais && nomeDosDados(dadosFinais)) || conv?.contato_nome?.trim() || "Não informado");
     const telefone = `+${input.contactWaId}`;
-    const partes = dividirDetalhes(detalhesNotificacao({ tipo: input.tipo, agente: cfg.name ?? "assistente", dados: conv?.dados_capturados ?? {}, resumo }));
-    await enviarModelo(input.phoneNumberId, input.accessToken, numeros, [nome, telefone], partes);
-    if (emails.length) {
-      // Envio por e-mail depende do domínio de e-mail do app estar configurado.
-      console.warn("notificacao email pendente de domínio", { assunto, destinos: emails.length });
+    const detalhes = detalhesNotificacao({ tipo: input.tipo, agente: cfg.name ?? "assistente", dados: conv?.dados_capturados ?? {}, resumo });
+    const entregues = await enviarEmails(emails, { assunto, cliente: nome, contato: telefone, detalhes }, `${input.conversationId}-${input.tipo}-${marca}`)
+      + await enviarModelo(input.phoneNumberId, input.accessToken, numeros, [nome, telefone], dividirDetalhes(detalhes));
+    if (!entregues) {
+      // Ninguém recebeu: desfaz a marca para o próximo aviso não ser descartado.
+      await chatDb.from("whatsapp_ai_conversation_controls").update({ [coluna]: null })
+        .eq("user_id", input.userId).eq("conversation_id", input.conversationId).eq(coluna, marca);
     }
   } catch (e) {
     console.error("notificacao atendimento", e instanceof Error ? e.message : e);

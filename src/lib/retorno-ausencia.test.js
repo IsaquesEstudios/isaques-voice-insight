@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dentroDaJanelaDe24h, horarioRetorno, janelaDe24hAberta } from "./retorno-ausencia";
+import { dentroDaJanelaDe24h, horarioRetorno, janelaDe24hAberta, proximoRetorno } from "./retorno-ausencia";
 
 // Horários em Brasília (-03:00)
 describe("horarioRetorno", () => {
@@ -45,5 +45,19 @@ describe("janela de 24h", () => {
     expect(
       dentroDaJanelaDe24h(cliente, horarioRetorno(referencia, 6).getTime(), Date.parse("2026-11-05T06:10:00-03:00")),
     ).toBe(false);
+  });
+});
+
+describe("proximoRetorno", () => {
+  const ref = new Date("2026-12-21T19:00:00-03:00");
+  const as = (h) => new Date(`2026-12-22T${h}:00-03:00`).getTime();
+  it("os da noite viram um só às 9h, e os menores não voltam", () => {
+    expect(proximoRetorno([1, 2, 3], [], ref, as("09:01"))).toBe(3);
+    expect(proximoRetorno([1, 2, 3], [3], ref, as("09:02"))).toBeUndefined();
+  });
+  it("durante o dia segue um de cada vez", () => {
+    const dia = new Date("2026-12-22T10:00:00-03:00");
+    expect(proximoRetorno([1, 3], [], dia, as("11:01"))).toBe(1);
+    expect(proximoRetorno([1, 3], [1], dia, as("11:02"))).toBe(3);
   });
 });

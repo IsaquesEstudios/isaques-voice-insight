@@ -8,7 +8,7 @@ import { decidirReuniao, expedienteTexto } from "@/lib/agenda-ia";
 import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, respostaResultado, reunioesMarcadasDoCliente, salvarProposta } from "@/lib/agenda-ia.server";
 import { graphDirect, ErroMetaDirect } from "./instagram-direct.server";
 import type { FalhaDirect } from "./instagram-direct-erros";
-import { notificarTransferenciaInstagram } from "./notificacoes-atendimento.server";
+import { notificarTransferenciaDirect } from "./notificacoes-atendimento.server";
 import { historicoAposCorte } from "./instagram-direct-exclusao";
 import { pausaDirectAtiva } from "./instagram-direct-regras";
 import { comNomeNoTopoDirect } from "./assinatura-mensagem";
@@ -125,7 +125,7 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           await finalizar(transferir ? "transferred" : marc.concluido ? "concluded" : "sent", enviado.message_id);
           if (transferir || marc.concluido) await chatDb.from("instagram_direct_controles").upsert({ user_id: userId, ig_id: igId, igsid,
             manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,ig_id,igsid" });
-          if (transferir) await notificarTransferenciaInstagram(chatDb, { userId, igId, igsid, agentId,
+          if (transferir) await notificarTransferenciaDirect(chatDb, { canal: "Instagram", userId, contaId: igId, contatoId: igsid, mensagemId: entrada.mid, agentId,
             apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)).catch(() => ""),
             historico: historico.slice(-20).map((m) => ({ direcao: m.from?.id === igsid ? "entrada" : "saida", texto: (m.id === entrada.mid ? entrada.texto : descreverMensagemGraph(m)) || null })),
             motivo: marc.redirecionar ?? "O cliente pediu para falar com uma pessoa" });

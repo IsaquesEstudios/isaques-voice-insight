@@ -27,7 +27,7 @@ const agentSchema = z.object({
   assinarNome: z.boolean().default(false),
   quandoRedirecionar: z.string().trim().max(3000).optional().default(""),
   retornoAusencia: z.boolean().default(false),
-  retornoHoras: z.array(z.number().min(1).max(24)).max(50).default([]),
+  retornoHoras: z.array(z.number().min(1).max(23, "O retorno por ausência aceita até 23 horas.")).max(50).default([]),
   notificarWhatsapp: z.boolean().default(false),
   notificarWhatsappNumeros: z.array(z.string().regex(/^\d{10,15}$/, "Número de WhatsApp inválido.")).max(10).default([]),
   notificarEmail: z.boolean().default(false),

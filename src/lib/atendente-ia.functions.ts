@@ -94,12 +94,24 @@ export const salvarAtendenteIa = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // O número vem da linha cadastrada nesta conta, nunca do que o navegador informou.
+    const { linhaDaConta, numeroDeOutraConta } = await import("./linha-sip.server");
+    let telefone: string;
+    try {
+      const linha = await linhaDaConta(context.userId, data.sip_trunk_id);
+      if (!linha) return { ok: false as const, erro: "Esta linha não foi encontrada na sua conta." };
+      telefone = linha.telefone;
+      if (telefone && (await numeroDeOutraConta(context.userId, telefone)))
+        return { ok: false as const, erro: "Este número já está cadastrado em outra conta." };
+    } catch (e) {
+      return { ok: false as const, erro: (e as Error).message };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
     const { error } = await supabaseAdmin.from("atendentes_ia").upsert(
       {
         user_id: context.userId,
         sip_trunk_id: data.sip_trunk_id,
-        telefone: data.telefone ?? null,
+        telefone: telefone || null,
         nome: data.nome ?? null,
         usar_ia: data.usar_ia,
         prompt: data.prompt,
@@ -115,7 +127,6 @@ export const salvarAtendenteIa = createServerFn({ method: "POST" })
     }
 
     // Configura o recebimento de chamadas no LiveKit (tronco de entrada + regra de roteamento).
-    const telefone = (data.telefone ?? "").trim();
     if (telefone) {
       try {
         await configurarReceptivoLivekit({
@@ -197,18 +208,22 @@ async function configurarReceptivoLivekit(opts: {
   }
   if (!inboundId) throw new Error("LiveKit não devolveu o tronco de entrada.");
 
-  type Regra = { sip_dispatch_rule_id: string; trunk_ids?: string[] };
+  type Regra = { sip_dispatch_rule_id: string; trunk_ids?: string[] } & Record<string, unknown>;
   const regras = ((await twirp("ListSIPDispatchRule", {})).items ?? []) as Regra[];
-  for (const r of regras) {
-    if ((r.trunk_ids ?? []).includes(inboundId)) {
-      await twirp("DeleteSIPDispatchRule", { sip_dispatch_rule_id: r.sip_dispatch_rule_id });
-    }
-  }
+  const antigas = regras.filter((r) => (r.trunk_ids ?? []).includes(inboundId));
+  for (const r of antigas) await twirp("DeleteSIPDispatchRule", { sip_dispatch_rule_id: r.sip_dispatch_rule_id });
 
   await twirp("CreateSIPDispatchRule", {
     trunk_ids: [inboundId],
     name: `atendente-${opts.telefone}`,
     metadata: JSON.stringify(opts.metadata),
     rule: { dispatch_rule_individual: { room_prefix: "call-" } },
+  }).catch(async (erro) => {
+    // O serviço não aceita duas regras no mesmo número: se a nova falhar, devolve a antiga para o telefone não ficar mudo.
+    for (const { sip_dispatch_rule_id: _id, ...regra } of antigas) {
+      void _id;
+      await twirp("CreateSIPDispatchRule", regra).catch((e) => console.error("restaurar atendimento", e instanceof Error ? e.message : e));
+    }
+    throw erro;
   });
 }

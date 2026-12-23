@@ -9,6 +9,7 @@ import { carregarReuniao, horariosLivresAgenda, lerProposta, registrarReuniao, r
 import { graphDirect, ErroMetaDirect } from "./facebook-direct.server";
 import type { FalhaDirect } from "./instagram-direct-erros";
 
+import { notificarTransferenciaDirect } from "./notificacoes-atendimento.server";
 import { historicoAposCorte } from "./instagram-direct-exclusao";
 import { pausaDirectAtiva } from "./instagram-direct-regras";
 import { comNomeNoTopoDirect } from "./assinatura-mensagem";
@@ -126,7 +127,10 @@ export async function processarEventosDirect(entries: { id: string; messaging?: 
           await finalizar(transferir ? "transferred" : marc.concluido ? "concluded" : "sent", enviado.message_id);
           if (transferir) await chatDb.from("facebook_direct_controles").upsert({ user_id: userId, fb_id: fbId, psid,
             manual: true, updated_at: new Date().toISOString() }, { onConflict: "user_id,fb_id,psid" });
-
+          if (transferir) await notificarTransferenciaDirect(chatDb, { canal: "Messenger", userId, contaId: fbId, contatoId: psid, mensagemId: entrada.mid, agentId,
+            apiKey: await decryptApiKey(String(chave.data.gemini_api_key_ciphertext)).catch(() => ""),
+            historico: atendimento.slice(-20).map(({ direcao, texto }) => ({ direcao, texto })),
+            motivo: marc.redirecionar ?? "O cliente pediu para falar com uma pessoa" });
         } catch (erro) { const status = erro instanceof ErroMetaDirect ? erro.status : etapa; await finalizar(status); console.error("facebook direct: falha na resposta automática", { status }); }
       }
     }

@@ -1,7 +1,8 @@
 // Retorno após ausência: a IA lê as últimas mensagens e retoma a conversa, só das 9h às 18h (Brasília).
 import { carregarMensagemFinalizacao } from "@/lib/atendimento-humano.server";
 import { ehFinalizacao } from "@/lib/entrada-whatsapp";
-import { dentroDaJanelaDe24h, horarioRetorno, JANELA_MS, janelaDe24hAberta } from "@/lib/retorno-ausencia";
+import { lerMarcadores } from "@/lib/marcadores-ia";
+import { dentroDaJanelaDe24h, emHorarioDeRetorno, horarioRetorno, JANELA_MS, janelaDe24hAberta, proximoRetorno, RETORNO_MAX_HORAS } from "@/lib/retorno-ausencia";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
@@ -36,12 +37,14 @@ async function gerarRetorno(apiKey: string, agente: Record<string, string | null
     error?: { message?: string };
   };
   if (!r.ok) throw new Error(p.error?.message ?? "O Gemini recusou a solicitação.");
-  const texto = p.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("").trim();
+  const texto = lerMarcadores(p.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "").limpo;
   if (!texto) throw new Error("O Gemini não retornou mensagem.");
   return texto;
 }
 
 export async function processarRetornos() {
+  // Retorno atrasado também respeita o horário: depois das 18h espera as 9h do dia seguinte.
+  if (!emHorarioDeRetorno(Date.now())) return { retornos: 0 };
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const agora = Date.now();
 
@@ -56,10 +59,13 @@ export async function processarRetornos() {
     if (enviados >= LIMITE_POR_RODADA) break;
     const horas = ((ag.retorno_horas as unknown[]) ?? [])
       .map(Number)
-      .filter((h) => h >= 1 && h <= 24)
+      .filter((h) => h >= 1 && h <= RETORNO_MAX_HORAS)
       .sort((a, b) => a - b);
     if (!horas.length) continue;
     const userId = ag.user_id as string;
+    // Conta sem assinatura nem cortesia: a IA não escreve.
+    const { automacaoLiberada } = await import("@/lib/acesso.server");
+    if (!(await automacaoLiberada(userId))) continue;
 
     const [{ data: numeros }, { data: cred }] = await Promise.all([
       chatDb.from("whatsapp_numeros").select("phone_number_id, waba_id").eq("user_id", userId).eq("whatsapp_ai_agent_id", ag.id as string),
@@ -101,7 +107,7 @@ export async function processarRetornos() {
           .gt("referencia", ultimaCliente.criado_em);
         const jaFeitos = (feitos ?? []) as { horas: number; referencia: string }[];
         const referencia = jaFeitos[0]?.referencia ?? ultima.criado_em;
-        const proxima = horas.find((h) => !jaFeitos.some((f) => f.horas === h));
+        const proxima = proximoRetorno(horas, jaFeitos.map((f) => f.horas), new Date(referencia), agora);
         if (proxima === undefined) continue;
         const quando = horarioRetorno(new Date(referencia), proxima).getTime();
         // Fora da janela de 24h da Meta o envio é recusado: nem tentamos, e o horário fica encerrado.
@@ -161,7 +167,8 @@ export async function processarRetornos() {
             .eq("user_id", userId)
             .eq("conversation_id", c.id)
             .maybeSingle();
-          if (pausa?.manual_takeover) {
+          // Deu 18h durante o preparo: solta a reserva e o retorno fica para as 9h.
+          if (pausa?.manual_takeover || !emHorarioDeRetorno(Date.now())) {
             await chatDb.from("whatsapp_retornos").delete()
               .eq("conversa_id", c.id).eq("horas", proxima).eq("referencia", referencia).eq("status", "enviando");
             continue;

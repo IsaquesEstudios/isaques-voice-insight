@@ -87,6 +87,9 @@ export async function devolverParaIa(db: SupabaseClient, input: {
     const simples = await db.from(CONTROLES).upsert({ ...filtro, manual_takeover: !autoAtender });
     if (simples.error) console.error("devolver para a ia", simples.error.message);
   }
+  // Próximo atendimento, próximos avisos à equipe.
+  const avisos = await db.from(CONTROLES).update({ notificado_completo_em: null, notificado_transbordo_em: null }).match(filtro);
+  if (avisos.error) console.error("limpar avisos", avisos.error.message);
   const dados = await db.from("whatsapp_conversas").update({ dados_capturados: {} }).eq("id", input.conversaId).eq("user_id", input.userId);
   if (dados.error) console.error("limpar dados capturados", dados.error.message);
   // O filtro Responder precisa distinguir encerramento de uma pausa manual da IA.

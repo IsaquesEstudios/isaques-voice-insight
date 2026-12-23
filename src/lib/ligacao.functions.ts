@@ -169,6 +169,13 @@ export const criarLinhaSip = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { numeroDeOutraConta } = await import("./linha-sip.server");
+    try {
+      if (await numeroDeOutraConta(context.userId, data.telefone_associado))
+        return { ok: false as const, erro: "Este número já está cadastrado em outra conta." };
+    } catch (e) {
+      return { ok: false as const, erro: (e as Error).message };
+    }
     // Envia também aliases comuns dos campos, pois alguns backends esperam
     // nomes diferentes (host/usuario/senha) ao gravar na tabela.
     const payload = {

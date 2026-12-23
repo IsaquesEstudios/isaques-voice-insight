@@ -93,7 +93,7 @@ function useSalvarAssistente(aoSalvar: () => void) {
   const queryClient = useQueryClient();
   const saveAgent = useServerFn(saveWhatsappAiAgent);
   return useMutation({
-    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: [], quandoRedirecionar: "" } }),
+    mutationFn: (value: FormState) => saveAgent({ data: { ...value, mission: "", restrictions: "", captureFields: value.captureFields.map((c) => c.trim()).filter(Boolean), retornoHoras: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 23), notificarWhatsappNumeros: validarNumeros(value.notificarWhatsappNumeros), notificarEmails: validarEmails(value.notificarEmails), assuntos: [], quandoRedirecionar: "" } }),
     // Guarda na tela o que foi salvo e só fecha depois de recarregar a lista:
     // reabrir antes mostrava os valores antigos.
     onSuccess: async (_resultado, value) => {
@@ -111,7 +111,7 @@ function useSalvarAssistente(aoSalvar: () => void) {
           assinar_nome: value.assinarNome,
           quando_redirecionar: value.quandoRedirecionar,
           retorno_ausencia: value.retornoAusencia,
-          retorno_horas: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 24),
+          retorno_horas: value.retornoHoras.map(Number).filter((h) => h >= 1 && h <= 23),
           notificar_whatsapp: value.notificarWhatsapp,
           notificar_whatsapp_numeros: value.notificarWhatsappNumeros,
           notificar_email: value.notificarEmail,
