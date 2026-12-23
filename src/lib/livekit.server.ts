@@ -422,7 +422,7 @@ export function slugifyMeetingName(name: string): string {
  */
 export async function createLivekitSipParticipant(
   env: LivekitEnv,
-  o: { trunkId: string; numero: string; room: string; identity: string; nome: string },
+  o: { trunkId: string; numero: string; room: string; identity: string; nome: string; maxSegundos?: number },
 ): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
   const jwt = await new SignJWT({
@@ -444,6 +444,8 @@ export async function createLivekitSipParticipant(
       room_name: o.room,
       participant_identity: o.identity,
       participant_name: o.nome,
+      // O próprio LiveKit desliga no fim do tempo que o saldo permite.
+      ...(o.maxSegundos ? { max_call_duration: `${o.maxSegundos}s` } : {}),
     }),
     signal: AbortSignal.timeout(15_000),
   });
@@ -451,4 +453,58 @@ export async function createLivekitSipParticipant(
     const body = await res.text().catch(() => "");
     throw new Error(`LiveKit SIP retornou ${res.status}: ${body || "sem detalhes"}`);
   }
+}
+
+/** Chamada administrativa do serviço de telefonia do LiveKit (troncos e regras). */
+export async function chamarLivekitSip(env: LivekitEnv, metodo: string, corpo: unknown): Promise<Record<string, unknown>> {
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = await new SignJWT({ sip: { admin: true, call: true } })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" }).setIssuer(env.apiKey).setSubject(env.apiKey)
+    .setIssuedAt(now).setNotBefore(now - 10).setExpirationTime(now + 120).sign(new TextEncoder().encode(env.apiSecret));
+  const res = await fetch(`${livekitHttpUrl(env.url)}/twirp/livekit.SIP/${metodo}`, {
+    method: "POST", headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
+    body: JSON.stringify(corpo), signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`LiveKit ${metodo} retornou ${res.status}`);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+export interface LivekitTelefone {
+  identity: string;
+  atributos: Record<string, string>;
+  motivoSaida: string;
+}
+
+/** Lê um participante do LiveKit (API ou aviso); null quando não é uma chamada de telefone. */
+export function lerTelefone(p: unknown): LivekitTelefone | null {
+  const v = (p ?? {}) as Record<string, unknown>;
+  const identity = typeof v["identity"] === "string" ? v["identity"] : "";
+  if (!identity || (v["kind"] !== "SIP" && v["kind"] !== 3)) return null;
+  const atributos = Object.fromEntries(Object.entries((v["attributes"] ?? {}) as Record<string, unknown>).map(([k, x]) => [k, String(x)]));
+  return { identity, atributos, motivoSaida: String(v["disconnectReason"] ?? v["disconnect_reason"] ?? "") };
+}
+
+/** Telefones conectados à sala. Falha de consulta lança erro: nunca pode ser confundida com sala vazia. */
+export async function listarTelefonesDaSala(env: LivekitEnv, roomName: string): Promise<LivekitTelefone[]> {
+  const jwt = await signLivekitJwt(env, { identity: "omnia-server", room: roomName, service: true, ttlSeconds: 60 });
+  const res = await fetch(`${livekitHttpUrl(env.url)}/twirp/livekit.RoomService/ListParticipants`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ room: roomName }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`LiveKit ListParticipants retornou ${res.status}`);
+  const body = (await res.json()) as { participants?: unknown[] };
+  return (body.participants ?? []).map(lerTelefone).filter((t): t is LivekitTelefone => t !== null);
+}
+
+/** Confere a assinatura do aviso (JWT com o resumo do corpo) e devolve o conteúdo. */
+export async function verificarAvisoLivekit(env: LivekitEnv, corpo: string, autorizacao: string | null): Promise<Record<string, unknown>> {
+  const { payload } = await jwtVerify((autorizacao ?? "").replace(/^Bearer\s+/i, ""), new TextEncoder().encode(env.apiSecret), {
+    issuer: env.apiKey, algorithms: ["HS256"], clockTolerance: 10,
+  });
+  const resumo = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(corpo))).toString("base64");
+  if (!payload["sha256"] || payload["sha256"] !== resumo) throw new Error("Aviso alterado.");
+  return JSON.parse(corpo) as Record<string, unknown>;
 }

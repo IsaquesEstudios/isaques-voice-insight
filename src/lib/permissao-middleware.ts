@@ -20,7 +20,7 @@ export function exigirPagina(paginas: string | readonly string[], recusa = RECUS
 }
 
 /** Só a permissão: para telas que continuam abertas sem assinatura (cobrança e afiliados). */
-export function exigirPaginaSemAssinatura(pagina: string, recusa = RECUSA) {
+export function exigirPaginaSemAssinatura(pagina: string | readonly string[], recusa = RECUSA) {
   return createMiddleware({ type: "function" }).middleware([requireSupabaseAuth]).server(async ({ context, next }) => {
     conferir(pagina, context, recusa);
     return next();

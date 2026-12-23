@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, Phone, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -147,7 +148,7 @@ function AtendenteIaPage() {
 
       if (!atual.telefone?.trim()) {
         throw new Error(
-          "Este número não tem telefone cadastrado. Cadastre a linha novamente na página Ligação.",
+          "Este número não tem telefone cadastrado. Cadastre a linha novamente em Números.",
         );
       }
 
@@ -169,8 +170,9 @@ function AtendenteIaPage() {
   return (
     <DashboardShell>
       <div className="space-y-6">
+        <LigacoesNav />
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Atendente por IA</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Recepcionista IA</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Escolha um dos seus números e configure como a IA vai atender as ligações recebidas.
           </p>
@@ -186,7 +188,7 @@ function AtendenteIaPage() {
           <Card className="h-fit">
             <CardHeader>
               <CardTitle className="text-base">Seus números</CardTitle>
-              <CardDescription>Cadastrados na página Ligação.</CardDescription>
+              <CardDescription>Comprados ou cadastrados em Números.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {carregando ? (
@@ -195,7 +197,8 @@ function AtendenteIaPage() {
                 ))
               ) : itens.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  Nenhum número cadastrado ainda. Cadastre uma linha SIP na página Ligação.
+                  Nenhum número ainda.{" "}
+                  <Link to="/ligacao-numeros" className="font-medium text-primary underline-offset-4 hover:underline">Comprar ou cadastrar</Link>
                 </p>
               ) : (
                 itens.map((i) => {
@@ -217,7 +220,7 @@ function AtendenteIaPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{i.nome}</span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {i.telefone} • {i.sip_trunk_id || "sem tronco"}
+                          {i.telefone}{i.sip_trunk_id ? "" : " • sem tronco"}
                         </span>
                       </span>
                     </button>
@@ -264,7 +267,7 @@ function AtendenteIaPage() {
                     <Alert variant="destructive">
                       <AlertDescription>
                         Esta linha ainda não tem o tronco SIP (ST_...) salvo. Cadastre a linha
-                        novamente na página Ligação antes de configurar a IA.
+                        novamente em Números antes de configurar a IA.
                       </AlertDescription>
                     </Alert>
                   )}
@@ -312,7 +315,8 @@ function AtendenteIaPage() {
                           </SelectContent>
                         </Select>
                         <p className="text-xs text-muted-foreground">
-                          As vozes vêm dos agentes criados em Assistentes Virtuais.
+                          As vozes vêm da página{" "}
+                          <Link to="/ia-audio" className="font-medium text-primary underline-offset-4 hover:underline">IA de áudio</Link>.
                         </p>
                       </div>
                     </>

@@ -1,9 +1,17 @@
 // Planos vendidos e regra de comissão do programa de afiliados.
 export const PLANOS: Record<string, { nome: string; valor: number }> = {
   whatsapp_oficial_mensal: { nome: "Plano Omniasyn", valor: 250 },
+  omniasyn_voz_mensal: { nome: "Plano Omniasyn Voz", valor: 490 },
 };
 
 export const PLANO_PADRAO = "whatsapp_oficial_mensal";
+export const PLANO_VOZ = "omniasyn_voz_mensal";
+
+/** Item da assinatura que é um plano (e não um adicional). */
+export function ehPlano(lookupKey: string | null | undefined) {
+  return !!lookupKey && Object.hasOwn(PLANOS, lookupKey);
+}
+
 export const COMISSAO_AFILIADO = 0.15;
 
 export function nomePlano(priceId: string | null | undefined) {
@@ -35,4 +43,12 @@ export const RECURSOS_PLANO = [
   "Notificação de reunião com cliente por e-mail",
   "Métricas entregues por e-mail",
   "Métricas do Instagram",
+];
+
+export const RECURSOS_VOZ = [
+  "Tudo do Plano Omniasyn",
+  "Ligações feitas e recebidas por assistente virtual",
+  "Ligação pelo computador, falando você mesmo",
+  "20 horas de ligação por mês na tarifa reduzida",
+  "Minutos pré-pagos por Pix, sem conta em operadora",
 ];

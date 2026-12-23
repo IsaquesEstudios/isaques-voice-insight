@@ -89,3 +89,31 @@ test("teste grátis acrescenta R$50 mensais sem cobrar hoje", async () => {
   const p = await previaExtra("owner-test", "live", "whatsapp");
   expect(p.hojeCentavos).toBe(0); expect(p.novoCentavos).toBe(30000); expect(preview).not.toHaveBeenCalled();
 });
+const comPlanoVoz = () => {
+  process.env["VOZ_ATIVA"] = "1";
+  stripe.prices.list = async ({ lookup_keys }) => ({ data: [price(lookup_keys[0], lookup_keys[0] === "omniasyn_voz_mensal" ? 49000 : 5000)] });
+};
+test("trocar para o plano de voz mantém o adicional, troca o item do plano e cobra uma vez", async () => {
+  comPlanoVoz();
+  try {
+    const { previaPlanoVoz, confirmarPlanoVoz } = await import("./contas-extras.server");
+    subscription.items.data.push({ id: "addon", quantity: 1, price: price(PRECOS_EXTRAS.whatsapp, 5000) });
+    const p = await previaPlanoVoz("owner-test", "live");
+    expect([p.atualCentavos, p.novoCentavos]).toEqual([30000, 54000]);
+    expect(update).not.toHaveBeenCalled();
+    await expect(confirmarExtra("owner-test", p.token)).rejects.toThrow("Confirmação inválida");
+    await expect(confirmarPlanoVoz("other-owner", p.token)).rejects.toThrow("expirou");
+    await confirmarPlanoVoz("owner-test", p.token);
+    expect(update.mock.calls[0][1].items).toEqual([{ id: "base", price: "omniasyn_voz_mensal", quantity: 1 }]);
+    subscription.items.data[0].price = price("omniasyn_voz_mensal", 49000);
+    await confirmarPlanoVoz("owner-test", p.token);
+    expect(update).toHaveBeenCalledTimes(1);
+    const extra = await previaExtra("owner-test", "live", "whatsapp");
+    expect(extra.novoCentavos).toBe(59000);
+    await expect(confirmarPlanoVoz("owner-test", extra.token)).rejects.toThrow("Confirmação inválida");
+  } finally { delete process.env["VOZ_ATIVA"]; }
+});
+test("plano de voz não é vendido enquanto estiver desligado", async () => {
+  const { previaPlanoVoz } = await import("./contas-extras.server");
+  await expect(previaPlanoVoz("owner-test", "live")).rejects.toThrow("não está disponível");
+});

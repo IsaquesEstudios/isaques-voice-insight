@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { ChamadaPc } from "@/components/ligacao/chamada-pc";
 import { LINHAS_KEY, normalizePhone } from "@/components/ligacao/linhas-sip-card";
+import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,6 +106,7 @@ function LigacaoPage() {
   return (
     <DashboardShell>
       <div className="w-full min-w-0 space-y-6">
+        <LigacoesNav />
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Ligação</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -172,8 +174,8 @@ function LigacaoPage() {
                     ) : !linhasQuery.isLoading && linhas.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
                         Nenhum número cadastrado.{" "}
-                        <Link to="/configuracoes" hash="voz" className="font-medium text-primary underline-offset-4 hover:underline">
-                          Cadastrar em Configurações → Voz
+                        <Link to="/ligacao-numeros" className="font-medium text-primary underline-offset-4 hover:underline">
+                          Comprar ou cadastrar um número
                         </Link>
                       </p>
                     ) : null}

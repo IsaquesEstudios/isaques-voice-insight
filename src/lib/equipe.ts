@@ -9,6 +9,9 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     paginas: [
       { id: "ligacao.ligacao", nome: "Ligação", paths: ["/ligacao"] },
       { id: "ligacao.recepcionista", nome: "Recepcionista", paths: ["/atendente-ia"] },
+      { id: "ligacao.audio", nome: "IA de áudio", paths: ["/ia-audio"] },
+      { id: "ligacao.numeros", nome: "Números", paths: ["/ligacao-numeros"] },
+      { id: "ligacao.historico", nome: "Histórico de ligações", paths: ["/ligacao-historico"] },
       { id: "ligacao.campanhas", nome: "Campanhas", paths: ["/campanhas"] },
     ],
   },

@@ -17,6 +17,13 @@ async function executar(request: Request) {
   const publicacoes = rodadaPublicacoes().catch(() => ({ publicacoes: 0 }));
   // Disparos e lembretes também começam logo, para não esperar as outras rotinas.
   const envios = processarPendentes().catch((e) => { console.error("disparos", e instanceof Error ? e.message : e); return { campanhas: 0, lembretes: 0 }; });
+  // Ligações em andamento: saldo, tempo e encerramento.
+  const { acompanharLigacoes } = await import("@/lib/voz.server");
+  const ligacoes = acompanharLigacoes().catch((e) => { console.error("voz", e instanceof Error ? e.message : e); return { ligacoes: 0 }; });
+  // Números de telefone: compras em andamento, devoluções e saldo na operadora.
+  const { conferirOperadora, processarNumeros } = await import("@/lib/telnyx.server");
+  const numeros = processarNumeros().catch((e) => { console.error("voz números", e instanceof Error ? e.message : e); return 0; });
+  const operadora = conferirOperadora().catch((e) => console.error("voz operadora", e instanceof Error ? e.message : e));
   // Verificação de conversas sem resposta (a própria rodada limita a uma a cada 5 min).
   const recuperacao = await fetch(`${url.origin}/api/public/webhooks/whatsapp?recuperar=1`, {
     method: "POST",
@@ -37,7 +44,8 @@ async function executar(request: Request) {
   const { gerarBackupsSemanais } = await import("@/lib/backup-mensagens.server");
   const resumos = await enviarResumosSemanais().catch(() => 0);
   const backups = await gerarBackupsSemanais().catch(() => 0);
-  const resultado = { resumos, backups, armazenamento, ...postagens, ...lembretes, ...pendentes, ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
+  await operadora;
+  const resultado = { ...(await ligacoes), numerosTelefone: await numeros, resumos, backups, armazenamento, ...postagens, ...lembretes, ...pendentes, ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

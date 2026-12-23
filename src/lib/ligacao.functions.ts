@@ -106,6 +106,8 @@ export type LinhaSip = {
   livekit_trunk_id: string | null;
   sip_host?: string | null;
   sip_usuario?: string | null;
+  /** Número comprado no painel: o sistema cuida dele, não dá para excluir como uma linha própria. */
+  do_painel?: boolean;
 };
 
 function normalizarLinha(l: Record<string, unknown>, i: number): LinhaSip {
@@ -121,6 +123,7 @@ function normalizarLinha(l: Record<string, unknown>, i: number): LinhaSip {
       null,
     sip_host: (l.sip_host as string) ?? null,
     sip_usuario: (l.sip_usuario as string) ?? null,
+    do_painel: l.sip_usuario === "painel-omniasyn",
   };
 }
 
@@ -271,7 +274,12 @@ export const criarLinhaSip = createServerFn({ method: "POST" })
 export const deletarLinhaSip = createServerFn({ method: "POST" })
   .middleware([requireAcesso])
   .inputValidator((input) => z.object({ id: z.string().min(1) }).parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: linha, error } = await (chatDb as any).from("configuracoes_sip").select("sip_usuario").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (error || !linha) return { ok: false as const, erro: "Linha não encontrada nesta conta." };
+    if (linha.sip_usuario === "painel-omniasyn") return { ok: false as const, erro: "Este número foi comprado no painel. Use Cancelar, em Ligações → Números." };
     const result = await callBackend(
       "DELETE",
       `/api/deletar_sip/${encodeURIComponent(data.id)}`,
@@ -338,13 +346,21 @@ export const fazerLigacao = createServerFn({ method: "POST" })
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
+    const { autorizarLigacao, encerrarChamada, informarSala } = await import("./voz.server");
+    const autorizada = await autorizarLigacao(context.userId, { linhaId: data.id_configuracao_sip, destino: data.telefone_destino, origem: "ia" });
+    if (autorizada && !autorizada.ok) return { ok: false as const, erro: autorizada.erro };
     const result = await callBackend("POST", "/api/fazer_ligacao", {
       telefone_destino: data.telefone_destino,
       id_configuracao_sip: data.id_configuracao_sip,
       ...(assistente ? { id_assistente: assistente.id, assistente } : {}),
       ...(data.prompt_funcionamento ? { prompt_funcionamento: data.prompt_funcionamento } : {}),
+      ...(autorizada ? { max_segundos: autorizada.maxSegundos } : {}),
     });
-    if (!result.ok) return { ok: false as const, erro: result.erro };
+    if (!result.ok) {
+      if (autorizada) await encerrarChamada(autorizada.id).catch(() => undefined);
+      return { ok: false as const, erro: result.erro };
+    }
+    if (autorizada && typeof result.data.sala === "string" && result.data.sala) await informarSala(autorizada.id, result.data.sala);
     return {
       ok: true as const,
       mensagem: (result.data.mensagem as string) ?? "Ligação disparada!",
@@ -388,6 +404,10 @@ export const iniciarLigacaoPc = createServerFn({ method: "POST" })
       return { ok: false as const, erro: "O serviço de voz ainda não está configurado neste painel." };
     }
     const sala = `${salaDoUsuario(context.userId)}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const identidade = `telefone-${data.telefone_destino.replace(/\D/g, "")}`;
+    const { autorizarLigacao, encerrarChamada } = await import("./voz.server");
+    const autorizada = await autorizarLigacao(context.userId, { linhaId: data.id_configuracao_sip, destino: data.telefone_destino, origem: "pc", sala, identidade });
+    if (autorizada && !autorizada.ok) return { ok: false as const, erro: autorizada.erro };
     // O agente de IA não deve entrar: a conversa é entre a pessoa e o destino.
     const metadata = JSON.stringify({ modo: "humano", sem_agente: true, origem: "painel" });
     try {
@@ -396,12 +416,14 @@ export const iniciarLigacaoPc = createServerFn({ method: "POST" })
         trunkId: tronco,
         numero: data.telefone_destino,
         room: sala,
-        identity: `telefone-${data.telefone_destino.replace(/\D/g, "")}`,
+        identity: identidade,
         nome: data.telefone_destino,
+        ...(autorizada ? { maxSegundos: autorizada.maxSegundos } : {}),
       });
     } catch (e) {
       console.error("Ligação pelo computador falhou:", e);
       await deleteLivekitRoom(env, sala).catch(() => undefined);
+      if (autorizada) await encerrarChamada(autorizada.id).catch(() => undefined);
       const detalhe = e instanceof Error ? e.message : "";
       const motivo = /401|403|unauthor|permission/i.test(detalhe)
         ? "O serviço de voz recusou a autorização para discar."
@@ -510,6 +532,9 @@ export const criarCampanha = createServerFn({ method: "POST" })
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
+    const { autorizarCampanha } = await import("./voz.server");
+    const recusa = await autorizarCampanha(context.userId, { linhaId: data.id_configuracao_sip, telefones: data.leads.map((l) => l.telefone), simultaneas: data.simultaneas });
+    if (recusa) return { ok: false as const, erro: recusa };
     const { id_assistente: _id, prompt_ligacao, prompt_funcionamento, ...resto } = data;
     void _id;
     const result = await callBackend("POST", "/api/criar_campanha", {

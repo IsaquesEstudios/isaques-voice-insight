@@ -76,15 +76,18 @@ function parseId(data: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
-// CRUD de agentes LiveKit (banco local, escopado por usuário via RLS)
+// CRUD de agentes LiveKit (escopado pela conta em cada consulta)
 // ---------------------------------------------------------------------------
 
+/** Leitura e escrita sempre presas à conta: o colaborador trabalha com as IAs do titular. */
+const iasDeAudio = async () => (await import("@/integrations/supabase/chat-db.server")).chatDb.from("livekit_agents");
+
 export const listLivekitAgents = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/ia-audio", "/atendente-ia"])])
   .handler(async ({ context }): Promise<LivekitAgentDTO[]> => {
-    const { data, error } = await context.supabase
-      .from("livekit_agents")
+    const { data, error } = await (await iasDeAudio())
       .select("id, name, perfil, contexto, voz, created_at, updated_at")
+      .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(`Falha ao carregar agentes: ${error.message}`);
     return (data ?? []).map((row) => ({
@@ -99,11 +102,10 @@ export const listLivekitAgents = createServerFn({ method: "GET" })
   });
 
 export const createLivekitAgent = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/ia-audio")])
   .inputValidator(parseAgentPayload)
   .handler(async ({ data, context }): Promise<LivekitAgentDTO> => {
-    const { data: row, error } = await context.supabase
-      .from("livekit_agents")
+    const { data: row, error } = await (await iasDeAudio())
       .insert({
         user_id: context.userId,
         name: data.name,
@@ -126,7 +128,7 @@ export const createLivekitAgent = createServerFn({ method: "POST" })
   });
 
 export const updateLivekitAgent = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/ia-audio")])
   .inputValidator((data: unknown) => {
     const id = parseId((data as Record<string, unknown> | null)?.id
       ? { id: (data as Record<string, unknown>).id }
@@ -134,27 +136,27 @@ export const updateLivekitAgent = createServerFn({ method: "POST" })
     return { id, ...parseAgentPayload(data) };
   })
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
-    const { error } = await context.supabase
-      .from("livekit_agents")
+    const { error } = await (await iasDeAudio())
       .update({
         name: data.name,
         perfil: data.perfil ?? null,
         contexto: data.contexto ?? null,
         voz: data.voz ?? null,
       })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
     if (error) throw new Error(`Falha ao atualizar agente: ${error.message}`);
     return { ok: true };
   });
 
 export const deleteLivekitAgent = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/ia-audio")])
   .inputValidator(parseId)
   .handler(async ({ data: id, context }): Promise<{ ok: true }> => {
-    const { error } = await context.supabase
-      .from("livekit_agents")
+    const { error } = await (await iasDeAudio())
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .eq("user_id", context.userId);
     if (error) throw new Error(`Falha ao excluir agente: ${error.message}`);
     return { ok: true };
   });
@@ -166,7 +168,7 @@ export const deleteLivekitAgent = createServerFn({ method: "POST" })
 // ---------------------------------------------------------------------------
 
 export const startLivekitCall = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/ia-audio")])
   .inputValidator((data: unknown) => ({
     agentId: parseId(
       data != null && typeof data === "object" && "agentId" in data
@@ -178,11 +180,14 @@ export const startLivekitCall = createServerFn({ method: "POST" })
     const { createLivekitRoom, dispatchLivekitAgent, getLivekitEnv, signLivekitJwt } =
       await import("./livekit.server");
     const env = getLivekitEnv();
+    // O teste usa a mesma infraestrutura paga das ligações.
+    const { temPlanoVoz, vozAtiva } = await import("./voz.server");
+    if (vozAtiva() && !(await temPlanoVoz(context.userId))) throw new Error("O teste da IA de áudio faz parte do Plano Omniasyn Voz. Contrate em Cobrança.");
 
-    const { data: agent, error } = await context.supabase
-      .from("livekit_agents")
+    const { data: agent, error } = await (await iasDeAudio())
       .select("id, name, perfil, contexto, voz")
       .eq("id", data.agentId)
+      .eq("user_id", context.userId)
       .single();
     if (error || !agent) throw new Error("Agente não encontrado.");
 

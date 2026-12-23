@@ -26,3 +26,4 @@
 
 - Voice: browser-spoken calls dial through LiveKit SIP from the panel (room metadata `sem_agente`), while AI calls and CSV campaigns go through the external calls backend, which receives the chosen assistant, lead `campos`, `prompt_ligacao` and `prompt_funcionamento`. Why: the AI worker lives outside this project.
 - WhatsApp groups are read and created live on Meta's Groups API with no local table; refusals are explained by src/lib/whatsapp-grupos.ts. Why: Meta owns eligibility and the group list.
+- Phone numbers bought in the panel: `telnyx.server.ts` is the only place that talks to Telnyx, driven by `voz_numeros` rows and the minute cron, with `customer_reference` = row id. Why: every step can be retried without buying or charging twice. Such lines are stored in `configuracoes_sip` with `sip_usuario = "painel-omniasyn"` and never carry the real SIP credentials, because customers can read that table.

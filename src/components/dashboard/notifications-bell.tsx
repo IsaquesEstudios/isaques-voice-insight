@@ -16,6 +16,9 @@ import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { abrirConversaPendente, EVENTO_ABRIR_CONVERSA } from "@/lib/abrir-conversa";
 import { avisoSalaAgenda } from "@/lib/agenda.functions";
+import { situacaoVoz } from "@/lib/voz.functions";
+import { numeroBonito } from "@/lib/voz-numero";
+import { HORAS_INCLUSAS, moedaVoz, SALDO_BAIXO } from "@/lib/voz-tarifas";
 
 type Tipo = "aprovado" | "atualizacao" | "configuracao";
 type Aviso = { id: string; tipo: Tipo; title: string; description: string; to: string; conversaId?: string; hash?: string };
@@ -50,6 +53,9 @@ export function NotificationsBell() {
   const gemini = useQuery({ queryKey: ["gemini-credential-status"], queryFn: () => geminiFn(), enabled: verIntegracoes, staleTime: 60_000 });
 
   const recuperacao = useQuery({ queryKey: ["avisos-recuperacao"], queryFn: () => recuperacaoFn(), enabled: verWhats, retry: false, refetchInterval: 120_000 });
+  const verCobranca = !!acesso.data && (podeAcessar("/cobranca", acesso.data) || podeAcessar("/ligacao-numeros", acesso.data));
+  const vozFn = useServerFn(situacaoVoz);
+  const voz = useQuery({ queryKey: ["situacao-voz"], queryFn: () => vozFn(), enabled: verCobranca, retry: false, staleTime: 60_000, refetchInterval: 300_000 });
   const [vistos, setVistos] = useState<string[]>([]);
   const [aberto, setAberto] = useState(false);
   useEffect(() => {
@@ -118,6 +124,25 @@ export function NotificationsBell() {
   }
 
   // Abrir um aviso remove somente esse aviso; fechar o painel não lê os demais.
+  if (voz.data?.ativa && voz.data.plano && !voz.data.isento) {
+    const v = voz.data;
+    const hoje = new Date().toDateString();
+    if (v.saldo < SALDO_BAIXO) avisos.push({ id: `voz-saldo-${hoje}`, tipo: "atualizacao", title: "Saldo de ligações baixo", description: `Restam ${moedaVoz(v.saldo)}. Recarregue por Pix para as ligações não pararem.`, to: "/cobranca" });
+    const parte = v.segundosMes / (HORAS_INCLUSAS * 3600);
+    if (parte >= 0.8) avisos.push({ id: `voz-horas-${hoje.slice(4, 7)}-${parte >= 1 ? 100 : 80}`, tipo: "configuracao", title: parte >= 1 ? "Horas de ligação usadas" : "80% das horas de ligação usadas", description: parte >= 1 ? "As próximas ligações do mês usam a tarifa normal." : "Depois das horas incluídas, vale a tarifa normal.", to: "/cobranca" });
+    for (const n of v.numeros) if (n.status === "suspenso" || (n.status === "ativo" && n.pago_ate && new Date(n.pago_ate).getTime() < Date.now())) avisos.push({ id: `voz-numero-${n.id}-${hoje}`, tipo: "atualizacao", title: "Mensalidade do número em aberto", description: `Recarregue o saldo para não perder o número ${n.numero ?? ""}.`, to: "/cobranca" });
+  }
+  if (voz.data?.ativa) {
+    for (const n of voz.data.numeros) {
+      if (n.status === "correcao") avisos.push({ id: `voz-correcao-${n.id}-${n.motivo ?? ""}`, tipo: "atualizacao", title: "Documento do número recusado", description: n.motivo ?? "Envie os documentos de novo.", to: "/ligacao-numeros" });
+      else if (n.status === "ativo") avisos.push({ id: `voz-ativo-${n.id}`, tipo: "aprovado", title: "Seu número está pronto", description: `${numeroBonito(n.numero ?? "")} já pode ligar. Para receber, configure a Recepcionista IA.`, to: "/ligacao-numeros" });
+      else if (n.status === "recusado") avisos.push({ id: `voz-recusado-${n.id}`, tipo: "atualizacao", title: "Pedido de número recusado", description: n.motivo ?? "O valor voltou para o saldo.", to: "/ligacao-numeros" });
+    }
+    const o = voz.data.operadora;
+    const dia = new Date().toDateString();
+    if (o && o.saldo !== null && o.saldo < 10) avisos.push({ id: `voz-operadora-${dia}`, tipo: "atualizacao", title: "Saldo baixo na Telnyx", description: `Restam US$ ${o.saldo.toFixed(2)}. Sem saldo, as ligações e compras de todos os clientes param.`, to: "/ligacao-numeros" });
+    if (o?.parados.length) avisos.push({ id: `voz-parados-${dia}-${o.parados.length}`, tipo: "atualizacao", title: "Pedido de número parado", description: `${o.parados.length} pedido(s) precisam da sua atenção.`, to: "/ligacao-numeros" });
+  }
   const lista = avisos.filter((a) => !vistos.includes(a.id));
   const naoVistos = lista.filter((a) => !vistos.includes(a.id));
 

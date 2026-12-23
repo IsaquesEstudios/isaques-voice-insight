@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 
+import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import {
@@ -279,6 +280,7 @@ function CampanhasPage() {
   return (
     <DashboardShell>
       <div className="flex w-full min-w-0 flex-col gap-6">
+        <LigacoesNav />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">

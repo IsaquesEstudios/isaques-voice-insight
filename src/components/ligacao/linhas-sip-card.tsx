@@ -38,7 +38,7 @@ export function LinhasSipCard() {
   const [form, setForm] = useState(VAZIO);
 
   const linhasQuery = useQuery({ queryKey: LINHAS_KEY, queryFn: () => listarLinhasSip(), retry: false });
-  const linhas = linhasQuery.data?.ok ? linhasQuery.data.linhas : [];
+  const linhas = (linhasQuery.data?.ok ? linhasQuery.data.linhas : []).filter((l) => !l.do_painel);
   const erroLinhas = linhasQuery.data && !linhasQuery.data.ok ? linhasQuery.data.erro : null;
 
   const criar = useMutation({
@@ -82,22 +82,22 @@ export function LinhasSipCard() {
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
             <Server className="h-4 w-4 text-primary" />
-            Números de telefone
+            Linha da sua operadora
           </CardTitle>
           <CardDescription>
-            Cadastre os números (troncos SIP da sua operadora) usados para fazer e receber ligações.
+            Já tem um número em outra operadora? Cadastre o tronco SIP dela para ligar e receber por aqui.
           </CardDescription>
         </div>
         <Dialog open={novaAberta} onOpenChange={setNovaAberta}>
           <DialogTrigger asChild>
             <Button size="sm">
               <Plus className="mr-1 h-4 w-4" />
-              Novo número
+              Cadastrar linha
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Novo número</DialogTitle>
+              <DialogTitle>Cadastrar linha própria</DialogTitle>
               <DialogDescription>
                 Dados do tronco fornecidos pela sua operadora.
               </DialogDescription>
@@ -181,7 +181,7 @@ export function LinhasSipCard() {
         ) : linhas.length === 0 ? (
           <Alert>
             <TriangleAlert className="h-4 w-4" />
-            <AlertDescription>Nenhum número cadastrado ainda.</AlertDescription>
+            <AlertDescription>Nenhuma linha própria cadastrada.</AlertDescription>
           </Alert>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">

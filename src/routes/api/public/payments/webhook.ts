@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { type StripeEnv, verifyWebhook } from "@/lib/stripe.server";
-import { PLANO_PADRAO } from "@/lib/planos";
+import { ehPlano } from "@/lib/planos";
 
 async function db() {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -12,7 +12,7 @@ function toIso(seconds?: number | null) {
 }
 
 function campos(subscription: any) {
-  const item = subscription.items?.data?.find((i: { price?: { lookup_key?: string } }) => i.price?.lookup_key === PLANO_PADRAO) ?? subscription.items?.data?.[0];
+  const item = subscription.items?.data?.find((i: { price?: { lookup_key?: string } }) => ehPlano(i.price?.lookup_key)) ?? subscription.items?.data?.[0];
   const priceId =
     item?.price?.lookup_key || item?.price?.metadata?.lovable_external_id || item?.price?.id;
   const periodStart = item?.current_period_start ?? subscription.current_period_start;
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
           return Response.json({ received: true, ignored: "invalid env" });
         }
         const env: StripeEnv = rawEnv;
-        let event: { type: string; data: { object: any } };
+        let event: { type: string; livemode?: boolean; data: { object: any; previous_attributes?: any } };
         try {
           event = await verifyWebhook(request, env);
         } catch (e) {
@@ -94,6 +94,18 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
             case "customer.subscription.deleted":
               await cancelarAssinatura(event.data.object, env);
               break;
+            // Recarga de ligações por Pix: a confirmação pode vir na hora ou depois.
+            case "checkout.session.completed":
+            case "checkout.session.async_payment_succeeded":
+            case "charge.refunded": {
+              // Pagamento de teste nunca vira saldo de verdade.
+              const { ambienteCobranca } = await import("@/lib/acesso.server");
+              if (env !== ambienteCobranca() || !!event.livemode !== (env === "live")) break;
+              const { creditarRecarga, estornarRecarga } = await import("@/lib/voz.server");
+              if (event.type === "charge.refunded") await estornarRecarga(event.data.object, event.data.previous_attributes);
+              else await creditarRecarga(event.data.object);
+              break;
+            }
             default:
               console.log("Evento ignorado:", event.type);
           }

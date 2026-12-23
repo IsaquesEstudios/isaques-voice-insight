@@ -186,16 +186,16 @@ export function LivekitAgentsSection() {
           </div>
           <div>
             <h2 className="text-lg font-bold tracking-tight text-foreground">
-              Agentes Omniasyn
+              Suas IAs de áudio
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Agentes de voz na nossa infraestrutura própria.
+              Cada uma tem seu jeito de falar, suas instruções e sua voz.
             </p>
           </div>
         </div>
         <Button onClick={openCreate} className="gap-2 shadow-glow">
           <Plus className="h-4 w-4" />
-          Novo Agente
+          Nova IA
         </Button>
       </div>
 
@@ -327,7 +327,7 @@ export function LivekitAgentsSection() {
         <DialogContent className="max-w-lg border-border bg-card/80 backdrop-blur-2xl">
           <DialogHeader>
             <DialogTitle>
-              {form.mode === "create" ? "Novo Agente Omniasyn" : "Editar Agente"}
+              {form.mode === "create" ? "Nova IA Omniasyn" : "Editar Agente"}
             </DialogTitle>
             <DialogDescription>
               Estes dados são enviados ao seu agente LiveKit (metadata da sala) no

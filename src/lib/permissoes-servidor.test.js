@@ -4,9 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 
 const DISPENSADAS = {
   // Abertas a visitantes (link de reunião, ata e afiliado) ou protegidas pelo próprio token da sala.
-  "livekit.functions.ts": ["callLivekitMeetingAgent", "dismissLivekitMeetingAgent", "setMeetingPresenter", "getMeetingState", "endLivekitMeeting", "requestMeetingJoin", "getMeetingJoinRequestStatus", "getMeetingSummary",
-    // Ligações: módulo ainda em construção.
-    "listLivekitAgents", "createLivekitAgent", "updateLivekitAgent", "deleteLivekitAgent", "startLivekitCall"],
+  "livekit.functions.ts": ["callLivekitMeetingAgent", "dismissLivekitMeetingAgent", "setMeetingPresenter", "getMeetingState", "endLivekitMeeting", "requestMeetingJoin", "getMeetingJoinRequestStatus", "getMeetingSummary"],
+  "voz.functions.ts": ["vozNoMenu"], // só diz se o plano de voz está ligado
   "ligacao.functions.ts": "*", "atendente-ia.functions.ts": "*", "numbers.functions.ts": "*",
   "afiliados.functions.ts": ["registrarCliqueAfiliado", "registrarIndicacao"],
   // Da própria pessoa logada, ou situação da conta que todas as telas mostram.

@@ -23,7 +23,10 @@ import { somMensagensAtivo } from "@/lib/preferencias-notificacao";
 import type { LucideIcon } from "lucide-react";
 import { WhatsappIcon } from "@/components/whatsapp/whatsapp-navegacao";
 import {
+  AudioLines,
   Contact,
+  Hash,
+  History,
   LayoutDashboard,
   Bot,
   Video,
@@ -63,6 +66,7 @@ import { Button } from "@/design-system/the-cozy-codex-533835";
 import { useMeuAcesso } from "@/hooks/use-meu-acesso";
 import { podeAcessar } from "@/lib/equipe";
 import { cn } from "@/lib/utils";
+import { vozNoMenu } from "@/lib/voz.functions";
 import { itemEstaAtivo } from "@/components/app-sidebar-navigation";
 
 type NavItem = {
@@ -90,6 +94,20 @@ const dashboardItem: NavItem = {
   title: "Dashboard",
   url: "/dashboard",
   icon: LayoutDashboard,
+};
+
+/** Aparece quando o plano de voz é ligado no servidor; até lá, as telas de ligação ficam em "Em breve". */
+const grupoLigacoes: NavGroup = {
+  label: "Ligações",
+  icon: PhoneCall,
+  items: [
+    { title: "Ligar", url: "/ligacao", icon: PhoneCall },
+    { title: "Números", url: "/ligacao-numeros", icon: Hash },
+    { title: "Recepcionista IA", url: "/atendente-ia", icon: Bot },
+    { title: "IA de áudio", url: "/ia-audio", icon: AudioLines },
+    { title: "Campanhas de ligação", url: "/campanhas", icon: Megaphone },
+    { title: "Histórico", url: "/ligacao-historico", icon: History },
+  ],
 };
 
 const groups: NavGroup[] = [
@@ -382,7 +400,12 @@ export function AppSidebar() {
     staleTime: 60_000,
   });
   const integracaoPendente = geminiStatus.data ? !geminiStatus.data.configured : false;
-  const visiveis = groups
+  const vozFn = useServerFn(vozNoMenu);
+  const voz = useQuery({ queryKey: ["voz-no-menu"], queryFn: () => vozFn(), enabled: !!acesso.data, staleTime: 5 * 60_000, retry: false });
+  const comLigacoes = voz.data?.ativa
+    ? groups.flatMap((g) => g.label === "Em breve" ? [grupoLigacoes, { ...g, items: g.items.filter((i) => !grupoLigacoes.items.some((l) => l.url === i.url)) }] : [g])
+    : groups;
+  const visiveis = comLigacoes
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => podeAcessar(item.url, acesso.data)),

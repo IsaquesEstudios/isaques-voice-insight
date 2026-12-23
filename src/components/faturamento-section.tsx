@@ -13,9 +13,10 @@ import { temAcesso } from "@/components/assinatura-gate";
 import { createPortalSession, getMinhaAssinatura } from "@/lib/payments.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { ListaRecursosPlano } from "@/components/plano-boas-vindas";
-import { PLANO_PADRAO, nomePlano, valorPlano } from "@/lib/planos";
+import { PLANO_PADRAO, ehPlano, nomePlano, valorPlano } from "@/lib/planos";
 import { ContaExtraButton } from "@/components/conta-extra-button";
 import { moedaExtra } from "@/lib/contas-extras";
+import { VozSection } from "@/components/voz/voz-section";
 
 function ambiente() {
   try {
@@ -66,6 +67,7 @@ export function FaturamentoSection() {
   };
 
   return (
+    <div className="space-y-6">
     <Card className="border-border bg-card/20 backdrop-blur-2xl">
       <CardHeader>
         <CardTitle className="text-base font-semibold">Assinatura</CardTitle>
@@ -74,7 +76,7 @@ export function FaturamentoSection() {
         <PaymentTestModeBanner />
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-background/40 p-4">
           <div>
-            <p className="text-sm font-medium">{nomePlano(PLANO_PADRAO)}</p>
+            <p className="text-sm font-medium">{nomePlano(ehPlano(assinatura.data?.priceId) ? assinatura.data?.priceId : PLANO_PADRAO)}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {cortesia ? "Acesso de cortesia · sem cobrança" : assinatura.data?.avisoExtras ? "Valor mensal indisponível no momento" : `${assinatura.data?.mensalCentavos != null ? moedaExtra(assinatura.data.mensalCentavos) : valorPlano(PLANO_PADRAO).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês`}
               {ativa && assinatura.data?.currentPeriodEnd
@@ -128,5 +130,7 @@ export function FaturamentoSection() {
         ) : null}
       </CardContent>
     </Card>
+    {assinatura.isSuccess ? <VozSection temAssinatura={existente && !cortesia} /> : null}
+    </div>
   );
 }

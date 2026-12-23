@@ -2,49 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
 import { exigirPaginaSemAssinatura } from "@/lib/permissao-middleware";
 import { ehCortesia } from "@/lib/acesso";
-import { PLANO_PADRAO } from "@/lib/planos";
+import { PLANO_PADRAO, PLANO_VOZ } from "@/lib/planos";
+import { resolveOrCreateCustomer } from "@/lib/cliente-stripe.server";
 import { type StripeEnv, createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
 
 type CheckoutSessionResult = { clientSecret: string } | { error: string };
-
-async function resolveOrCreateCustomer(
-  stripe: ReturnType<typeof createStripeClient>,
-  options: { email?: string; userId?: string },
-): Promise<string> {
-  if (options.userId && !/^[a-zA-Z0-9_-]+$/.test(options.userId)) {
-    throw new Error("Invalid userId");
-  }
-  if (options.userId) {
-    const found = await stripe.customers.search({
-      query: `metadata['userId']:'${options.userId}'`,
-      limit: 1,
-    });
-    if (found.data.length) return found.data[0].id;
-  }
-  if (options.email) {
-    const existing = await stripe.customers.list({ email: options.email, limit: 1 });
-    if (existing.data.length) {
-      const customer = existing.data[0];
-      if (options.userId && customer.metadata?.userId !== options.userId) {
-        await stripe.customers.update(customer.id, {
-          metadata: { ...customer.metadata, userId: options.userId },
-        });
-      }
-      return customer.id;
-    }
-  }
-  const created = await stripe.customers.create({
-    ...(options.email && { email: options.email }),
-    ...(options.userId && { metadata: { userId: options.userId } }),
-  });
-  return created.id;
-}
 
 export const createCheckoutSession = createServerFn({ method: "POST" })
   .middleware([exigirPaginaSemAssinatura("/cobranca")])
   .inputValidator((data: { priceId: string; returnUrl: string; environment: StripeEnv }) => {
     // Os adicionais só entram dentro de uma assinatura existente, nunca como compra separada.
-    if (data.priceId !== PLANO_PADRAO) throw new Error("Plano inválido");
+    if (data.priceId !== PLANO_PADRAO && data.priceId !== PLANO_VOZ) throw new Error("Plano inválido");
     if (data.environment !== "sandbox" && data.environment !== "live") throw new Error("Ambiente inválido");
     return data;
   })
@@ -52,6 +20,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
     try {
       const { userId, claims } = context;
       const email = (claims as { email?: string } | null)?.email ?? undefined;
+      if (data.priceId === PLANO_VOZ && !(await import("./voz.server")).vozAtiva()) throw new Error("O plano com ligações ainda não está disponível.");
       const stripe = createStripeClient(data.environment);
 
       const prices = await stripe.prices.list({ lookup_keys: [data.priceId] });

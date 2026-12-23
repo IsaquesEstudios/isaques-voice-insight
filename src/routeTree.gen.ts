@@ -32,6 +32,7 @@ import { Route as AuthenticatedFacebookMessengerRouteImport } from './routes/_au
 import { Route as AuthenticatedFacebookMetricasRouteImport } from './routes/_authenticated/facebook-metricas'
 import { Route as AuthenticatedGanheConoscoRouteImport } from './routes/_authenticated/ganhe-conosco'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
+import { Route as AuthenticatedIaAudioRouteImport } from './routes/_authenticated/ia-audio'
 import { Route as AuthenticatedInstagramComentariosRouteImport } from './routes/_authenticated/instagram-comentarios'
 import { Route as AuthenticatedInstagramConfiguracoesRouteImport } from './routes/_authenticated/instagram-configuracoes'
 import { Route as AuthenticatedInstagramDirectRouteImport } from './routes/_authenticated/instagram-direct'
@@ -39,6 +40,8 @@ import { Route as AuthenticatedInstagramMetricasRouteImport } from './routes/_au
 import { Route as AuthenticatedInstagramPublicarRouteImport } from './routes/_authenticated/instagram-publicar'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedLigacaoRouteImport } from './routes/_authenticated/ligacao'
+import { Route as AuthenticatedLigacaoHistoricoRouteImport } from './routes/_authenticated/ligacao-historico'
+import { Route as AuthenticatedLigacaoNumerosRouteImport } from './routes/_authenticated/ligacao-numeros'
 import { Route as AuthenticatedMetaCampanhasRouteImport } from './routes/_authenticated/meta-campanhas'
 import { Route as AuthenticatedMetaMetricasRouteImport } from './routes/_authenticated/meta-metricas'
 import { Route as AuthenticatedMetaOrigemRouteImport } from './routes/_authenticated/meta-origem'
@@ -60,6 +63,7 @@ import { Route as ApiPublicGoogleCallbackRouteImport } from './routes/api/public
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicWebhooksFacebookRouteImport } from './routes/api/public/webhooks/facebook'
 import { Route as ApiPublicWebhooksInstagramRouteImport } from './routes/api/public/webhooks/instagram'
+import { Route as ApiPublicWebhooksLivekitRouteImport } from './routes/api/public/webhooks/livekit'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
@@ -185,6 +189,11 @@ const AuthenticatedHistoricoRoute = AuthenticatedHistoricoRouteImport.update({
   path: '/historico',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedIaAudioRoute = AuthenticatedIaAudioRouteImport.update({
+  id: '/ia-audio',
+  path: '/ia-audio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedInstagramComentariosRoute =
   AuthenticatedInstagramComentariosRouteImport.update({
     id: '/instagram-comentarios',
@@ -225,6 +234,18 @@ const AuthenticatedLigacaoRoute = AuthenticatedLigacaoRouteImport.update({
   path: '/ligacao',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLigacaoHistoricoRoute =
+  AuthenticatedLigacaoHistoricoRouteImport.update({
+    id: '/ligacao-historico',
+    path: '/ligacao-historico',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLigacaoNumerosRoute =
+  AuthenticatedLigacaoNumerosRouteImport.update({
+    id: '/ligacao-numeros',
+    path: '/ligacao-numeros',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMetaCampanhasRoute =
   AuthenticatedMetaCampanhasRouteImport.update({
     id: '/meta-campanhas',
@@ -343,6 +364,12 @@ const ApiPublicWebhooksInstagramRoute =
     path: '/api/public/webhooks/instagram',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWebhooksLivekitRoute =
+  ApiPublicWebhooksLivekitRouteImport.update({
+    id: '/api/public/webhooks/livekit',
+    path: '/api/public/webhooks/livekit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWebhooksWhatsappRoute =
   ApiPublicWebhooksWhatsappRouteImport.update({
     id: '/api/public/webhooks/whatsapp',
@@ -379,6 +406,7 @@ export interface FileRoutesByFullPath {
   '/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
+  '/ia-audio': typeof AuthenticatedIaAudioRoute
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
   '/instagram-configuracoes': typeof AuthenticatedInstagramConfiguracoesRoute
   '/instagram-direct': typeof AuthenticatedInstagramDirectRoute
@@ -386,6 +414,8 @@ export interface FileRoutesByFullPath {
   '/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
+  '/ligacao-historico': typeof AuthenticatedLigacaoHistoricoRoute
+  '/ligacao-numeros': typeof AuthenticatedLigacaoNumerosRoute
   '/meta-campanhas': typeof AuthenticatedMetaCampanhasRoute
   '/meta-metricas': typeof AuthenticatedMetaMetricasRoute
   '/meta-origem': typeof AuthenticatedMetaOrigemRoute
@@ -407,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
+  '/api/public/webhooks/livekit': typeof ApiPublicWebhooksLivekitRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -433,6 +464,7 @@ export interface FileRoutesByTo {
   '/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
+  '/ia-audio': typeof AuthenticatedIaAudioRoute
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
   '/instagram-configuracoes': typeof AuthenticatedInstagramConfiguracoesRoute
   '/instagram-direct': typeof AuthenticatedInstagramDirectRoute
@@ -440,6 +472,8 @@ export interface FileRoutesByTo {
   '/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/ligacao': typeof AuthenticatedLigacaoRoute
+  '/ligacao-historico': typeof AuthenticatedLigacaoHistoricoRoute
+  '/ligacao-numeros': typeof AuthenticatedLigacaoNumerosRoute
   '/meta-campanhas': typeof AuthenticatedMetaCampanhasRoute
   '/meta-metricas': typeof AuthenticatedMetaMetricasRoute
   '/meta-origem': typeof AuthenticatedMetaOrigemRoute
@@ -461,6 +495,7 @@ export interface FileRoutesByTo {
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
+  '/api/public/webhooks/livekit': typeof ApiPublicWebhooksLivekitRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -489,6 +524,7 @@ export interface FileRoutesById {
   '/_authenticated/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/_authenticated/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
+  '/_authenticated/ia-audio': typeof AuthenticatedIaAudioRoute
   '/_authenticated/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
   '/_authenticated/instagram-configuracoes': typeof AuthenticatedInstagramConfiguracoesRoute
   '/_authenticated/instagram-direct': typeof AuthenticatedInstagramDirectRoute
@@ -496,6 +532,8 @@ export interface FileRoutesById {
   '/_authenticated/instagram-publicar': typeof AuthenticatedInstagramPublicarRoute
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/ligacao': typeof AuthenticatedLigacaoRoute
+  '/_authenticated/ligacao-historico': typeof AuthenticatedLigacaoHistoricoRoute
+  '/_authenticated/ligacao-numeros': typeof AuthenticatedLigacaoNumerosRoute
   '/_authenticated/meta-campanhas': typeof AuthenticatedMetaCampanhasRoute
   '/_authenticated/meta-metricas': typeof AuthenticatedMetaMetricasRoute
   '/_authenticated/meta-origem': typeof AuthenticatedMetaOrigemRoute
@@ -517,6 +555,7 @@ export interface FileRoutesById {
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
   '/api/public/webhooks/instagram': typeof ApiPublicWebhooksInstagramRoute
+  '/api/public/webhooks/livekit': typeof ApiPublicWebhooksLivekitRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -545,6 +584,7 @@ export interface FileRouteTypes {
     | '/facebook-metricas'
     | '/ganhe-conosco'
     | '/historico'
+    | '/ia-audio'
     | '/instagram-comentarios'
     | '/instagram-configuracoes'
     | '/instagram-direct'
@@ -552,6 +592,8 @@ export interface FileRouteTypes {
     | '/instagram-publicar'
     | '/leads'
     | '/ligacao'
+    | '/ligacao-historico'
+    | '/ligacao-numeros'
     | '/meta-campanhas'
     | '/meta-metricas'
     | '/meta-origem'
@@ -573,6 +615,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook'
     | '/api/public/webhooks/facebook'
     | '/api/public/webhooks/instagram'
+    | '/api/public/webhooks/livekit'
     | '/api/public/webhooks/whatsapp'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
@@ -599,6 +642,7 @@ export interface FileRouteTypes {
     | '/facebook-metricas'
     | '/ganhe-conosco'
     | '/historico'
+    | '/ia-audio'
     | '/instagram-comentarios'
     | '/instagram-configuracoes'
     | '/instagram-direct'
@@ -606,6 +650,8 @@ export interface FileRouteTypes {
     | '/instagram-publicar'
     | '/leads'
     | '/ligacao'
+    | '/ligacao-historico'
+    | '/ligacao-numeros'
     | '/meta-campanhas'
     | '/meta-metricas'
     | '/meta-origem'
@@ -627,6 +673,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook'
     | '/api/public/webhooks/facebook'
     | '/api/public/webhooks/instagram'
+    | '/api/public/webhooks/livekit'
     | '/api/public/webhooks/whatsapp'
     | '/lovable/email/transactional/preview'
   id:
@@ -654,6 +701,7 @@ export interface FileRouteTypes {
     | '/_authenticated/facebook-metricas'
     | '/_authenticated/ganhe-conosco'
     | '/_authenticated/historico'
+    | '/_authenticated/ia-audio'
     | '/_authenticated/instagram-comentarios'
     | '/_authenticated/instagram-configuracoes'
     | '/_authenticated/instagram-direct'
@@ -661,6 +709,8 @@ export interface FileRouteTypes {
     | '/_authenticated/instagram-publicar'
     | '/_authenticated/leads'
     | '/_authenticated/ligacao'
+    | '/_authenticated/ligacao-historico'
+    | '/_authenticated/ligacao-numeros'
     | '/_authenticated/meta-campanhas'
     | '/_authenticated/meta-metricas'
     | '/_authenticated/meta-origem'
@@ -682,6 +732,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook'
     | '/api/public/webhooks/facebook'
     | '/api/public/webhooks/instagram'
+    | '/api/public/webhooks/livekit'
     | '/api/public/webhooks/whatsapp'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
@@ -703,6 +754,7 @@ export interface RootRouteChildren {
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiPublicWebhooksFacebookRoute: typeof ApiPublicWebhooksFacebookRoute
   ApiPublicWebhooksInstagramRoute: typeof ApiPublicWebhooksInstagramRoute
+  ApiPublicWebhooksLivekitRoute: typeof ApiPublicWebhooksLivekitRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
@@ -870,6 +922,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoricoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ia-audio': {
+      id: '/_authenticated/ia-audio'
+      path: '/ia-audio'
+      fullPath: '/ia-audio'
+      preLoaderRoute: typeof AuthenticatedIaAudioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/instagram-comentarios': {
       id: '/_authenticated/instagram-comentarios'
       path: '/instagram-comentarios'
@@ -917,6 +976,20 @@ declare module '@tanstack/react-router' {
       path: '/ligacao'
       fullPath: '/ligacao'
       preLoaderRoute: typeof AuthenticatedLigacaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ligacao-historico': {
+      id: '/_authenticated/ligacao-historico'
+      path: '/ligacao-historico'
+      fullPath: '/ligacao-historico'
+      preLoaderRoute: typeof AuthenticatedLigacaoHistoricoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ligacao-numeros': {
+      id: '/_authenticated/ligacao-numeros'
+      path: '/ligacao-numeros'
+      fullPath: '/ligacao-numeros'
+      preLoaderRoute: typeof AuthenticatedLigacaoNumerosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/meta-campanhas': {
@@ -1066,6 +1139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksInstagramRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/livekit': {
+      id: '/api/public/webhooks/livekit'
+      path: '/api/public/webhooks/livekit'
+      fullPath: '/api/public/webhooks/livekit'
+      preLoaderRoute: typeof ApiPublicWebhooksLivekitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/whatsapp': {
       id: '/api/public/webhooks/whatsapp'
       path: '/api/public/webhooks/whatsapp'
@@ -1100,6 +1180,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFacebookMetricasRoute: typeof AuthenticatedFacebookMetricasRoute
   AuthenticatedGanheConoscoRoute: typeof AuthenticatedGanheConoscoRoute
   AuthenticatedHistoricoRoute: typeof AuthenticatedHistoricoRoute
+  AuthenticatedIaAudioRoute: typeof AuthenticatedIaAudioRoute
   AuthenticatedInstagramComentariosRoute: typeof AuthenticatedInstagramComentariosRoute
   AuthenticatedInstagramConfiguracoesRoute: typeof AuthenticatedInstagramConfiguracoesRoute
   AuthenticatedInstagramDirectRoute: typeof AuthenticatedInstagramDirectRoute
@@ -1107,6 +1188,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInstagramPublicarRoute: typeof AuthenticatedInstagramPublicarRoute
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedLigacaoRoute: typeof AuthenticatedLigacaoRoute
+  AuthenticatedLigacaoHistoricoRoute: typeof AuthenticatedLigacaoHistoricoRoute
+  AuthenticatedLigacaoNumerosRoute: typeof AuthenticatedLigacaoNumerosRoute
   AuthenticatedMetaCampanhasRoute: typeof AuthenticatedMetaCampanhasRoute
   AuthenticatedMetaMetricasRoute: typeof AuthenticatedMetaMetricasRoute
   AuthenticatedMetaOrigemRoute: typeof AuthenticatedMetaOrigemRoute
@@ -1139,6 +1222,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFacebookMetricasRoute: AuthenticatedFacebookMetricasRoute,
   AuthenticatedGanheConoscoRoute: AuthenticatedGanheConoscoRoute,
   AuthenticatedHistoricoRoute: AuthenticatedHistoricoRoute,
+  AuthenticatedIaAudioRoute: AuthenticatedIaAudioRoute,
   AuthenticatedInstagramComentariosRoute:
     AuthenticatedInstagramComentariosRoute,
   AuthenticatedInstagramConfiguracoesRoute:
@@ -1148,6 +1232,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInstagramPublicarRoute: AuthenticatedInstagramPublicarRoute,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedLigacaoRoute: AuthenticatedLigacaoRoute,
+  AuthenticatedLigacaoHistoricoRoute: AuthenticatedLigacaoHistoricoRoute,
+  AuthenticatedLigacaoNumerosRoute: AuthenticatedLigacaoNumerosRoute,
   AuthenticatedMetaCampanhasRoute: AuthenticatedMetaCampanhasRoute,
   AuthenticatedMetaMetricasRoute: AuthenticatedMetaMetricasRoute,
   AuthenticatedMetaOrigemRoute: AuthenticatedMetaOrigemRoute,
@@ -1183,6 +1269,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiPublicWebhooksFacebookRoute: ApiPublicWebhooksFacebookRoute,
   ApiPublicWebhooksInstagramRoute: ApiPublicWebhooksInstagramRoute,
+  ApiPublicWebhooksLivekitRoute: ApiPublicWebhooksLivekitRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
