@@ -9,7 +9,7 @@ export function ambienteCobranca(): "live" | "sandbox" {
 export async function consultarAcesso(userId: string, ambiente: string = ambienteCobranca()) {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const { data, error } = await chatDb.from("assinaturas")
-    .select("status, current_period_end, environment, stripe_subscription_id").eq("user_id", userId);
+    .select("status, current_period_end, environment, stripe_subscription_id, price_id").eq("user_id", userId);
   if (error) throw new Error("Não foi possível verificar a assinatura. Tente novamente.");
   const linhas = (data ?? []) as LinhaAcesso[];
   let tipo = avaliarAcesso(linhas, ambiente);

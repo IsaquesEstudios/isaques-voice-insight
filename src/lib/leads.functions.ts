@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 export const STATUS_LEAD = [
   { id: "novo", nome: "Novo" },
@@ -63,7 +63,7 @@ const digitos = (v: unknown) => {
 };
 
 export const listarLeads = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/leads")])
   .handler(async ({ context }) => {
     const chatDb = await db();
     const consultar = (sel: string) =>
@@ -83,7 +83,7 @@ export const listarLeads = createServerFn({ method: "GET" })
 
 /** Busca um lead existente pelo WhatsApp, telefone ou e-mail (para abrir em modo edição). */
 export const buscarLead = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/leads")])
   .inputValidator((i: { whatsapp?: string | null; telefone?: string | null; email?: string | null }) => ({
     whatsapp: digitos(i?.whatsapp),
     telefone: digitos(i?.telefone),
@@ -115,7 +115,7 @@ export const buscarLead = createServerFn({ method: "POST" })
   });
 
 export const salvarLead = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/leads")])
   .inputValidator((i: LeadInput) => {
     const status = txt(i?.status, 60) ?? "novo";
     return {
@@ -142,7 +142,7 @@ export const salvarLead = createServerFn({ method: "POST" })
   });
 
 export const excluirLead = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/leads")])
   .inputValidator((i: { id: string }) => {
     if (!/^[0-9a-f-]{36}$/i.test(i?.id ?? "")) throw new Error("Lead inválido.");
     return { id: i.id };
@@ -161,7 +161,7 @@ const AVISO_ESTRUTURA =
 
 /** Etiquetas (status) configuradas pelo usuário; usa o padrão quando ainda não houver configuração. */
 export const obterEstruturaLeads = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/leads")])
   .handler(async ({ context }) => {
     const chatDb = await db();
     const { data, error } = await chatDb
@@ -175,7 +175,7 @@ export const obterEstruturaLeads = createServerFn({ method: "GET" })
   });
 
 export const salvarEstruturaLeads = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/leads")])
   .inputValidator((i: { status: StatusLead[] }) => {
     const vistos = new Set<string>();
     const status = (Array.isArray(i?.status) ? i.status : [])

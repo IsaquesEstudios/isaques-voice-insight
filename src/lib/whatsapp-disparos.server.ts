@@ -8,18 +8,34 @@ export type ComponentesCampanha = {
   headerTexto?: string[];
   colunas?: string[]; // nomes das colunas do CSV usadas em cada variável do corpo
   recorrencia?: "unico" | "diario" | "semanal" | "mensal";
+  /** Dia escolhido no lembrete mensal: dia 31 vira 28 em fevereiro e volta a 31 em março. */
+  diaMes?: number;
 };
 
-/** Próxima data de um lembrete recorrente, sempre no futuro. */
-function proximaData(atual: string, recorrencia: string) {
-  const d = new Date(atual);
-  const agora = Date.now();
+/** Falha passageira (banco fora do ar): a próxima rodada tenta de novo, sem encerrar o envio. */
+export class FalhaTemporaria extends Error {}
+
+/** Envio reservado há mais tempo que isto foi interrompido no meio; não é repetido para não duplicar. */
+const RESERVA_MS = 10 * 60_000;
+const NAO_CONFIRMADO = "Não foi possível confirmar se a mensagem saiu. Confira a conversa antes de enviar de novo.";
+
+const FUSO_MS = 3 * 3600_000; // Horário de Brasília (sem horário de verão).
+const diaDoMes = (iso: string) => new Date(Date.parse(iso) - FUSO_MS).getUTCDate();
+
+/** Próxima data de um lembrete recorrente, sempre no futuro e no mesmo horário de Brasília. */
+export function proximaData(atual: string, recorrencia: string, diaMes = diaDoMes(atual), agora = Date.now()) {
+  const d = new Date(Date.parse(atual) - FUSO_MS);
   do {
-    if (recorrencia === "diario") d.setDate(d.getDate() + 1);
-    else if (recorrencia === "semanal") d.setDate(d.getDate() + 7);
-    else d.setMonth(d.getMonth() + 1);
-  } while (d.getTime() <= agora);
-  return d.toISOString();
+    if (recorrencia === "diario") d.setUTCDate(d.getUTCDate() + 1);
+    else if (recorrencia === "semanal") d.setUTCDate(d.getUTCDate() + 7);
+    else {
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      const ultimo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      d.setUTCDate(Math.min(diaMes, ultimo));
+    }
+  } while (d.getTime() + FUSO_MS <= agora);
+  return new Date(d.getTime() + FUSO_MS).toISOString();
 }
 
 export type EnvioResultado = { ok: true; waMessageId: string | null } | { ok: false; erro: string };
@@ -30,19 +46,21 @@ export async function tokenDoNumero(userId: string, phoneNumberId: string) {
   const { automacaoLiberada } = await import("./acesso.server");
   if (!(await automacaoLiberada(userId))) throw new Error("Assinatura inativa: assine o plano para voltar a enviar.");
   const { chatDb: supabaseAdmin } = await import("@/integrations/supabase/chat-db.server");
-  const { data: numero } = await supabaseAdmin
+  const { data: numero, error: erroNumero } = await supabaseAdmin
     .from("whatsapp_numeros")
     .select("waba_id")
     .eq("phone_number_id", phoneNumberId)
     .eq("user_id", userId)
     .maybeSingle();
+  if (erroNumero) throw new FalhaTemporaria("Não foi possível consultar o número agora.");
   if (!numero) throw new Error("Número não está mais conectado.");
-  const { data: conta } = await supabaseAdmin
+  const { data: conta, error: erroConta } = await supabaseAdmin
     .from("whatsapp_accounts")
     .select("access_token")
     .eq("user_id", userId)
     .eq("waba_id", numero.waba_id)
     .maybeSingle();
+  if (erroConta) throw new FalhaTemporaria("Não foi possível consultar a conexão do WhatsApp agora.");
   if (!conta?.access_token) {
     throw new Error("A autorização da Meta expirou. Conecte o WhatsApp novamente.");
   }
@@ -92,15 +110,19 @@ export async function enviarTemplate(params: {
       components: montarComponentes(params.componentes, params.variaveis),
     },
   };
-  const res = await fetch(`${GRAPH}/${params.phoneNumberId}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${params.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await res.json()) as {
-    messages?: { id: string }[];
-    error?: { message?: string; code?: number };
-  };
+  let res: Response;
+  let json: { messages?: { id: string }[]; error?: { message?: string; code?: number } };
+  try {
+    res = await fetch(`${GRAPH}/${params.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${params.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    });
+    json = await res.json();
+  } catch {
+    return { ok: false, erro: NAO_CONFIRMADO };
+  }
   if (!res.ok) {
     const codigo = json.error?.code ? ` (código ${json.error.code})` : "";
     return { ok: false, erro: `${json.error?.message ?? "A Meta recusou o envio."}${codigo}` };
@@ -205,15 +227,24 @@ export async function registrarNoChat(params: {
 
 const espera = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+type ContatoCampanha = {
+  id: string;
+  nome: string | null;
+  telefone: string;
+  variaveis: string[] | { body: string[]; headerTexto: string[] } | null;
+};
+
 /** Envia os contatos pendentes de uma campanha (em lotes, para respeitar limites da Meta). */
 export async function processarCampanha(campanhaId: string, limite = 50) {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const nada = { enviados: 0, falhas: 0, restantes: 0 };
+  // Campanha concluída não reabre, e uma ainda "preparando" espera a lista de contatos ficar completa.
   const { data: campanha } = await chatDb
     .from("whatsapp_campanhas")
-    .select(
-      "id, user_id, nome, phone_number_id, template_name, template_lang, componentes, enviados, falhas, total",
-    )
+    .update({ status: "enviando", erro: null, updated_at: new Date().toISOString() })
     .eq("id", campanhaId)
+    .in("status", ["agendada", "enviando", "falhou"])
+    .select("id, user_id, nome, phone_number_id, template_name, template_lang, componentes, total")
     .maybeSingle<{
       id: string;
       user_id: string;
@@ -222,45 +253,55 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
       template_name: string;
       template_lang: string;
       componentes: ComponentesCampanha | null;
-      enviados: number;
-      falhas: number;
       total: number;
     }>();
-  if (!campanha) return { enviados: 0, falhas: 0, restantes: 0 };
-
-  await chatDb.from("whatsapp_campanhas").update({ status: "enviando" }).eq("id", campanha.id);
+  if (!campanha) return nada;
 
   let token: string;
   let wabaId: string;
   try {
     ({ token, wabaId } = await tokenDoNumero(campanha.user_id, campanha.phone_number_id));
   } catch (erro) {
+    if (erro instanceof FalhaTemporaria) return nada;
     await chatDb
       .from("whatsapp_campanhas")
       .update({ status: "falhou", erro: (erro as Error).message })
       .eq("id", campanha.id);
-    return { enviados: 0, falhas: 0, restantes: 0 };
+    return nada;
   }
 
-  const { data: contatos } = await chatDb
+  // Envio interrompido no meio (servidor reiniciou): não sabemos se saiu, então não repete.
+  await chatDb
+    .from("whatsapp_campanha_contatos")
+    .update({ status: "falhou", erro: NAO_CONFIRMADO })
+    .eq("campanha_id", campanha.id)
+    .eq("status", "enviando")
+    .lt("enviado_em", new Date(Date.now() - RESERVA_MS).toISOString());
+
+  const { data: contatos, error: erroContatos } = await chatDb
     .from("whatsapp_campanha_contatos")
     .select("id, nome, telefone, variaveis")
     .eq("campanha_id", campanha.id)
     .eq("status", "pendente")
     .order("created_at", { ascending: true })
     .limit(limite);
+  if (erroContatos) return nada;
 
   const modeloTexto = (contatos ?? []).length
     ? await buscarTextoTemplate(token, wabaId, campanha.template_name, campanha.template_lang)
     : null;
   let enviados = 0;
   let falhas = 0;
-  for (const contato of (contatos ?? []) as {
-    id: string;
-    nome: string | null;
-    telefone: string;
-    variaveis: string[] | { body: string[]; headerTexto: string[] } | null;
-  }[]) {
+  for (const contato of (contatos ?? []) as ContatoCampanha[]) {
+    // Reserva o contato antes de enviar: duas rodadas ao mesmo tempo nunca mandam para a mesma pessoa.
+    const { data: reservado } = await chatDb
+      .from("whatsapp_campanha_contatos")
+      .update({ status: "enviando", enviado_em: new Date().toISOString() })
+      .eq("id", contato.id)
+      .eq("status", "pendente")
+      .select("id")
+      .maybeSingle<{ id: string }>();
+    if (!reservado) continue;
     const valores = Array.isArray(contato.variaveis)
       ? { body: contato.variaveis, headerTexto: [] }
       : contato.variaveis ?? { body: [], headerTexto: [] };
@@ -296,31 +337,87 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
       falhas += 1;
       await chatDb
         .from("whatsapp_campanha_contatos")
-        .update({ status: "falhou", erro: resultado.erro })
+        .update({ status: "falhou", erro: resultado.erro, enviado_em: null })
         .eq("id", contato.id);
     }
     await espera(350);
   }
 
-  const { count: restantes } = await chatDb
-    .from("whatsapp_campanha_contatos")
-    .select("id", { count: "exact", head: true })
-    .eq("campanha_id", campanha.id)
-    .eq("status", "pendente");
-
+  // Totais contados na lista, para rodadas simultâneas não sobrescreverem uma à outra.
+  const contar = async (status: string[]) => {
+    const { count, error } = await chatDb
+      .from("whatsapp_campanha_contatos")
+      .select("id", { count: "exact", head: true })
+      .eq("campanha_id", campanha.id)
+      .in("status", status);
+    return error ? null : count ?? 0;
+  };
+  const [restantes, totalEnviados, totalFalhas] = await Promise.all([
+    contar(["pendente", "enviando"]),
+    contar(["enviado"]),
+    contar(["falhou"]),
+  ]);
+  if (restantes === null || totalEnviados === null || totalFalhas === null) return { enviados, falhas, restantes: 0 };
   await chatDb
     .from("whatsapp_campanhas")
-    .update({
-      enviados: (campanha.enviados ?? 0) + enviados,
-      falhas: (campanha.falhas ?? 0) + falhas,
-      status: (restantes ?? 0) > 0 ? "enviando" : "concluida",
-    })
+    .update({ enviados: totalEnviados, falhas: totalFalhas })
     .eq("id", campanha.id);
+  if (restantes > 0) return { enviados, falhas, restantes };
 
-  // Campanha recorrente: ao terminar, agenda a próxima rodada com os mesmos contatos.
+  // Só uma rodada consegue concluir, e só ela agenda a próxima repetição.
+  const { data: concluida } = await chatDb
+    .from("whatsapp_campanhas")
+    .update({ status: "concluida" })
+    .eq("id", campanha.id)
+    .eq("status", "enviando")
+    .select("id")
+    .maybeSingle<{ id: string }>();
   const repetirDias = Number((campanha.componentes as { repetirDias?: number } | null)?.repetirDias ?? 0);
-  if ((restantes ?? 0) === 0 && repetirDias > 0 && (contatos ?? []).length > 0) {
-    const { data: nova } = await chatDb
+  if (concluida && repetirDias > 0 && totalEnviados + totalFalhas > 0) await repetirCampanha(campanha, repetirDias);
+
+  return { enviados, falhas, restantes };
+}
+
+export type NovoContato = { nome: string | null; telefone: string; variaveis: unknown };
+
+/** Grava a lista em blocos e só então libera a campanha; se algo falhar, nada fica pela metade. */
+export async function gravarContatos(campanhaId: string, userId: string, contatos: NovoContato[], status: "agendada" | "enviando") {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  let falha: string | null = null;
+  for (let i = 0; i < contatos.length && !falha; i += 500) {
+    const { error } = await chatDb.from("whatsapp_campanha_contatos").insert(
+      contatos.slice(i, i + 500).map((c) => ({ ...c, campanha_id: campanhaId, user_id: userId, status: "pendente" })) as never,
+    );
+    falha = error?.message ?? null;
+  }
+  if (!falha) falha = (await chatDb.from("whatsapp_campanhas").update({ status }).eq("id", campanhaId)).error?.message ?? null;
+  if (!falha) return;
+  await chatDb.from("whatsapp_campanha_contatos").delete().eq("campanha_id", campanhaId);
+  await chatDb.from("whatsapp_campanhas").delete().eq("id", campanhaId);
+  throw new Error(`Não foi possível gravar os contatos da campanha: ${falha}`);
+}
+
+/** Campanha recorrente: agenda a próxima rodada com os mesmos contatos. */
+async function repetirCampanha(
+  campanha: { id: string; user_id: string; nome: string; phone_number_id: string; template_name: string; template_lang: string; componentes: ComponentesCampanha | null; total: number },
+  dias: number,
+) {
+  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  try {
+    // O banco devolve no máximo 1.000 linhas por leitura: busca a lista inteira em páginas.
+    const todos: NovoContato[] = [];
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await chatDb
+        .from("whatsapp_campanha_contatos")
+        .select("nome, telefone, variaveis")
+        .eq("campanha_id", campanha.id)
+        .order("id", { ascending: true })
+        .range(de, de + 999);
+      if (error) throw new Error(error.message);
+      todos.push(...((data ?? []) as NovoContato[]));
+      if ((data ?? []).length < 1000) break;
+    }
+    const { data: nova, error } = await chatDb
       .from("whatsapp_campanhas")
       .insert({
         user_id: campanha.user_id,
@@ -329,44 +426,37 @@ export async function processarCampanha(campanhaId: string, limite = 50) {
         template_name: campanha.template_name,
         template_lang: campanha.template_lang,
         componentes: campanha.componentes,
-        status: "agendada",
-        agendada_para: new Date(Date.now() + repetirDias * 86_400_000).toISOString(),
-        total: campanha.total,
+        status: "preparando",
+        agendada_para: new Date(Date.now() + dias * 86_400_000).toISOString(),
+        total: todos.length,
       })
       .select("id")
       .maybeSingle<{ id: string }>();
-    if (nova) {
-      const { data: todos } = await chatDb
-        .from("whatsapp_campanha_contatos")
-        .select("nome, telefone, variaveis")
-        .eq("campanha_id", campanha.id)
-        .limit(10000);
-      const linhas = ((todos ?? []) as { nome: string | null; telefone: string; variaveis: unknown }[]).map((c) => ({
-        campanha_id: nova.id,
-        user_id: campanha.user_id,
-        nome: c.nome,
-        telefone: c.telefone,
-        variaveis: c.variaveis,
-        status: "pendente",
-      }));
-      for (let i = 0; i < linhas.length; i += 500) {
-        await chatDb.from("whatsapp_campanha_contatos").insert(linhas.slice(i, i + 500) as never);
-      }
-    }
+    if (error || !nova) throw new Error(error?.message ?? "sem retorno");
+    await gravarContatos(nova.id, campanha.user_id, todos, "agendada");
+  } catch (e) {
+    console.error("repetir campanha", e instanceof Error ? e.message : e);
+    await chatDb
+      .from("whatsapp_campanhas")
+      .update({ erro: "A próxima repetição não foi agendada. Crie a campanha novamente." })
+      .eq("id", campanha.id);
   }
-
-  return { enviados, falhas, restantes: restantes ?? 0 };
 }
 
 /** Envia um lembrete agendado. */
 export async function processarLembrete(lembreteId: string) {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+  const agora = new Date().toISOString();
+  // Reserva: outra rodada (ou uma edição para o futuro) não envia o mesmo lembrete.
   const { data: lembrete } = await chatDb
     .from("whatsapp_lembretes")
+    .update({ status: "enviando", updated_at: agora })
+    .eq("id", lembreteId)
+    .eq("status", "agendado")
+    .lte("agendado_para", agora)
     .select(
       "id, user_id, nome, telefone, phone_number_id, template_name, template_lang, componentes, variaveis, agendado_para",
     )
-    .eq("id", lembreteId)
     .maybeSingle<{
       id: string;
       user_id: string;
@@ -380,57 +470,62 @@ export async function processarLembrete(lembreteId: string) {
       agendado_para: string;
     }>();
   if (!lembrete) return;
-  const recorrencia = lembrete.componentes?.recorrencia ?? "unico";
+  const concluir = (dados: Record<string, unknown>) =>
+    chatDb.from("whatsapp_lembretes").update(dados as never).eq("id", lembrete.id).eq("status", "enviando");
 
+  let token: string;
+  let wabaId: string;
   try {
-    const { token, wabaId } = await tokenDoNumero(lembrete.user_id, lembrete.phone_number_id);
-    const resultado = await enviarTemplate({
-      token,
-      phoneNumberId: lembrete.phone_number_id,
-      telefone: lembrete.telefone,
-      templateName: lembrete.template_name,
-      templateLang: lembrete.template_lang,
-      componentes: lembrete.componentes ?? {},
-      variaveis: lembrete.variaveis ?? [],
-    });
-    if (resultado.ok) {
-      await chatDb
-        .from("whatsapp_lembretes")
-        .update({
-          status: recorrencia === "unico" ? "enviado" : "agendado",
-          erro: null,
-          wa_message_id: resultado.waMessageId,
-          enviado_em: new Date().toISOString(),
-          ...(recorrencia === "unico"
-            ? {}
-            : { agendado_para: proximaData(lembrete.agendado_para, recorrencia) }),
-        })
-        .eq("id", lembrete.id);
-      await registrarNoChat({
-        userId: lembrete.user_id,
-        phoneNumberId: lembrete.phone_number_id,
-        telefone: lembrete.telefone,
-        nome: lembrete.nome,
-        texto: preencherTemplate(
-          await buscarTextoTemplate(token, wabaId, lembrete.template_name, lembrete.template_lang),
-          lembrete.template_name,
-          lembrete.variaveis ?? [],
-          lembrete.componentes?.headerTexto ?? [],
-        ),
-        waMessageId: resultado.waMessageId,
-      });
-    } else {
-      await chatDb
-        .from("whatsapp_lembretes")
-        .update({ status: "falhou", erro: resultado.erro })
-        .eq("id", lembrete.id);
-    }
+    ({ token, wabaId } = await tokenDoNumero(lembrete.user_id, lembrete.phone_number_id));
   } catch (erro) {
-    await chatDb
-      .from("whatsapp_lembretes")
-      .update({ status: "falhou", erro: (erro as Error).message })
-      .eq("id", lembrete.id);
+    if (erro instanceof FalhaTemporaria) await concluir({ status: "agendado" });
+    else await concluir(depoisDoLembrete(lembrete, (erro as Error).message));
+    return;
   }
+  const resultado = await enviarTemplate({
+    token,
+    phoneNumberId: lembrete.phone_number_id,
+    telefone: lembrete.telefone,
+    templateName: lembrete.template_name,
+    templateLang: lembrete.template_lang,
+    componentes: lembrete.componentes ?? {},
+    variaveis: lembrete.variaveis ?? [],
+  });
+  if (!resultado.ok) {
+    await concluir(depoisDoLembrete(lembrete, resultado.erro));
+    return;
+  }
+  await concluir({
+    ...depoisDoLembrete(lembrete, null),
+    wa_message_id: resultado.waMessageId,
+    enviado_em: new Date().toISOString(),
+  });
+  await registrarNoChat({
+    userId: lembrete.user_id,
+    phoneNumberId: lembrete.phone_number_id,
+    telefone: lembrete.telefone,
+    nome: lembrete.nome,
+    texto: preencherTemplate(
+      await buscarTextoTemplate(token, wabaId, lembrete.template_name, lembrete.template_lang),
+      lembrete.template_name,
+      lembrete.variaveis ?? [],
+      lembrete.componentes?.headerTexto ?? [],
+    ),
+    waMessageId: resultado.waMessageId,
+  });
+}
+
+/** Único encerra; recorrente sempre segue para a próxima data, mesmo que esta vez tenha falhado. */
+function depoisDoLembrete(l: { componentes: ComponentesCampanha | null; agendado_para: string }, erro: string | null) {
+  const recorrencia = l.componentes?.recorrencia ?? "unico";
+  if (recorrencia === "unico") return { status: erro ? "falhou" : "enviado", erro };
+  const diaMes = l.componentes?.diaMes ?? diaDoMes(l.agendado_para);
+  return {
+    status: "agendado",
+    erro,
+    agendado_para: proximaData(l.agendado_para, recorrencia, diaMes),
+    ...(recorrencia === "mensal" ? { componentes: { ...l.componentes, diaMes } } : {}),
+  };
 }
 
 /** Roda tudo o que está vencido (campanhas agendadas/em andamento e lembretes). */
@@ -438,23 +533,26 @@ export async function processarPendentes() {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const agora = new Date().toISOString();
 
+  // Só as que já podem sair: campanhas futuras não ocupam a vez de uma vencida.
   const { data: campanhas } = await chatDb
     .from("whatsapp_campanhas")
-    .select("id, status, agendada_para")
+    .select("id")
     .in("status", ["agendada", "enviando"])
+    .or(`status.eq.enviando,agendada_para.is.null,agendada_para.lte."${agora}"`)
+    // A que recebeu atenção há mais tempo vai primeiro, para uma lista grande não segurar as outras.
+    .order("updated_at", { ascending: true })
     .limit(10);
+  for (const campanha of (campanhas ?? []) as { id: string }[]) await processarCampanha(campanha.id);
 
-  let campanhasProcessadas = 0;
-  for (const campanha of (campanhas ?? []) as {
-    id: string;
-    status: string;
-    agendada_para: string | null;
-  }[]) {
-    if (campanha.status === "agendada" && campanha.agendada_para && campanha.agendada_para > agora) {
-      continue;
-    }
-    await processarCampanha(campanha.id);
-    campanhasProcessadas += 1;
+  // Lembrete interrompido no meio: não repete o envio desta vez.
+  const { data: parados } = await chatDb
+    .from("whatsapp_lembretes")
+    .select("id, componentes, agendado_para")
+    .eq("status", "enviando")
+    .lt("updated_at", new Date(Date.now() - RESERVA_MS).toISOString())
+    .limit(30);
+  for (const l of (parados ?? []) as { id: string; componentes: ComponentesCampanha | null; agendado_para: string }[]) {
+    await chatDb.from("whatsapp_lembretes").update(depoisDoLembrete(l, NAO_CONFIRMADO) as never).eq("id", l.id).eq("status", "enviando");
   }
 
   const { data: lembretes } = await chatDb
@@ -462,11 +560,9 @@ export async function processarPendentes() {
     .select("id")
     .eq("status", "agendado")
     .lte("agendado_para", agora)
+    .order("agendado_para", { ascending: true })
     .limit(30);
+  for (const lembrete of (lembretes ?? []) as { id: string }[]) await processarLembrete(lembrete.id);
 
-  for (const lembrete of (lembretes ?? []) as { id: string }[]) {
-    await processarLembrete(lembrete.id);
-  }
-
-  return { campanhas: campanhasProcessadas, lembretes: (lembretes ?? []).length };
+  return { campanhas: (campanhas ?? []).length, lembretes: (lembretes ?? []).length };
 }

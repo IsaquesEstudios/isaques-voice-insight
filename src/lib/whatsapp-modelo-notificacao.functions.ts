@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 /** Garante o modelo em todas as contas do dono e devolve o status geral. */
 export const statusModeloNotificacao = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/assistentes")])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { garantirModeloNotificacao } = await import("./whatsapp-modelo-notificacao.server");

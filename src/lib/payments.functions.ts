@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { exigirPaginaSemAssinatura } from "@/lib/permissao-middleware";
+import { ehCortesia } from "@/lib/acesso";
+import { PLANO_PADRAO } from "@/lib/planos";
 import { type StripeEnv, createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
 
 type CheckoutSessionResult = { clientSecret: string } | { error: string };
@@ -38,9 +41,10 @@ async function resolveOrCreateCustomer(
 }
 
 export const createCheckoutSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigirPaginaSemAssinatura("/cobranca")])
   .inputValidator((data: { priceId: string; returnUrl: string; environment: StripeEnv }) => {
-    if (!/^[a-zA-Z0-9_-]+$/.test(data.priceId)) throw new Error("Plano inválido");
+    // Os adicionais só entram dentro de uma assinatura existente, nunca como compra separada.
+    if (data.priceId !== PLANO_PADRAO) throw new Error("Plano inválido");
     if (data.environment !== "sandbox" && data.environment !== "live") throw new Error("Ambiente inválido");
     return data;
   })
@@ -57,6 +61,18 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
 
       const customerId = await resolveOrCreateCustomer(stripe, { email, userId });
 
+      const { data: registradas, error: erroRegistradas } = await (await import("@/integrations/supabase/chat-db.server")).chatDb
+        .from("assinaturas").select("status, environment, stripe_subscription_id").eq("user_id", userId).eq("environment", data.environment);
+      if (erroRegistradas) throw new Error("Não foi possível conferir sua assinatura. Tente novamente.");
+      const naStripe = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+      const historico = [...((registradas ?? []) as { status: string; stripe_subscription_id: string }[]).filter((l) => !ehCortesia(l)), ...naStripe.data]
+        .map((l) => l.status).filter((s) => !s.startsWith("incomplete"));
+      if (naStripe.data.some((s) => ["active", "trialing", "past_due", "unpaid", "paused"].includes(s.status))) {
+        throw new Error("Sua conta já tem uma assinatura. Use Gerenciar assinatura em Cobrança para reativar ou atualizar o pagamento.");
+      }
+      // O teste grátis vale uma única vez por conta.
+      const testeGratis = historico.length === 0;
+
       const session = await stripe.checkout.sessions.create({
         line_items: [{ price: stripePrice.id, quantity: 1 }],
         mode: isRecurring ? "subscription" : "payment",
@@ -65,7 +81,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         customer: customerId,
         allow_promotion_codes: true,
         metadata: { userId, managed_payments: "false" },
-        ...(isRecurring && { subscription_data: { metadata: { userId }, trial_period_days: 7 } }),
+        ...(isRecurring && { subscription_data: { metadata: { userId }, ...(testeGratis ? { trial_period_days: 7 } : {}) } }),
       });
 
       return { clientSecret: session.client_secret ?? "" };
@@ -123,7 +139,7 @@ export const getMinhaAssinatura = createServerFn({ method: "POST" })
   });
 
 export const createPortalSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigirPaginaSemAssinatura("/cobranca")])
   .inputValidator((data: { returnUrl: string; environment: StripeEnv }) => data)
   .handler(async ({ data, context }): Promise<{ url: string } | { error: string }> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");

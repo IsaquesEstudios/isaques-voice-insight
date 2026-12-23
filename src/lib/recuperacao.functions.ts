@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 /** Avisos da verificação automática: falhas repetidas e total recuperado hoje. */
 export const avisosRecuperacao = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/whatsapp-numeros", "/whatsapp"])])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

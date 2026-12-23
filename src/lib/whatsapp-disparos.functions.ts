@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 const AVISO_TABELAS =
   "As tabelas de disparos ainda não existem no banco externo. Rode o SQL enviado no SQL Editor do seu Supabase externo.";
@@ -44,7 +44,7 @@ const campanhaSchema = z.object({
 });
 
 export const listarCampanhasWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb
@@ -61,7 +61,7 @@ export const listarCampanhasWhatsapp = createServerFn({ method: "GET" })
   });
 
 export const listarContatosCampanha = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => z.object({ campanhaId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -78,7 +78,7 @@ export const listarContatosCampanha = createServerFn({ method: "POST" })
   });
 
 export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => campanhaSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -93,7 +93,8 @@ export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
         template_name: data.templateName,
         template_lang: data.templateLang,
         componentes: { header: data.header ?? null, repetirDias: data.repetirDias ?? null },
-        status: agendada ? "agendada" : "enviando",
+        // Só é liberada depois que a lista de contatos estiver toda gravada.
+        status: "preparando",
         agendada_para: agendada,
         total: data.contatos.length,
       })
@@ -102,27 +103,23 @@ export const criarCampanhaWhatsapp = createServerFn({ method: "POST" })
     if (tabelaAusente(error)) throw new Error(AVISO_TABELAS);
     if (error || !campanha) throw new Error(error?.message ?? "Não foi possível criar a campanha.");
 
-    const { error: contatosError } = await chatDb.from("whatsapp_campanha_contatos").insert(
+    const { gravarContatos, processarCampanha } = await import("@/lib/whatsapp-disparos.server");
+    await gravarContatos(
+      campanha.id,
+      context.userId,
       data.contatos.map((contato) => ({
-        campanha_id: campanha.id,
-        user_id: context.userId,
         nome: contato.nome ?? null,
         telefone: contato.telefone,
         variaveis: { body: contato.variaveis, headerTexto: contato.headerTexto },
-        status: "pendente",
       })),
+      agendada ? "agendada" : "enviando",
     );
-    if (contatosError) throw new Error(contatosError.message);
-
-    if (!agendada) {
-      const { processarCampanha } = await import("@/lib/whatsapp-disparos.server");
-      await processarCampanha(campanha.id);
-    }
+    if (!agendada) await processarCampanha(campanha.id);
     return { ok: true as const, id: campanha.id };
   });
 
 export const excluirCampanhaWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -156,7 +153,7 @@ const lembreteSchema = z.object({
 });
 
 export const listarLembretesWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb
@@ -180,7 +177,7 @@ export const listarLembretesWhatsapp = createServerFn({ method: "GET" })
   });
 
 export const salvarLembreteWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => lembreteSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -216,7 +213,7 @@ const lembretesMassaSchema = lembreteSchema
   });
 
 export const salvarLembretesEmMassa = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => lembretesMassaSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -243,7 +240,7 @@ export const salvarLembretesEmMassa = createServerFn({ method: "POST" })
   });
 
 export const excluirLembreteWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -258,7 +255,7 @@ export const excluirLembreteWhatsapp = createServerFn({ method: "POST" })
 
 /** Continua manualmente uma campanha (útil quando o agendamento ainda não rodou). */
 export const processarCampanhaAgora = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-disparos")])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");

@@ -35,23 +35,17 @@ type Comentario = {
   respostas: { tipo: "publica" | "privada"; texto: string }[];
 };
 
-const INICIAIS: Comentario[] = [
-  { id: "1", usuario: "@ana.souza", post: "Lançamento da nova coleção", texto: "Quanto custa? 😍", respostas: [] },
-  { id: "2", usuario: "@joao.p", post: "Lançamento da nova coleção", texto: "Tem entrega para Curitiba?", respostas: [] },
-  { id: "3", usuario: "@carla.m", post: "Dicas da semana", texto: "Quero saber mais!", respostas: [] },
-];
-
 function ComentariosPage() {
   const ig = useInstagram();
   const listar = useServerFn(listarComentariosInstagram);
   const publica = useServerFn(responderComentarioInstagram);
   const privada = useServerFn(enviarDirectInstagram);
-  const [lista, setLista] = useState<Comentario[]>(INICIAIS);
+  const [lista, setLista] = useState<Comentario[]>([]);
   const [textos, setTextos] = useState<Record<string, string>>({});
   const [auto, setAuto] = useState(true);
 
   useEffect(() => {
-    if (!ig.conexao) return setLista(INICIAIS);
+    if (!ig.conexao) return setLista([]);
     listar({ data: ig.conexao })
       .then((r) => setLista(r.map((c) => ({ ...c, respostas: [] }))))
       .catch((e) => toast.error(e instanceof Error ? e.message : "Falha ao carregar comentários."));
@@ -102,6 +96,11 @@ function ComentariosPage() {
         </Card>
 
         <div className="space-y-4">
+          {!lista.length ? (
+            <Card className="p-4 text-sm text-muted-foreground">
+              {ig.conexao ? "Nenhum comentário para mostrar." : "Conecte o Instagram para ver os comentários."}
+            </Card>
+          ) : null}
           {lista.map((c) => (
             <Card key={c.id} className="space-y-3 p-4">
               <div className="flex items-start gap-3">

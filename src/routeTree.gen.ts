@@ -24,7 +24,6 @@ import { Route as AuthenticatedChavesApiRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCobrancaRouteImport } from './routes/_authenticated/cobranca'
 import { Route as AuthenticatedComeceAquiRouteImport } from './routes/_authenticated/comece-aqui'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
-import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEmailsRouteImport } from './routes/_authenticated/emails'
 import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
@@ -142,11 +141,6 @@ const AuthenticatedConfiguracoesRoute =
     path: '/configuracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
-  id: '/crm',
-  path: '/crm',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -377,7 +371,6 @@ export interface FileRoutesByFullPath {
   '/cobranca': typeof AuthenticatedCobrancaRoute
   '/comece-aqui': typeof AuthenticatedComeceAquiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
-  '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/emails': typeof AuthenticatedEmailsRoute
   '/equipe': typeof AuthenticatedEquipeRoute
@@ -432,7 +425,6 @@ export interface FileRoutesByTo {
   '/cobranca': typeof AuthenticatedCobrancaRoute
   '/comece-aqui': typeof AuthenticatedComeceAquiRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
-  '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/emails': typeof AuthenticatedEmailsRoute
   '/equipe': typeof AuthenticatedEquipeRoute
@@ -489,7 +481,6 @@ export interface FileRoutesById {
   '/_authenticated/cobranca': typeof AuthenticatedCobrancaRoute
   '/_authenticated/comece-aqui': typeof AuthenticatedComeceAquiRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
-  '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/emails': typeof AuthenticatedEmailsRoute
   '/_authenticated/equipe': typeof AuthenticatedEquipeRoute
@@ -546,7 +537,6 @@ export interface FileRouteTypes {
     | '/cobranca'
     | '/comece-aqui'
     | '/configuracoes'
-    | '/crm'
     | '/dashboard'
     | '/emails'
     | '/equipe'
@@ -601,7 +591,6 @@ export interface FileRouteTypes {
     | '/cobranca'
     | '/comece-aqui'
     | '/configuracoes'
-    | '/crm'
     | '/dashboard'
     | '/emails'
     | '/equipe'
@@ -657,7 +646,6 @@ export interface FileRouteTypes {
     | '/_authenticated/cobranca'
     | '/_authenticated/comece-aqui'
     | '/_authenticated/configuracoes'
-    | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/emails'
     | '/_authenticated/equipe'
@@ -824,13 +812,6 @@ declare module '@tanstack/react-router' {
       path: '/configuracoes'
       fullPath: '/configuracoes'
       preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/crm': {
-      id: '/_authenticated/crm'
-      path: '/crm'
-      fullPath: '/crm'
-      preLoaderRoute: typeof AuthenticatedCrmRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -1111,7 +1092,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCobrancaRoute: typeof AuthenticatedCobrancaRoute
   AuthenticatedComeceAquiRoute: typeof AuthenticatedComeceAquiRoute
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
-  AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEmailsRoute: typeof AuthenticatedEmailsRoute
   AuthenticatedEquipeRoute: typeof AuthenticatedEquipeRoute
@@ -1150,7 +1130,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCobrancaRoute: AuthenticatedCobrancaRoute,
   AuthenticatedComeceAquiRoute: AuthenticatedComeceAquiRoute,
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
-  AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEmailsRoute: AuthenticatedEmailsRoute,
   AuthenticatedEquipeRoute: AuthenticatedEquipeRoute,

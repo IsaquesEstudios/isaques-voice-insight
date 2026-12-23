@@ -45,6 +45,8 @@ export function FaturamentoSection() {
   });
 
   const ativa = temAcesso(assinatura.data ?? null);
+  // Pagamento atrasado também precisa do botão que leva à fatura.
+  const existente = ativa || ["past_due", "unpaid", "paused"].includes(assinatura.data?.status ?? "");
   const cortesia = ativa && !!assinatura.data?.cortesia;
   const jaAtiva = useRef(ativa);
   useEffect(() => {
@@ -80,7 +82,7 @@ export function FaturamentoSection() {
                 : ""}
             </p>
           </div>
-          {cortesia ? null : ativa ? (
+          {cortesia ? null : existente ? (
             <Button variant="outline" onClick={abrirPortal}>
               <ExternalLink />Gerenciar assinatura
             </Button>

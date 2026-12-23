@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import {
   AtSign,
   BarChart3,
@@ -20,7 +21,8 @@ import {
   NOTIFICACOES_EMAIL,
   type NotificacaoEmailId,
 } from "@/lib/emails-notificacoes";
-import { getEmailDestino } from "@/lib/emails-notificacoes.functions";
+import { translateError } from "@/lib/error-messages";
+import { getEmailDestino, obterPreferenciasEmail, salvarPreferenciasEmail } from "@/lib/emails-notificacoes.functions";
 
 export const Route = createFileRoute("/_authenticated/emails")({
   head: () => ({
@@ -43,6 +45,8 @@ export const Route = createFileRoute("/_authenticated/emails")({
   component: EmailsPage,
 });
 
+const CHAVE_PREFERENCIAS = ["email-preferencias"] as const;
+
 type Estado = Record<NotificacaoEmailId, boolean>;
 
 const ESTADO_INICIAL: Estado = NOTIFICACOES_EMAIL.reduce(
@@ -63,28 +67,32 @@ function EmailsPage() {
     staleTime: 60_000,
   });
 
-  const [estado, setEstado] = useState<Estado>(ESTADO_INICIAL);
-  const [pronto, setPronto] = useState(false);
+  const qc = useQueryClient();
+  const lerPreferencias = useServerFn(obterPreferenciasEmail);
+  const salvarPreferencias = useServerFn(salvarPreferenciasEmail);
+  const preferencias = useQuery({ queryKey: CHAVE_PREFERENCIAS, queryFn: () => lerPreferencias() });
+  const salvar = useMutation({
+    mutationFn: (valores: Estado) => salvarPreferencias({ data: valores }),
+    onSuccess: (_r, valores) => {
+      qc.setQueryData(CHAVE_PREFERENCIAS, { salvo: true, valores });
+      window.localStorage.removeItem(CHAVE_NOTIFICACOES);
+    },
+    onError: (e) => toast.error(translateError(e, "Não foi possível salvar o aviso.")),
+  });
+  const estado = (salvar.isPending ? salvar.variables : preferencias.data?.valores) ?? ESTADO_INICIAL;
 
+  // A escolha antiga ficava só neste navegador: passa para a conta uma única vez.
+  const nuncaSalvou = preferencias.data?.salvo === false;
+  const { mutate } = salvar;
   useEffect(() => {
+    if (!nuncaSalvou) return;
     try {
-      const salvo = window.localStorage.getItem(CHAVE_NOTIFICACOES);
-      if (salvo) setEstado({ ...ESTADO_INICIAL, ...JSON.parse(salvo) });
+      const antigo = JSON.parse(window.localStorage.getItem(CHAVE_NOTIFICACOES) ?? "null") as Partial<Estado> | null;
+      if (antigo) mutate({ reuniao: antigo.reuniao !== false, metricas: antigo.metricas !== false });
     } catch {
-      // Sem preferência salva: mantém o padrão ligado.
+      // Sem preferência antiga válida: vale o padrão ligado.
     }
-    setPronto(true);
-  }, []);
-
-  function alternar(id: NotificacaoEmailId, ligado: boolean) {
-    const novo = { ...estado, [id]: ligado };
-    setEstado(novo);
-    try {
-      window.localStorage.setItem(CHAVE_NOTIFICACOES, JSON.stringify(novo));
-    } catch {
-      // Armazenamento indisponível: a escolha vale só nesta sessão.
-    }
-  }
+  }, [nuncaSalvou, mutate]);
 
   const email = destino?.email?.trim() ?? "";
 
@@ -143,8 +151,9 @@ function EmailsPage() {
                     </div>
                   </div>
                   <Switch
-                    checked={pronto ? estado[n.id] : n.padrao}
-                    onCheckedChange={(v) => alternar(n.id, v)}
+                    checked={estado[n.id]}
+                    disabled={!preferencias.data || salvar.isPending}
+                    onCheckedChange={(v) => mutate({ ...estado, [n.id]: v })}
                     aria-label={n.titulo}
                   />
                 </div>
@@ -176,8 +185,7 @@ function EmailsPage() {
             </div>
 
             <p className="text-[11px] text-muted-foreground">
-              Os avisos saem pelo e-mail da Omniasyn assim que o envio automático for liberado para
-              a sua conta.
+              Os avisos saem pelo e-mail da Omniasyn. Se não encontrar, confira a caixa de spam.
             </p>
           </CardContent>
         </Card>

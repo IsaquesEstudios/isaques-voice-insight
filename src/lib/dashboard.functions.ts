@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
+import { podeAcessar } from "@/lib/equipe";
 
 type DashboardChannelPoint = {
   date: string;
@@ -56,6 +57,8 @@ export type DashboardOverview = {
 
 const inputSchema = z.object({ days: z.number().int().min(7).max(90) });
 
+type TotaisWhatsapp = { mensagens: number; recebidas: number; conversas: number; ativas: number; nao_lidas: number; por_dia: Record<string, number> };
+
 function dayKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
@@ -77,7 +80,6 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     start.setUTCHours(0, 0, 0, 0);
     start.setUTCDate(start.getUTCDate() - (data.days - 1));
     const startIso = start.toISOString();
-    const last24HoursIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
 
     const livePromise: Promise<Set<string>> = (async () => {
       try {
@@ -95,7 +97,7 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       profileResult,
       numbersResult,
       conversationsResult,
-      messagesResult,
+      totaisResult,
       campaignsResult,
       meetingsResult,
       transcriptsResult,
@@ -111,14 +113,9 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         .select("id, contato_nome, contato_wa_id, ultima_mensagem, ultima_em, nao_lidas")
         .eq("user_id", context.userId)
         .order("ultima_em", { ascending: false })
-        .limit(1000),
-      chatDb
-        .from("whatsapp_mensagens")
-        .select("criado_em")
-        .eq("user_id", context.userId)
-        .gte("criado_em", startIso)
-        .order("criado_em", { ascending: false })
-        .limit(10000),
+        .limit(30),
+      // Totais somados no banco: a leitura de linhas para em 1.000 e mostrava números menores que os reais.
+      chatDb.rpc("painel_whatsapp", { p_user_id: context.userId, p_desde: startIso }),
       chatDb
         .from("whatsapp_campanhas")
         .select("id, nome, status, total, enviados, falhas, agendada_para, created_at")
@@ -172,7 +169,8 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       ultima_em: string;
       nao_lidas: number;
     }>;
-    const messages = (messagesResult.data ?? []) as Array<{ criado_em: string }>;
+    if (totaisResult.error || !totaisResult.data) throw new Error("Não foi possível somar as mensagens do período.");
+    const totais = totaisResult.data as TotaisWhatsapp;
     const campaigns = (campaignsResult.data ?? []) as Array<{
       id: string;
       nome: string;
@@ -219,9 +217,9 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         reunioes: 0,
       });
     }
-    for (const message of messages) {
-      const point = chartMap.get(message.criado_em.slice(0, 10));
-      if (point) point.whatsapp += 1;
+    for (const [dia, total] of Object.entries(totais.por_dia)) {
+      const point = chartMap.get(dia);
+      if (point) point.whatsapp = total;
     }
     for (const campaign of periodCampaigns) {
       const point = chartMap.get(campaign.created_at.slice(0, 10));
@@ -261,13 +259,15 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
         href: "/reunioes" as const,
       })),
     ]
+      // Nomes e mensagens de clientes só aparecem para quem tem acesso à página de origem.
+      .filter((item) => podeAcessar(item.href, { isOwner: context.isOwner, permissoes: context.memberPermissions ?? [] }))
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
       .slice(0, 30);
 
     return {
       summary: {
-        whatsappMessages: messages.length,
-        whatsappConversations: conversations.filter((conversation) => conversation.ultima_em >= startIso).length,
+        whatsappMessages: totais.mensagens,
+        whatsappConversations: totais.conversas,
         campaignContacts: periodCampaigns.reduce(
           (total, campaign) => total + Number(campaign.total ?? 0),
           0,
@@ -276,9 +276,9 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
       },
       whatsapp: {
         connectedNumbers: numbers.filter((number) => number.status === "conectado").length,
-        activeConversations: conversations.filter((conversation) => conversation.ultima_em >= last24HoursIso).length,
-        unread: conversations.reduce((total, conversation) => total + Number(conversation.nao_lidas ?? 0), 0),
-        messages: messages.length,
+        activeConversations: totais.ativas,
+        unread: totais.nao_lidas,
+        messages: totais.mensagens,
         aiActive: numbers.filter((number) => Boolean(number.whatsapp_ai_agent_id)).length,
       },
       campaigns: {
@@ -321,22 +321,7 @@ export const getTokensIa = createServerFn({ method: "POST" })
     const start = new Date();
     start.setUTCHours(0, 0, 0, 0);
     start.setUTCDate(start.getUTCDate() - (data.days - 1));
-    const { data: rows, error } = await chatDb
-      .from("whatsapp_ai_runs")
-      .select("prompt_tokens, output_tokens, cached_tokens, total_tokens")
-      .eq("user_id", context.userId)
-      .gte("created_at", start.toISOString())
-      .not("total_tokens", "is", null)
-      .limit(50000);
-    const vazio = { total: 0, prompt: 0, output: 0, cached: 0, respostas: 0 };
-    if (error) return { disponivel: false, ...vazio };
-    const soma = { ...vazio };
-    for (const r of (rows ?? []) as Record<string, number | null>[]) {
-      soma.total += r.total_tokens ?? 0;
-      soma.prompt += r.prompt_tokens ?? 0;
-      soma.output += r.output_tokens ?? 0;
-      soma.cached += r.cached_tokens ?? 0;
-      soma.respostas += 1;
-    }
-    return { disponivel: true, ...soma };
+    const { data: soma, error } = await chatDb.rpc("painel_tokens_ia", { p_user_id: context.userId, p_desde: start.toISOString() });
+    if (error || !soma) return { disponivel: false, total: 0, prompt: 0, output: 0, cached: 0, respostas: 0 };
+    return { disponivel: true, ...(soma as Omit<TokensIa, "disponivel">) };
   });

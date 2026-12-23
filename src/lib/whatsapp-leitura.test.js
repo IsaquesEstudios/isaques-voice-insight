@@ -7,6 +7,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
 mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
+mock.module("@/lib/permissao-middleware", () => ({ exigirPagina: () => ({}), exigirPaginaSemAssinatura: () => ({}), requirePublicacoes: {} }));
 const operations = [];
 const row = { id: "conversation", user_id: "owner", nao_lidas: 4 };
 const query = { update: (value) => { operations.push(["update", value]); return query; },

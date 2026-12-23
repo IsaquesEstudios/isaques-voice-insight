@@ -1,6 +1,7 @@
 import { descreverMensagemGraph, CAMPOS_MENSAGEM_COMPLETOS, CAMPOS_MENSAGEM_BASICOS, type MensagemGraphDirect } from "./instagram-eventos";
 import { createServerFn } from "@tanstack/react-start";
 import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 import { correspondeDirect, type FiltroDirect } from "./instagram-direct-regras";
 import { avisoLimiteInstagram, planejarConexoes } from "./instagram-contas";
 import { LIMITE_INSTAGRAM } from "./planos";
@@ -45,7 +46,7 @@ export const obterConfigInstagram = createServerFn({ method: "GET" })
 type ContaMeta = { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } };
 
 export const conectarInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/instagram-configuracoes")])
   .inputValidator((i: { accessToken?: string; code?: string; redirectUri?: string }) => {
     if (typeof i?.code === "string" && i.code && i.code.length <= 4096) {
       const redirectUri = typeof i.redirectUri === "string" && i.redirectUri ? i.redirectUri : undefined;
@@ -135,7 +136,7 @@ export const statusConexaoInstagram = createServerFn({ method: "GET" })
   });
 
 export const desconectarInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/instagram-configuracoes")])
   .inputValidator((i: { igId: string }) => {
     if (typeof i?.igId !== "string" || !i.igId || i.igId.length > 100) throw new Error("Escolha a conta do Instagram que será desconectada.");
     return { igId: i.igId };
@@ -148,7 +149,7 @@ export const desconectarInstagram = createServerFn({ method: "POST" })
   });
 
 export const listarDirectInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/instagram-direct")])
   .inputValidator((i: Conn & { busca?: string; filtro?: FiltroDirect }) => {
     validaConn(i);
     if (i.filtro && !["todos", "ia", "pendente"].includes(i.filtro)) throw new Error("Filtro inválido.");
@@ -227,7 +228,7 @@ export const listarDirectInstagram = createServerFn({ method: "POST" })
   });
 
 export const enviarDirectInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/instagram-direct", "/instagram-comentarios"])])
   .inputValidator((i: Conn & { recipientId?: string; commentId?: string; texto: string }) => {
     validaConn(i);
     if (!i.texto?.trim() || i.texto.length > 1000) throw new Error("Escreva uma mensagem de até 1000 caracteres.");
@@ -268,7 +269,7 @@ export const enviarDirectInstagram = createServerFn({ method: "POST" })
   });
 
 export const listarComentariosInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/instagram-comentarios")])
   .inputValidator(validaConn)
   .handler(async ({ data: entrada, context }) => {
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");
@@ -287,7 +288,7 @@ export const listarComentariosInstagram = createServerFn({ method: "POST" })
   });
 
 export const responderComentarioInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/instagram-comentarios")])
   .inputValidator((i: Conn & { commentId: string; texto: string }) => {
     validaConn(i);
     if (!i.commentId || !i.texto?.trim()) throw new Error("Escreva a resposta.");
@@ -301,7 +302,7 @@ export const responderComentarioInstagram = createServerFn({ method: "POST" })
   });
 
 export const metricasInstagram = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/instagram-metricas")])
   .inputValidator(validaConn)
   .handler(async ({ data: entrada, context }) => {
     const { obterCredencialInstagram } = await import("@/lib/instagram-conexao.server");

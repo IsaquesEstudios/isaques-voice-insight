@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 import type { FluxoDefinicao } from "@/lib/whatsapp-fluxos";
 
 async function db() {
@@ -20,7 +20,7 @@ export type FluxoResumo = {
 };
 
 export const listarFluxosWhatsapp = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-fluxos")])
   .handler(async ({ context }) => {
     const banco = await db();
     const [{ data, error }, { data: membros }] = await Promise.all([
@@ -62,7 +62,7 @@ const noSchema = z.discriminatedUnion("type", [
 ]);
 
 export const salvarFluxoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-fluxos")])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -99,7 +99,7 @@ export const salvarFluxoWhatsapp = createServerFn({ method: "POST" })
   });
 
 export const excluirFluxoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-fluxos")])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await (await db()).from("whatsapp_fluxos").delete().eq("id", data.id).eq("user_id", context.userId);

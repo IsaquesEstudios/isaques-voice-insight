@@ -3,6 +3,8 @@ import { template as avisoAtendimento } from './aviso-atendimento'
 import { template as conviteEquipe } from './convite-equipe'
 import { template as lembreteReuniao } from './lembrete-reuniao'
 import { template as publicacaoFalhou } from './publicacao-falhou'
+import { template as resumoSemanal } from './resumo-semanal'
+import { template as reuniaoMarcada } from './reuniao-marcada'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -26,4 +28,6 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'convite-equipe': conviteEquipe,
   'lembrete-reuniao': lembreteReuniao,
   'publicacao-falhou': publicacaoFalhou,
+  'resumo-semanal': resumoSemanal,
+  'reuniao-marcada': reuniaoMarcada,
 }

@@ -41,6 +41,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
 } }));
 mock.module("@tanstack/react-start/server", () => ({ getRequest: () => ({ headers: new Headers({ authorization: "Bearer teste" }) }) }));
 mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
+mock.module("@/lib/permissao-middleware", () => ({ exigirPagina: () => ({}), exigirPaginaSemAssinatura: () => ({}), requirePublicacoes: {} }));
 mock.module("@/integrations/supabase/admin.server", () => ({ supabaseAdmin: db }));
 mock.module("@/integrations/supabase/chat-db.server", () => ({ chatDb: db }));
 mock.module("@/lib/acesso.server", () => ({ automacaoLiberada: async () => liberada }));

@@ -25,6 +25,7 @@ mock.module("@tanstack/react-start", () => ({ createServerFn: () => {
 } }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
 mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
+mock.module("@/lib/permissao-middleware", () => ({ exigirPagina: () => ({}), exigirPaginaSemAssinatura: () => ({}), requirePublicacoes: {} }));
 const { previaExtra, confirmarExtra, limitesContasDoDono } = await import("./contas-extras.server");
 const { contratarContaExtra } = await import("./contas-extras.functions");
 const oldSecret = process.env["STRIPE_SECRET_KEY"];

@@ -26,6 +26,7 @@ async function garantirVagaNaReuniao(code: string): Promise<void> {
   }
 }
 import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 // ---------------------------------------------------------------------------
 // DTOs (tipos apagados no build — seguros para o cliente)
@@ -310,7 +311,7 @@ function parseMeetingCode(data: unknown): { code: string } {
  * devolve a sessão do organizador (painel).
  */
 export const startLivekitMeeting = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator(parseMeetingCreate)
   .handler(async ({ data, context }): Promise<StartMeetingResult> => {
     const {
@@ -463,7 +464,7 @@ async function ensureMeetingRoomFromDb(code: string): Promise<boolean> {
 
 /** Usuário logado entra em uma sala existente pelo código. */
 export const joinLivekitMeeting = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator((data: unknown) => parseMeetingJoin(data, false))
   .handler(async ({ data, context }): Promise<LivekitMeetingSession> => {
     const { getLivekitEnv, signLivekitJwt } = await import("./livekit.server");
@@ -638,7 +639,7 @@ export const dismissLivekitMeetingAgent = createServerFn({ method: "POST" })
  * Somente o organizador lê — a RLS da tabela restringe ao dono da reunião.
  */
 export const getMeetingTranscript = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<{ conteudo: string; criadoEm: string } | null> => {
     // Só o dono da reunião pode ler a ata (RLS de meeting_rooms garante isso).
@@ -867,7 +868,7 @@ export interface MeetingDTO {
 
 /** Lista as reuniões do usuário com o status calculado ("ao vivo" = sala ativa no LiveKit). */
 export const listMyMeetings = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .handler(async ({ context }): Promise<MeetingDTO[]> => {
     const { data: rows, error } = await context.supabase
       .from("meeting_rooms")
@@ -943,7 +944,7 @@ export const listMyMeetings = createServerFn({ method: "GET" })
  * ainda não está ativa (agendada/pronta) e devolve o token com papel de host.
  */
 export const enterMeetingAsHost = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<LivekitMeetingSession> => {
     const {
@@ -1069,7 +1070,7 @@ export const enterMeetingAsHost = createServerFn({ method: "POST" })
 
 /** Encerra uma reunião do histórico (apaga a sala no LiveKit e marca o fim). */
 export const closeMeeting = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<{ ok: true; endedAt: string }> => {
     const { deleteLivekitRoom, getLivekitEnv, livekitRoomExists } = await import(
@@ -1207,7 +1208,7 @@ export interface MeetingJoinRequestDTO {
 
 /** Pedidos pendentes da sala de espera (somente o organizador da reunião, via RLS). */
 export const listMeetingJoinRequests = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator(parseMeetingCode)
   .handler(async ({ data, context }): Promise<MeetingJoinRequestDTO[]> => {
     const { data: rows, error } = await context.supabase
@@ -1226,7 +1227,7 @@ export const listMeetingJoinRequests = createServerFn({ method: "GET" })
 
 /** Organizador aprova (emite o token do convidado) ou recusa a entrada. */
 export const respondMeetingJoinRequest = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/reunioes")])
   .inputValidator((data: unknown) => {
     const d = (data ?? {}) as Record<string, unknown>;
     const requestId = typeof d.requestId === "string" ? d.requestId.trim() : "";

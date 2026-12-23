@@ -47,10 +47,12 @@ export async function registrarReuniao(input: {
   if (!horarioLivre(inicio, cfg, await ocupados(userId, janelaDe, janelaAte))) return "ocupado";
   const nome = input.dados.nome || input.contatoNome?.trim() || input.contato;
   // Dados do cliente ficam guardados com a reunião: servem para consultas e para o lembrete.
-  const guardar = async () => {
+  const guardar = async (confirmar = false) => {
     const r = await chatDb.from("reunioes_clientes").insert({ user_id: userId, canal: input.canal, contato: input.contatoId, nome: input.dados.nome,
       telefone: input.dados.telefone, email: input.dados.email, inicio: inicio.toISOString(), fim: fim.toISOString(), agente: input.agenteNome });
     if (r.error) console.warn("agenda ia: dados da reunião não guardados (rode docs/migrations/20261208_reunioes_clientes.sql)", r.error.message);
+    const { avisarReuniaoMarcada } = await import("./emails-conta.server");
+    await avisarReuniaoMarcada({ userId, inicio, nome, canal: input.canal, contato: input.contato, telefone: input.dados.telefone, email: input.dados.email, agente: input.agenteNome, confirmar });
   };
   const titulo = `Reunião com ${nome}`.slice(0, 160);
   const descricao = [`Agendado automaticamente pela IA${input.agenteNome ? ` (${input.agenteNome})` : ""} via ${input.canal}.`, `Contato: ${input.contato}`,
@@ -66,7 +68,7 @@ export async function registrarReuniao(input: {
       console.error("agenda ia: Google recusou", e instanceof Error ? e.message : e);
       // Guarda na agenda interna, marcado para a equipe confirmar.
       const r = await chatDb.from("agenda_eventos").insert({ ...ev, descricao: `${descricao}\nAtenção: o Google Agenda recusou este evento; confirme o horário com o cliente.`, contato: input.contato, origem: "ia", visto: false, user_id: userId });
-      if (!r.error) await guardar();
+      if (!r.error) await guardar(true);
       return r.error ? "falhou" : "pendente";
     }
   }

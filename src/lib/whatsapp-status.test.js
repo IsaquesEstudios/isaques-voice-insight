@@ -8,6 +8,7 @@ mock.module("@tanstack/react-start", () => ({
 }));
 mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
 mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
+mock.module("@/lib/permissao-middleware", () => ({ exigirPagina: () => ({}), exigirPaginaSemAssinatura: () => ({}), requirePublicacoes: {} }));
 let updates = [];
 mock.module("@/integrations/supabase/chat-db.server", () => ({
   chatDb: { from: (table) => {

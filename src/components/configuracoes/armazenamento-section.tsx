@@ -14,6 +14,7 @@ import {
   type ModoOtimizacao,
 } from "@/lib/armazenamento";
 import { obterArmazenamento, salvarOtimizacao } from "@/lib/armazenamento.functions";
+import { BackupMensagens } from "./backup-mensagens";
 import { translateError } from "@/lib/error-messages";
 
 export const CHAVE_ARMAZENAMENTO = ["armazenamento"] as const;
@@ -116,6 +117,8 @@ export function ArmazenamentoSection() {
           </Alert>
         </div>
       </Card>
+
+      <BackupMensagens />
     </div>
   );
 }

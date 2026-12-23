@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { z } from "zod";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 import { resolverEmailDestino } from "./emails-notificacoes";
 
@@ -7,7 +8,7 @@ export type EmailDestino = { email: string; nome: string };
 
 /** E-mail de cadastro do dono da conta — destino das notificações. */
 export const getEmailDestino = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/emails", "/assistentes"])])
   .handler(async ({ context }): Promise<EmailDestino> => {
     const { supabase, claims, userId, authUserId } = context;
     const ehDono = userId === authUserId;
@@ -34,4 +35,21 @@ export const getEmailDestino = createServerFn({ method: "GET" })
       }),
       nome,
     };
+  });
+
+/** Avisos por e-mail ligados e desligados nesta conta. */
+export const obterPreferenciasEmail = createServerFn({ method: "GET" })
+  .middleware([exigirPagina("/emails")])
+  .handler(async ({ context }) => {
+    const { lerPreferencias } = await import("./emails-conta.server");
+    return lerPreferencias(context.userId);
+  });
+
+export const salvarPreferenciasEmail = createServerFn({ method: "POST" })
+  .middleware([exigirPagina("/emails")])
+  .inputValidator((d: unknown) => z.object({ reuniao: z.boolean(), metricas: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { gravarPreferencias } = await import("./emails-conta.server");
+    await gravarPreferencias(context.userId, data);
+    return { ok: true as const };
   });

@@ -15,6 +15,8 @@ async function executar(request: Request) {
   // Publicações nas redes: começam primeiro, para sair no horário mesmo quando o resto da rodada demora.
   const { avisarFalhas, rodadaPublicacoes } = await import("@/lib/publicacoes-fila.server");
   const publicacoes = rodadaPublicacoes().catch(() => ({ publicacoes: 0 }));
+  // Disparos e lembretes também começam logo, para não esperar as outras rotinas.
+  const envios = processarPendentes().catch((e) => { console.error("disparos", e instanceof Error ? e.message : e); return { campanhas: 0, lembretes: 0 }; });
   // Verificação de conversas sem resposta (a própria rodada limita a uma a cada 5 min).
   const recuperacao = await fetch(`${url.origin}/api/public/webhooks/whatsapp?recuperar=1`, {
     method: "POST",
@@ -28,8 +30,14 @@ async function executar(request: Request) {
   // Lembretes de reunião aos clientes.
   const { processarLembretesReuniao } = await import("@/lib/reunioes-lembretes.server");
   const lembretes = await processarLembretesReuniao().catch(() => ({ lembretesReuniao: 0 }));
+  const pendentes = await envios;
   const postagens = { ...(await publicacoes), avisosPublicacao: await avisarFalhas().catch(() => 0) };
-  const resultado = { armazenamento, ...postagens, ...lembretes, ...(await processarPendentes()), ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
+  // Resumo semanal por e-mail e backup semanal (cada conta é reservada no banco, sem repetir).
+  const { enviarResumosSemanais } = await import("@/lib/emails-conta.server");
+  const { gerarBackupsSemanais } = await import("@/lib/backup-mensagens.server");
+  const resumos = await enviarResumosSemanais().catch(() => 0);
+  const backups = await gerarBackupsSemanais().catch(() => 0);
+  const resultado = { resumos, backups, armazenamento, ...postagens, ...lembretes, ...pendentes, ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

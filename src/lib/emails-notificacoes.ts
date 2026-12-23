@@ -15,14 +15,14 @@ export const NOTIFICACOES_EMAIL: readonly NotificacaoEmail[] = [
   {
     id: "reuniao",
     titulo: "Notificação de reunião com cliente",
-    descricao: "Avisa por e-mail cada reunião com cliente marcada na sua Agenda.",
+    descricao: "Avisa por e-mail cada reunião que a IA marcar com um cliente.",
     padrao: true,
   },
   {
     id: "metricas",
     titulo: "Métricas entregues por e-mail",
     descricao:
-      "Envia o resumo de métricas para o dono da conta, no e-mail usado para registrar a Omniasyn.",
+      "Toda segunda-feira, envia ao dono da conta o resumo da semana: mensagens, atendimentos da IA, leads e reuniões.",
     padrao: true,
   },
 ];

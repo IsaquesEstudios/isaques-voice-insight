@@ -2,7 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { controlePainel, FINALIZACAO_MIN, normalizarFinalizacao } from "@/lib/entrada-whatsapp";
 import { z } from "zod";
 
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { LIMITE_AGENTES } from "@/lib/planos";
+import { podeAcessar } from "@/lib/equipe";
+import { exigirPagina } from "@/lib/permissao-middleware";
 import { normalizarLinkReuniao } from "./reuniao-link";
 import { normalizarTemperatura, promptUnificado, TEMPERATURA_PADRAO } from "./assistente-config";
 
@@ -61,7 +63,7 @@ const AVISO_TABELAS =
   "As tabelas de IA ainda não existem no banco externo. Rode o SQL enviado no SQL Editor do seu Supabase externo.";
 
 export const listWhatsappAiAgents = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/assistentes", "/whatsapp-numeros", "/ligacao", "/campanhas"])])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const base = "id, name, provider, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge, created_at";
@@ -116,10 +118,15 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/assistentes")])
   .inputValidator((input: unknown) => agentSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    if (!data.id) {
+      const { count, error: erroTotal } = await chatDb.from("whatsapp_ai_agents").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+      if (erroTotal && !tabelaAusente(erroTotal)) throw new Error("Não foi possível conferir o limite de assistentes. Tente novamente.");
+      if ((count ?? 0) >= LIMITE_AGENTES) throw new Error(`Seu plano inclui ${LIMITE_AGENTES} agentes de IA. Edite ou exclua um dos atuais para criar outro.`);
+    }
     const knowledge = promptUnificado({ knowledge: data.knowledge, assuntos: data.assuntos, quando_redirecionar: data.quandoRedirecionar });
     if (knowledge.length > 60000) throw new Error("O prompt reunido excede 60.000 caracteres. Reduza o conteúdo antes de salvar; nenhuma instrução foi removida.");
     const temp = await chatDb.from("whatsapp_ai_agents").select("temperatura").eq("user_id", context.userId).limit(1);
@@ -201,7 +208,7 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
   });
 
 export const deleteWhatsappAiAgent = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/assistentes")])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -215,7 +222,7 @@ export const deleteWhatsappAiAgent = createServerFn({ method: "POST" })
   });
 
 export const getGeminiCredentialStatus = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/chaves-api", "/assistentes"])])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb
@@ -232,7 +239,7 @@ export const getGeminiCredentialStatus = createServerFn({ method: "GET" })
   });
 
 export const saveGeminiCredential = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/chaves-api")])
   .inputValidator((input: unknown) =>
     z.object({ apiKey: z.string().trim().min(20, "Informe uma chave Gemini válida.").max(500) }).parse(input),
   )
@@ -257,7 +264,7 @@ const colunaReservaAusente = (error: { code?: string | null; message?: string | 
   !!error && (error.code === "42703" || error.code === "PGRST204" || /openai_api_key/i.test(error.message ?? ""));
 
 export const getOpenAiCredentialStatus = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/chaves-api")])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data, error } = await chatDb
@@ -271,7 +278,7 @@ export const getOpenAiCredentialStatus = createServerFn({ method: "GET" })
   });
 
 export const saveOpenAiCredential = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/chaves-api")])
   .inputValidator((input: unknown) =>
     z.object({ apiKey: z.string().trim().min(20, "Informe uma chave do ChatGPT válida.").max(500) }).parse(input),
   )
@@ -293,7 +300,7 @@ export const saveOpenAiCredential = createServerFn({ method: "POST" })
   });
 
 export const deleteGeminiCredential = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/chaves-api")])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { error } = await chatDb
@@ -305,7 +312,7 @@ export const deleteGeminiCredential = createServerFn({ method: "POST" })
   });
 
 export const bindWhatsappNumberAgent = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-numeros")])
   .inputValidator((input: unknown) =>
     z.object({ numberId: z.string().uuid(), agentId: z.string().uuid().nullable() }).parse(input),
   )
@@ -331,7 +338,7 @@ export const bindWhatsappNumberAgent = createServerFn({ method: "POST" })
   });
 
 export const setWhatsappConversationTakeover = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp")])
   .inputValidator((input: unknown) =>
     z.object({ conversationId: z.string().uuid(), manual: z.boolean() }).parse(input),
   )
@@ -357,7 +364,7 @@ const AREA_LABEL: Record<string, string> = { suporte: "Suporte", vendas: "Vendas
 
 /** Encerra o atendimento: avisa o cliente quem atendeu e devolve a conversa à IA. */
 export const endWhatsappConversation = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp")])
   .inputValidator((input: unknown) => z.object({ conversationId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -453,7 +460,7 @@ export const endWhatsappConversation = createServerFn({ method: "POST" })
 
 /** Dados capturados pela IA para o contato da conversa. */
 export const obterDadosCapturados = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp")])
   .inputValidator((input: unknown) => z.object({ conversationId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -472,13 +479,15 @@ export type Redirecionamento = { conversationId: string; nome: string; motivo: s
 
 /** Conversas que a IA passou para atendimento humano e ninguém respondeu ainda. */
 export const listarRedirecionamentos = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/whatsapp", "/instagram-direct", "/facebook-messenger"])])
   .handler(async ({ context }): Promise<Redirecionamento[]> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { transferenciasPendentesDirect } = await import("./instagram-direct.server");
-    const direct: Redirecionamento[] = (await transferenciasPendentesDirect(context.userId).catch(() => [])).map((t) => ({
+    const acesso = { isOwner: context.isOwner, permissoes: context.memberPermissions ?? [] };
+    const direct: Redirecionamento[] = !podeAcessar("/instagram-direct", acesso) ? [] : (await transferenciasPendentesDirect(context.userId).catch(() => [])).map((t) => ({
       conversationId: `instagram:${t.igId}:${t.igsid}`, nome: t.nome, motivo: "Instagram Direct", em: t.em, canal: "instagram", igsid: t.igsid,
     }));
+    if (!podeAcessar("/whatsapp", acesso)) return direct;
     const { data, error } = await chatDb
       .from("whatsapp_ai_conversation_controls")
       .select("conversation_id, redirecionado_em, redirecionado_motivo")
@@ -492,20 +501,13 @@ export const listarRedirecionamentos = createServerFn({ method: "GET" })
     const ids = linhas.map((l) => l.conversation_id);
     const [{ data: convs }, { data: saidas }] = await Promise.all([
       chatDb.from("whatsapp_conversas").select("id, contato_nome, contato_wa_id").in("id", ids).eq("user_id", context.userId),
-      chatDb
-        .from("whatsapp_mensagens")
-        .select("conversa_id, criado_em")
-        .in("conversa_id", ids)
-        .eq("user_id", context.userId)
-        .neq("direcao", "entrada")
-        .gte("criado_em", linhas[linhas.length - 1].redirecionado_em)
-        .limit(2000),
+      // Calculado no banco: a leitura direta para em 1.000 mensagens e mostrava como pendente quem já foi respondido.
+      chatDb.rpc("ultimas_saidas_whatsapp", { p_user_id: context.userId, p_conversas: ids }),
     ]);
     const conv = new Map(((convs ?? []) as { id: string; contato_nome: string | null; contato_wa_id: string }[]).map((c) => [c.id, c]));
     const ultimaSaida = new Map<string, number>();
     for (const s of (saidas ?? []) as { conversa_id: string; criado_em: string }[]) {
-      const t = Date.parse(s.criado_em);
-      if (t > (ultimaSaida.get(s.conversa_id) ?? 0)) ultimaSaida.set(s.conversa_id, t);
+      ultimaSaida.set(s.conversa_id, Date.parse(s.criado_em));
     }
     const whatsapp: Redirecionamento[] = linhas
       .filter((l) => conv.has(l.conversation_id))
@@ -526,7 +528,7 @@ export const listarRedirecionamentos = createServerFn({ method: "GET" })
 
 /** Melhorar ou gerar a inteligência do assistente com o Gemini do usuário. */
 export const assistirPromptAgente = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/assistentes")])
   .inputValidator((input: unknown) =>
     z.object({ modo: z.enum(["melhorar", "gerar"]), texto: z.string().trim().min(10, "Escreva um pouco mais antes.").max(60000) }).parse(input),
   )
@@ -546,7 +548,7 @@ export type CapturaContato = { id: string; nome: string | null; telefone: string
 
 /** Contatos com dados capturados nas conversas dos números ligados ao assistente. */
 export const listarCapturasAgente = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/assistentes")])
   .inputValidator((input: unknown) => z.object({ agentId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }): Promise<{ itens: CapturaContato[]; aviso: string | null }> => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -575,7 +577,7 @@ export const listarCapturasAgente = createServerFn({ method: "POST" })
 
 /** Divide o prompt em instruções gerais + assuntos com Gemini 3.1 Pro, usando a chave Gemini do dono. */
 export const dividirPromptAgente = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/assistentes")])
   .inputValidator((input: unknown) => z.object({ texto: z.string().trim().min(200, "O prompt é curto demais para dividir.").max(60000) }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");

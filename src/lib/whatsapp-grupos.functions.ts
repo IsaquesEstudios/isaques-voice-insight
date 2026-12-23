@@ -3,7 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 import { explicarErroGrupo, LIMITES_GRUPO, linkConviteValido, pessoasDoGrupo } from "@/lib/whatsapp-grupos";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
@@ -42,7 +42,7 @@ async function chamarMeta(userId: string, phoneNumberId: string, caminho: string
 }
 
 export const listarGruposWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/whatsapp-grupos")])
   .inputValidator((d) => z.object({ phoneNumberId: numero }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; grupos: GrupoWhatsapp[] } | Falha> => {
     const r = await chamarMeta(context.userId, data.phoneNumberId, `${data.phoneNumberId}/groups?limit=100`);
@@ -65,7 +65,7 @@ export const listarGruposWhatsapp = createServerFn({ method: "POST" })
   });
 
 export const criarGrupoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/whatsapp-grupos", "/whatsapp"])])
   .inputValidator((d) =>
     z.object({
       phoneNumberId: numero,
@@ -87,7 +87,7 @@ export const criarGrupoWhatsapp = createServerFn({ method: "POST" })
   });
 
 export const obterConviteGrupoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/whatsapp-grupos", "/whatsapp"])])
   .inputValidator((d) => z.object({ phoneNumberId: numero, grupoId: grupo }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; link: string } | Falha> => {
     const r = await chamarMeta(context.userId, data.phoneNumberId, `${encodeURIComponent(data.grupoId)}/invite_link`);
@@ -101,7 +101,7 @@ export const obterConviteGrupoWhatsapp = createServerFn({ method: "POST" })
 
 /** Convida somente os números escolhidos, sem inserir participantes à força. */
 export const enviarConvitesGrupoWhatsapp = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina(["/whatsapp-grupos", "/whatsapp"])])
   .inputValidator((d) => z.object({
     phoneNumberId: numero,
     grupoId: grupo,

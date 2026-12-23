@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireAcesso } from "@/lib/acesso-middleware";
+import { exigirPagina } from "@/lib/permissao-middleware";
 
 export type EventoAgenda = {
   id: string;
@@ -31,7 +31,7 @@ const data = (v: unknown) => {
 };
 
 export const listarEventos = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/agenda")])
   .inputValidator((i: { de: string; ate: string }) => ({ de: data(i?.de), ate: data(i?.ate) }))
   .handler(async ({ data: f, context }) => {
     const chatDb = await db();
@@ -56,7 +56,7 @@ export const listarEventos = createServerFn({ method: "POST" })
   });
 
 export const salvarEvento = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/agenda")])
   .inputValidator((i: { id?: string | null; titulo: string; descricao?: string | null; inicio: string; fim: string; contato?: string | null }) => {
     const titulo = txt(i?.titulo, 160);
     if (!titulo) throw new Error("Informe o título.");
@@ -85,7 +85,7 @@ export const salvarEvento = createServerFn({ method: "POST" })
   });
 
 export const excluirEvento = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/agenda")])
   .inputValidator((i: { id: string }) => ({ id: String(i?.id ?? "") }))
   .handler(async ({ data: e, context }) => {
     const chatDb = await db();
@@ -96,7 +96,7 @@ export const excluirEvento = createServerFn({ method: "POST" })
 
 /** Avisos do menu: novos agendamentos não vistos e reuniões de hoje. */
 export const avisosAgenda = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/agenda")])
   .inputValidator((i: { inicioHoje: string; fimHoje: string }) => ({ de: data(i?.inicioHoje), ate: data(i?.fimHoje) }))
   .handler(async ({ data: f, context }) => {
     const chatDb = await db();
@@ -108,7 +108,7 @@ export const avisosAgenda = createServerFn({ method: "POST" })
   });
 
 export const marcarAgendaVista = createServerFn({ method: "POST" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/agenda")])
   .handler(async ({ context }) => {
     const chatDb = await db();
     await chatDb.from("agenda_eventos").update({ visto: true }).eq("user_id", context.userId).eq("visto", false);
@@ -117,7 +117,7 @@ export const marcarAgendaVista = createServerFn({ method: "POST" })
 
 /** Somente reuniões futuras da conta dona, sem ler credenciais no navegador. */
 export const avisoSalaAgenda = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
+  .middleware([exigirPagina("/agenda")])
   .handler(async ({ context }) => {
     const { tokenGoogle } = await import("./google-agenda.server");
     if (await tokenGoogle(context.userId)) return null;

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middleware";
+import { exigirPaginaSemAssinatura } from "@/lib/permissao-middleware";
 import { COMISSAO_AFILIADO, nomePlano, valorPlano } from "@/lib/planos";
 
 const AVISO_SQL =
@@ -55,7 +56,7 @@ const vazio: PainelAfiliado = {
 };
 
 export const getPainelAfiliado = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigirPaginaSemAssinatura("/ganhe-conosco")])
   .inputValidator((data: { environment: "sandbox" | "live" }) => data)
   .handler(async ({ data, context }): Promise<PainelAfiliado> => {
     const chatDb = await db();
@@ -177,7 +178,7 @@ export const getPainelAfiliado = createServerFn({ method: "POST" })
   });
 
 export const criarLinkAfiliado = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigirPaginaSemAssinatura("/ganhe-conosco")])
   .inputValidator((input: unknown) => z.object({ rotulo: z.string().trim().min(1).max(80) }).parse(input))
   .handler(async ({ data, context }) => {
     const chatDb = await db();
@@ -190,7 +191,7 @@ export const criarLinkAfiliado = createServerFn({ method: "POST" })
   });
 
 export const excluirLinkAfiliado = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigirPaginaSemAssinatura("/ganhe-conosco")])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const chatDb = await db();

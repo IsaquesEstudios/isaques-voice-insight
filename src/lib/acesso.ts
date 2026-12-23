@@ -1,3 +1,5 @@
+import { PRECOS_EXTRAS } from "./planos";
+
 // Regra única de quem pode usar o painel: assinatura paga válida ou cortesia registrada no banco.
 
 /** Contas criadas até este momento recebem cortesia automática (uma única vez). */
@@ -11,7 +13,11 @@ export type LinhaAcesso = {
   current_period_end: string | null;
   environment: string;
   stripe_subscription_id: string;
+  price_id?: string | null;
 };
+
+/** Os adicionais (número ou conta extra) não liberam o painel sozinhos. */
+const SO_ADICIONAL = new Set<string>(Object.values(PRECOS_EXTRAS));
 
 /** Situações da assinatura que mantêm o acesso (cancelada vale até o fim do período pago). */
 export function statusLibera(status: string, fimPeriodo: string | null, agora = Date.now()) {
@@ -33,7 +39,7 @@ export function jaAssinou(linhas: Pick<LinhaAcesso, "status" | "environment" | "
 /** Assinatura paga só vale no ambiente de cobrança em uso; cortesia só vale para quem nunca assinou. */
 export function avaliarAcesso(linhas: LinhaAcesso[], ambiente: string, agora = Date.now()): TipoAcesso | null {
   const validas = linhas.filter((l) => statusLibera(l.status, l.current_period_end, agora));
-  if (validas.some((l) => !ehCortesia(l) && l.environment === ambiente)) return "pago";
+  if (validas.some((l) => !ehCortesia(l) && l.environment === ambiente && !SO_ADICIONAL.has(l.price_id ?? ""))) return "pago";
   if (validas.some(ehCortesia) && !jaAssinou(linhas)) return "cortesia";
   return null;
 }
