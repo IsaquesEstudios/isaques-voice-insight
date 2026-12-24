@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { translateError } from "@/lib/error-messages";
-import { DOCUMENTOS, numeroBonito, pedidoNumero, TAMANHO_MAXIMO_DOCUMENTO } from "@/lib/voz-numero";
+import { DOCUMENTOS, formatarCampo, numeroBonito, pedidoNumero, TAMANHO_MAXIMO_DOCUMENTO } from "@/lib/voz-numero";
 import { MENSALIDADE_NUMERO, moedaVoz } from "@/lib/voz-tarifas";
 import { buscarNumeros, pedirNumero } from "@/lib/voz.functions";
 
@@ -18,6 +18,8 @@ const CAMPOS = [
   ["nome", "Nome completo do responsável", "name"], ["documento", "", "off"], ["telefone", "Telefone de contato com DDD", "tel"],
   ["cep", "CEP", "postal-code"], ["endereco", "Rua", "address-line1"], ["casa", "Número e complemento", "address-line2"], ["cidade", "Cidade", "address-level2"], ["uf", "Estado (UF)", "address-level1"],
 ] as const;
+
+const EXEMPLOS: Partial<Record<string, string>> = { telefone: "(11) 98888-7777", cep: "00000-000", casa: "123, apto 4", uf: "SP" };
 
 async function lerArquivo(arquivo: File) {
   const url = await new Promise<string>((ok, falha) => {
@@ -71,7 +73,7 @@ export function PedidoNumeroDialog({ aberto, fechar, disponivel, recarregar, cor
   const [aceito, setAceito] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const mudar = (campo: string, valor: string) => setValores((v) => ({ ...v, [campo]: valor }));
+  const mudar = (campo: string, valor: string) => setValores((v) => ({ ...v, [campo]: formatarCampo(campo, valor, pessoa) }));
   const semSaldo = !corrigir && disponivel < MENSALIDADE_NUMERO;
 
   const confirmar = async () => {
@@ -110,7 +112,7 @@ export function PedidoNumeroDialog({ aberto, fechar, disponivel, recarregar, cor
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="voz-pessoa">Titular</Label>
-                <Select value={pessoa} onValueChange={(v) => setPessoa(v as "pf" | "pj")}>
+                <Select value={pessoa} onValueChange={(v) => { setPessoa(v as "pf" | "pj"); setValores((a) => ({ ...a, documento: "" })); }}>
                   <SelectTrigger id="voz-pessoa"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="pf">Pessoa física</SelectItem><SelectItem value="pj">Empresa</SelectItem></SelectContent>
                 </Select>
@@ -124,7 +126,7 @@ export function PedidoNumeroDialog({ aberto, fechar, disponivel, recarregar, cor
               {CAMPOS.map(([campo, rotulo, auto]) => (
                 <div key={campo} className="space-y-2">
                   <Label htmlFor={`voz-${campo}`}>{campo === "documento" ? (pessoa === "pf" ? "CPF" : "CNPJ") : rotulo}</Label>
-                  <Input id={`voz-${campo}`} autoComplete={auto} value={valores[campo] ?? ""} onChange={(e) => mudar(campo, e.target.value)} />
+                  <Input id={`voz-${campo}`} autoComplete={auto} inputMode={campo === "documento" || campo === "cep" ? "numeric" : campo === "telefone" ? "tel" : undefined} placeholder={campo === "documento" ? (pessoa === "pf" ? "000.000.000-00" : "00.000.000/0000-00") : EXEMPLOS[campo]} value={valores[campo] ?? ""} onChange={(e) => mudar(campo, e.target.value)} />
                 </div>
               ))}
             </div>

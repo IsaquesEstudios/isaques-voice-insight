@@ -2,6 +2,29 @@ import { z } from "zod";
 
 const digitos = (v: string) => v.replace(/\D/g, "");
 
+/** Telefone só com DDD e número: tira o 55 do Brasil e o zero da frente. */
+const telefoneBr = (v: string) => {
+  const d = digitos(v).replace(/^0+/, "");
+  return d.length > 11 && d.startsWith("55") ? d.slice(2) : d;
+};
+/** Encaixa os números no modelo, sem deixar pontuação sobrando no fim (senão o apagar trava). */
+const encaixar = (d: string, modelo: string) => {
+  let saida = "", i = 0;
+  for (const c of modelo) {
+    if (i >= d.length) break;
+    saida += c === "0" ? d[i++] : c;
+  }
+  return saida;
+};
+/** Formata o campo do pedido enquanto a pessoa digita ou cola. */
+export function formatarCampo(campo: string, valor: string, pessoa: "pf" | "pj"): string {
+  if (campo === "documento") return encaixar(digitos(valor), pessoa === "pf" ? "000.000.000-00" : "00.000.000/0000-00");
+  if (campo === "cep") return encaixar(digitos(valor), "00000-000");
+  if (campo === "telefone") { const d = telefoneBr(valor); return encaixar(d, d.length > 10 ? "(00) 00000-0000" : "(00) 0000-0000"); }
+  if (campo === "uf") return valor.replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase();
+  return valor;
+}
+
 function verificador(numeros: string, pesos: number[]) {
   const resto = pesos.reduce((s, p, i) => s + p * Number(numeros[i]), 0) % 11;
   return resto < 2 ? 0 : 11 - resto;
@@ -36,7 +59,7 @@ export const pedidoNumero = z.object({
   nome: texto("o nome completo"),
   razaoSocial: z.string().trim().max(160).default(""),
   documento: z.string().transform(digitos).refine(documentoValido, "CPF ou CNPJ inválido."),
-  telefone: z.string().transform(digitos).refine((v) => /^\d{10,11}$/.test(v), "Informe o telefone com DDD."),
+  telefone: z.string().transform(telefoneBr).refine((v) => /^[1-9]{2}\d{8,9}$/.test(v), "Informe o telefone com DDD. Exemplo: (11) 98888-7777."),
   cep: z.string().transform(digitos).refine((v) => v.length === 8, "Informe o CEP com 8 números."),
   endereco: texto("a rua", 200),
   casa: z.string().trim().max(60).regex(/^(\d|s\/?n)/i, "Informe o número do endereço. Se não tiver, escreva S/N."),

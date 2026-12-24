@@ -157,7 +157,7 @@ async function enviarExigencias(n: Pedido): Promise<string> {
   const [primeiro, ...resto] = t.nome.split(/\s+/);
   const endereco = objeto(await telnyx("POST", "/addresses", {
     customer_reference: n.id, ...(t.pessoa === "pj" ? { business_name: t.razaoSocial } : { first_name: primeiro, last_name: resto.join(" ") || primeiro }),
-    phone_number: `+55${t.telefone}`, street_address: [t.endereco, t.casa].filter(Boolean).join(", "), locality: t.cidade, administrative_area: t.uf, postal_code: t.cep, country_code: "BR",
+    phone_number: `+55${t.telefone}`, street_address: !t.casa || t.endereco.endsWith(`, ${t.casa}`) ? t.endereco : `${t.endereco}, ${t.casa}`, locality: t.cidade, administrative_area: t.uf, postal_code: t.cep, country_code: "BR",
     // A conferência automática é para chamadas de emergência dos EUA; quem confere o endereço aqui é a análise.
     address_book: false, validate_address: false,
   }));

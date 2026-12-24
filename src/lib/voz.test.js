@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "b
 import { readFileSync } from "node:fs";
 import { SignJWT } from "jose";
 import { classificarNumero, precoMinuto, REAL } from "./voz-tarifas";
-import { documentoValido, pedidoNumero } from "./voz-numero";
+import { documentoValido, formatarCampo, pedidoNumero } from "./voz-numero";
 
 test("só fixo e celular do Brasil são aceitos", () => {
   expect(classificarNumero("+5511999998888")).toBe("celular");
@@ -17,14 +17,25 @@ test("preço muda após 20 horas; linha própria só paga depois", () => {
   expect([p("celular", 71_999), p("celular", 72_000), p("fixo", 72_000), p("receber", 72_000)]).toEqual([0.2, 0.35, 0.3, 0.3]);
   expect([p("celular", 0, true), p("celular", 72_000, true)]).toEqual([0, 0.15]);
 });
+test("campos do pedido são formatados ao digitar, colar e apagar", () => {
+  const f = (campo, valor, pessoa = "pf") => formatarCampo(campo, valor, pessoa);
+  for (const t of ["5511988887777", "+55 11 98888-7777", "011988887777", "11988887777", "(11) 98888-7777"]) expect(f("telefone", t)).toBe("(11) 98888-7777");
+  expect([f("telefone", "1133334444"), f("telefone", "551133334444"), f("telefone", "55999998888")]).toEqual(["(11) 3333-4444", "(11) 3333-4444", "(55) 99999-8888"]);
+  expect([f("documento", "52998224725"), f("documento", "11222333000181", "pj"), f("cep", "01001000"), f("uf", "sp ")]).toEqual(["529.982.247-25", "11.222.333/0001-81", "01001-000", "SP"]);
+  expect([f("documento", "529."), f("cep", "01001-"), f("telefone", "(11) "), f("telefone", ""), f("nome", "Ana 1")]).toEqual(["529", "01001", "(11", "", "Ana 1"]);
+  // Digitando tecla por tecla e apagando até o fim.
+  let v = ""; for (const c of "11988887777") v = f("telefone", v + c); expect(v).toBe("(11) 98888-7777");
+  for (let i = 0; v && i < 30; i++) v = f("telefone", v.slice(0, -1)); expect(v).toBe("");
+});
 test("CPF, CNPJ e documentos do pedido são conferidos", () => {
   expect([documentoValido("529.982.247-25"), documentoValido("11.222.333/0001-81")]).toEqual([true, true]);
   expect([documentoValido("529.982.247-26"), documentoValido("111.111.111-11"), documentoValido("123")]).toEqual([false, false, false]);
   const doc = (tipo) => ({ tipo, mime: "image/png", base64: "A".repeat(200) });
   const base = { id: crypto.randomUUID(), numero: "+551133334444", pessoa: "pf", nome: "Pessoa Teste", documento: "529.982.247-25", telefone: "11999998888", cep: "01001-000", endereco: "Rua A", casa: "1", cidade: "São Paulo", uf: "sp", aceito: true, documentos: [doc("identidade"), doc("residencia")] };
   expect(pedidoNumero.safeParse(base).success).toBe(true);
+  for (const telefone of ["5511999998888", "(11) 99999-8888", "+55 (11) 99999-8888"]) expect(pedidoNumero.parse({ ...base, telefone }).telefone).toBe("11999998888");
   for (const casa of ["12 apto 3", "S/N", "sn"]) expect(pedidoNumero.safeParse({ ...base, casa }).success).toBe(true);
-  for (const ruim of [{ casa: "" }, { casa: "casa" }, { aceito: false }, { numero: "+5511999998888" }, { numero: "+14155550100" }, { documentos: [doc("identidade")] }, { pessoa: "pj" }, { documento: "11.222.333/0001-81" }, { documentos: [{ ...doc("identidade"), mime: "text/html" }, doc("residencia")] }]) expect(pedidoNumero.safeParse({ ...base, ...ruim }).success).toBe(false);
+  for (const ruim of [{ telefone: "999998888" }, { casa: "" }, { casa: "casa" }, { aceito: false }, { numero: "+5511999998888" }, { numero: "+14155550100" }, { documentos: [doc("identidade")] }, { pessoa: "pj" }, { documento: "11.222.333/0001-81" }, { documentos: [{ ...doc("identidade"), mime: "text/html" }, doc("residencia")] }]) expect(pedidoNumero.safeParse({ ...base, ...ruim }).success).toBe(false);
 });
 
 const pg = await import(process.env.PGLITE || "@electric-sql/pglite").catch(() => null);
