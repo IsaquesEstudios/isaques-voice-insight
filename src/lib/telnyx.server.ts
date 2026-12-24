@@ -27,6 +27,36 @@ const NOME_EXIGENCIA: Record<string, string> = {
   [EXIGENCIA.contato]: "nome e telefone de contato", [EXIGENCIA.cpf]: "CPF", [EXIGENCIA.endereco]: "endereço",
 };
 
+/** O que conferir quando a operadora recusa cada item: ela só informa qual foi, não o motivo. */
+const COMO_CORRIGIR: Record<string, string> = {
+  [EXIGENCIA.residencia]: "precisa mostrar nome, rua, número, CEP e cidade, e ter menos de 3 meses",
+  [EXIGENCIA.cartao_cnpj]: "baixe o atual no site da Receita Federal, com situação ATIVA e a mesma razão social do pedido",
+  [EXIGENCIA.identidade]: "envie RG, CNH ou passaporte nítido, colorido e dentro da validade",
+  [EXIGENCIA.contato]: "informe o nome completo e um telefone com DDD",
+  [EXIGENCIA.cpf]: "confira o número e se é da mesma pessoa do documento",
+  [EXIGENCIA.endereco]: "informe rua, número, CEP e cidade iguais aos do comprovante",
+};
+/** Exigências que não valem para este tipo de titular. */
+const NAO_SE_APLICA: Record<"pf" | "pj", string[]> = { pf: [EXIGENCIA.cartao_cnpj], pj: [EXIGENCIA.identidade, EXIGENCIA.cpf] };
+
+/** A operadora exige um arquivo em todos os campos: nos que não valem para o titular vai uma folha dizendo isso. */
+export function folhaNaoSeAplica(pessoa: "pf" | "pj"): string {
+  const linhas = pessoa === "pf"
+    ? ["NOT APPLICABLE - Business Use Only requirement", "The end user of this order is an individual, not a business.", "Please refer to the CPF and the photo ID submitted with this order."]
+    : ["NOT APPLICABLE - Personal Use Only requirement", "The end user of this order is a business, not an individual.", "Please refer to the Cartao CNPJ submitted with this order."];
+  const texto = `BT /F1 14 Tf 60 760 Td 24 TL ${linhas.map((l) => `(${l}) Tj T*`).join(" ")} ET`;
+  const objetos = [
+    "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${texto.length} >>\nstream\n${texto}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const posicoes = objetos.map((o, i) => { const em = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return em; });
+  const indice = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${posicoes.map((p) => `${String(p).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${indice}\n%%EOF\n`;
+  return btoa(pdf);
+}
+
 type Json = Record<string, unknown>;
 class ErroTelnyx extends Error { constructor(public status: number, mensagem: string) { super(mensagem); } }
 
@@ -103,7 +133,7 @@ async function conexao(): Promise<{ id: string; usuario: string; senha: string }
 }
 
 type Pedido = { id: string; user_id: string; ddd: string; status: string; numero: string | null; dados_cifrados: string; escolhido: string | null; requisitos_id: string | null; requisitos_em: string | null; pedido_id: string | null; operadora_id: string | null; criado_em: string };
-type Titular = { pessoa: "pf" | "pj"; nome: string; razaoSocial: string; documento: string; telefone: string; cep: string; endereco: string; cidade: string; uf: string };
+type Titular = { pessoa: "pf" | "pj"; nome: string; razaoSocial: string; documento: string; telefone: string; cep: string; endereco: string; casa?: string; cidade: string; uf: string };
 
 async function gravar(id: string, valores: Json) {
   const { error } = await (await bancoVoz()).from("voz_numeros").update(valores).eq("id", id);
@@ -127,7 +157,7 @@ async function enviarExigencias(n: Pedido): Promise<string> {
   const [primeiro, ...resto] = t.nome.split(/\s+/);
   const endereco = objeto(await telnyx("POST", "/addresses", {
     customer_reference: n.id, ...(t.pessoa === "pj" ? { business_name: t.razaoSocial } : { first_name: primeiro, last_name: resto.join(" ") || primeiro }),
-    phone_number: `+55${t.telefone}`, street_address: t.endereco, locality: t.cidade, administrative_area: t.uf, postal_code: t.cep, country_code: "BR",
+    phone_number: `+55${t.telefone}`, street_address: [t.endereco, t.casa].filter(Boolean).join(", "), locality: t.cidade, administrative_area: t.uf, postal_code: t.cep, country_code: "BR",
     // A conferência automática é para chamadas de emergência dos EUA; quem confere o endereço aqui é a análise.
     address_book: false, validate_address: false,
   }));
@@ -137,10 +167,9 @@ async function enviarExigencias(n: Pedido): Promise<string> {
     if (!d) throw new Error(`Documento ausente: ${tipo}.`);
     enviados[tipo] = String(objeto(await telnyx("POST", "/documents", { file: await decryptApiKey(d.conteudo_cifrado), filename: `${tipo}.${d.mime.split("/")[1]}`, customer_reference: n.id }))["id"]);
   }
-  // Campos que só valem para o outro tipo de titular recebem o documento principal ou "N/A", para o pedido não ficar incompleto.
-  const principal = enviados[t.pessoa === "pf" ? "identidade" : "cartao_cnpj"]!;
+  const folha = String(objeto(await telnyx("POST", "/documents", { file: folhaNaoSeAplica(t.pessoa), filename: "not-applicable.pdf", customer_reference: n.id }))["id"]);
   const valores: Record<string, string> = {
-    [EXIGENCIA.residencia]: enviados["residencia"]!, [EXIGENCIA.identidade]: principal, [EXIGENCIA.cartao_cnpj]: principal,
+    [EXIGENCIA.residencia]: enviados["residencia"]!, [EXIGENCIA.identidade]: enviados["identidade"] ?? folha, [EXIGENCIA.cartao_cnpj]: enviados["cartao_cnpj"] ?? folha,
     [EXIGENCIA.contato]: `Contact: ${t.nome} | Business: ${t.pessoa === "pj" ? t.razaoSocial : "N/A"} | Phone: +55${t.telefone}`,
     [EXIGENCIA.cpf]: t.pessoa === "pf" ? t.documento : "N/A", [EXIGENCIA.endereco]: String(endereco["id"]),
   };
@@ -220,8 +249,14 @@ async function acompanharPedido(n: Pedido) {
   // Logo depois de um envio a operadora ainda pode mostrar a recusa anterior.
   const recente = n.requisitos_em && Date.now() - new Date(n.requisitos_em).getTime() < 10 * 60_000;
   if (tel["requirements_status"] === "requirement-info-exception" && !recente) {
-    const nomes = ((tel["regulatory_requirements"] ?? []) as Json[]).filter((r) => r["status"] === "declined").map((r) => NOME_EXIGENCIA[String(r["requirement_id"])]).filter(Boolean);
-    await gravar(n.id, { status: "correcao", motivo: `A operadora recusou: ${nomes.join(", ") || "um dos documentos"}. Confira e envie de novo, sem pagar outra vez.` });
+    const { decryptApiKey } = await import("./whatsapp-ai.server");
+    const { pessoa } = JSON.parse(await decryptApiKey(n.dados_cifrados)) as Titular;
+    const recusadas = ((tel["regulatory_requirements"] ?? []) as Json[]).filter((r) => r["status"] === "declined").map((r) => String(r["requirement_id"]));
+    const doCliente = recusadas.filter((r) => r in NOME_EXIGENCIA && !NAO_SE_APLICA[pessoa].includes(r));
+    // Recusa só do que não vale para este titular: reenviar os mesmos documentos não resolve, é com a operadora.
+    if (recusadas.length && !doCliente.length) throw new Error(`A operadora recusou só o que não se aplica a ${pessoa === "pf" ? "pessoa física" : "empresa"} (${recusadas.map((r) => NOME_EXIGENCIA[r] ?? r).join(", ")}). Fale com o suporte da Telnyx.`);
+    const itens = doCliente.map((r) => `${NOME_EXIGENCIA[r]} (${COMO_CORRIGIR[r]})`);
+    await gravar(n.id, { status: "correcao", motivo: `A operadora recusou: ${itens.join("; ") || "um dos documentos"}. Corrija e envie de novo, sem pagar outra vez.` });
   } else if (tel["requirements_status"] === "requirement-info-pending" && !recente) throw new Error("A operadora diz que falta informação no pedido. Confira no portal da Telnyx.");
 }
 

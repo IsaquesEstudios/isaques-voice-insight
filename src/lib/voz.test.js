@@ -21,9 +21,10 @@ test("CPF, CNPJ e documentos do pedido são conferidos", () => {
   expect([documentoValido("529.982.247-25"), documentoValido("11.222.333/0001-81")]).toEqual([true, true]);
   expect([documentoValido("529.982.247-26"), documentoValido("111.111.111-11"), documentoValido("123")]).toEqual([false, false, false]);
   const doc = (tipo) => ({ tipo, mime: "image/png", base64: "A".repeat(200) });
-  const base = { id: crypto.randomUUID(), numero: "+551133334444", pessoa: "pf", nome: "Pessoa Teste", documento: "529.982.247-25", telefone: "11999998888", cep: "01001-000", endereco: "Rua A, 1", cidade: "São Paulo", uf: "sp", aceito: true, documentos: [doc("identidade"), doc("residencia")] };
+  const base = { id: crypto.randomUUID(), numero: "+551133334444", pessoa: "pf", nome: "Pessoa Teste", documento: "529.982.247-25", telefone: "11999998888", cep: "01001-000", endereco: "Rua A", casa: "1", cidade: "São Paulo", uf: "sp", aceito: true, documentos: [doc("identidade"), doc("residencia")] };
   expect(pedidoNumero.safeParse(base).success).toBe(true);
-  for (const ruim of [{ aceito: false }, { numero: "+5511999998888" }, { numero: "+14155550100" }, { documentos: [doc("identidade")] }, { pessoa: "pj" }, { documento: "11.222.333/0001-81" }, { documentos: [{ ...doc("identidade"), mime: "text/html" }, doc("residencia")] }]) expect(pedidoNumero.safeParse({ ...base, ...ruim }).success).toBe(false);
+  for (const casa of ["12 apto 3", "S/N", "sn"]) expect(pedidoNumero.safeParse({ ...base, casa }).success).toBe(true);
+  for (const ruim of [{ casa: "" }, { casa: "casa" }, { aceito: false }, { numero: "+5511999998888" }, { numero: "+14155550100" }, { documentos: [doc("identidade")] }, { pessoa: "pj" }, { documento: "11.222.333/0001-81" }, { documentos: [{ ...doc("identidade"), mime: "text/html" }, doc("residencia")] }]) expect(pedidoNumero.safeParse({ ...base, ...ruim }).success).toBe(false);
 });
 
 const pg = await import(process.env.PGLITE || "@electric-sql/pglite").catch(() => null);
@@ -382,7 +383,7 @@ describe.skipIf(!pg)("banco", () => {
 
   describe("compra de número", () => {
     const N = "cccccccc-0000-4000-8000-000000000003";
-    const pf = { pessoa: "pf", nome: "Pessoa de Teste", razaoSocial: "", documento: "52998224725", telefone: "11999998888", cep: "01001000", endereco: "Rua A, 1", cidade: "São Paulo", uf: "SP" };
+    const pf = { pessoa: "pf", nome: "Pessoa de Teste", razaoSocial: "", documento: "52998224725", telefone: "11999998888", cep: "01001000", endereco: "Rua A", casa: "1", cidade: "São Paulo", uf: "SP" };
     const docs = async (tipos) => JSON.stringify(await Promise.all(tipos.map(async (tipo) => ({ tipo, mime: "image/png", conteudo: await encryptApiKey(`conteudo-${tipo}`) }))));
     const pedir = async (t = pf, tipos = ["identidade", "residencia"], escolhido = "+551131110002") => {
       await recarregar(50);
@@ -399,7 +400,7 @@ describe.skipIf(!pg)("banco", () => {
       expect(await n()).toMatchObject({ status: "em_analise", pedido_id: "o1", requisitos_id: "g1", falha: null });
       expect([tx.pedidos[0].phone_numbers[0].phone_number, await sobrou()]).toEqual(["+551131110002", 0]);
       const valores = Object.fromEntries(tx.grupos.g1.regulatory_requirements.map((r) => [r.requirement_id, r.field_value]));
-      expect(EXIGIDAS.map((k) => valores[k])).toEqual(["doc-residencia.png", "doc-identidade.png", "Contact: Pessoa de Teste | Business: N/A | Phone: +5511999998888", "doc-identidade.png", "52998224725", "end1"]);
+      expect(EXIGIDAS.map((k) => valores[k])).toEqual(["doc-residencia.png", "doc-not-applicable.pdf", "Contact: Pessoa de Teste | Business: N/A | Phone: +5511999998888", "doc-identidade.png", "52998224725", "end1"]);
       expect(tx.chamadas.find(([r, c]) => r === "POST /documents" && c.filename === "residencia.png")[1].file).toBe("conteudo-residencia");
       expect(tx.conexoes[0]).toMatchObject({ transport_protocol: "TCP", outbound: { outbound_voice_profile_id: "p1" } });
       expect(tx.fqdns).toEqual([{ connection_id: "c1", fqdn: "teste.sip.local", port: 5060, dns_record_type: "a" }]);
@@ -418,14 +419,14 @@ describe.skipIf(!pg)("banco", () => {
       await pedir({ ...pf, pessoa: "pj", razaoSocial: "Empresa Teste", documento: "11222333000181" }, ["cartao_cnpj", "residencia"]);
       await telnyx.processarNumeros(N);
       const v = tx.grupos.g1.regulatory_requirements.map((r) => r.field_value);
-      expect([v[1], v[2], v[4]]).toEqual(["doc-cartao_cnpj.png", "Contact: Pessoa de Teste | Business: Empresa Teste | Phone: +5511999998888", "N/A"]);
-      expect(tx.chamadas.find(([r]) => r === "POST /addresses")[1]).toMatchObject({ business_name: "Empresa Teste", country_code: "BR", validate_address: false });
+      expect([v[1], v[2], v[3], v[4]]).toEqual(["doc-cartao_cnpj.png", "Contact: Pessoa de Teste | Business: Empresa Teste | Phone: +5511999998888", "doc-not-applicable.pdf", "N/A"]);
+      expect(tx.chamadas.find(([r]) => r === "POST /addresses")[1]).toMatchObject({ business_name: "Empresa Teste", street_address: "Rua A, 1", country_code: "BR", validate_address: false });
     });
     test("queda logo após o envio não compra outro", async () => {
       await pedir(); tx.falhar["POST /number_orders"] = "depois";
       await telnyx.processarNumeros(N);
       expect(await n()).toMatchObject({ pedido_id: null, falha: "conexão caiu" });
-      await andar(); expect([(await n()).pedido_id, tx.pedidos.length, chamou("POST /number_orders"), chamou("POST /documents")]).toEqual(["o1", 1, 1, 2]);
+      await andar(); expect([(await n()).pedido_id, tx.pedidos.length, chamou("POST /number_orders"), chamou("POST /documents")]).toEqual(["o1", 1, 1, 3]);
     });
     test("duas rotinas juntas não pegam o mesmo pedido", async () => {
       await pedir();
@@ -452,13 +453,22 @@ describe.skipIf(!pg)("banco", () => {
       Object.assign(tx.pedidos[0].phone_numbers[0], { requirements_status: "requirement-info-exception", regulatory_requirements: [{ requirement_id: EXIGIDAS[0], status: "declined" }, { requirement_id: EXIGIDAS[4], status: "approved" }] });
       await andar(); expect((await n()).status).toBe("em_analise"); // resposta antiga logo após o envio
       await db.exec("update voz_numeros set requisitos_em = now() - interval '1 hour'"); await andar();
-      expect(await n()).toMatchObject({ status: "correcao", motivo: expect.stringContaining("recusou: comprovante de endereço.") });
+      expect(await n()).toMatchObject({ status: "correcao", motivo: expect.stringContaining("recusou: comprovante de endereço (precisa mostrar") });
       const corrigir = async (u) => voz.chamarBanco("voz_corrigir_numero", { p_id: N, p_user: u, p_dados: await encryptApiKey(JSON.stringify(pf)), p_documentos: await docs(["identidade", "residencia"]) });
       expect([await corrigir(B), await corrigir(A), await corrigir(A)]).toEqual([false, true, false]);
       await telnyx.processarNumeros(N);
       expect(tx.chamadas.find(([r]) => r === "POST /sub_number_orders/s1/requirement_group")[1]).toEqual({ requirement_group_id: "g2" });
       expect([(await n()).status, await sobrou(), tx.pedidos.length, await carteira()]).toEqual(["em_analise", 0, 1, [21, 0]]);
       aprovar(); await andar(); expect((await n()).status).toBe("ativo");
+    });
+    test("o que não vale para o titular não é cobrado dele", async () => {
+      await pedir(); await telnyx.processarNumeros(N); await db.exec("update voz_numeros set requisitos_em = now() - interval '1 hour'");
+      const recusa = (ids) => Object.assign(tx.pedidos[0].phone_numbers[0], { requirements_status: "requirement-info-exception", regulatory_requirements: ids.map((requirement_id) => ({ requirement_id, status: "declined" })) });
+      recusa([EXIGIDAS[1]]); await andar();
+      expect(await n()).toMatchObject({ status: "em_analise", falha: expect.stringContaining("não se aplica a pessoa física (cartão CNPJ)") });
+      recusa([EXIGIDAS[1], EXIGIDAS[5]]); await andar();
+      const { status, motivo } = await n();
+      expect(status).toBe("correcao"); expect(motivo).toContain("endereço (informe rua, número"); expect(motivo).not.toContain("CNPJ");
     });
     test("pedido negado pela operadora devolve o dinheiro uma vez", async () => {
       await pedir(); await telnyx.processarNumeros(N); tx.pedidos[0].status = "failure";

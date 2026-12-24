@@ -16,7 +16,7 @@ import { buscarNumeros, pedirNumero } from "@/lib/voz.functions";
 
 const CAMPOS = [
   ["nome", "Nome completo do responsável", "name"], ["documento", "", "off"], ["telefone", "Telefone de contato com DDD", "tel"],
-  ["cep", "CEP", "postal-code"], ["endereco", "Rua, número e complemento", "street-address"], ["cidade", "Cidade", "address-level2"], ["uf", "Estado (UF)", "address-level1"],
+  ["cep", "CEP", "postal-code"], ["endereco", "Rua", "address-line1"], ["casa", "Número e complemento", "address-line2"], ["cidade", "Cidade", "address-level2"], ["uf", "Estado (UF)", "address-level1"],
 ] as const;
 
 async function lerArquivo(arquivo: File) {
@@ -137,7 +137,7 @@ export function PedidoNumeroDialog({ aberto, fechar, disponivel, recarregar, cor
                 <Input id={`voz-doc-${t}`} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivos((a) => ({ ...a, [t]: e.target.files?.[0] }))} />
               </div>
             ))}
-            <p className="text-xs text-muted-foreground">PDF, JPG ou PNG, até 3 MB cada. O endereço do comprovante precisa ser igual ao informado acima. Os arquivos vão para a operadora e são apagados do painel.</p>
+            <p className="text-xs text-muted-foreground">PDF, JPG ou PNG, até 3 MB cada, colorido e legível. O comprovante precisa mostrar nome, rua, número, CEP e cidade iguais aos informados acima. Os arquivos vão para a operadora e são apagados do painel.</p>
           </fieldset>
           <div className="flex items-start gap-2">
             <Checkbox id="voz-aceito" checked={aceito} onCheckedChange={(v) => setAceito(v === true)} />
