@@ -8,6 +8,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
+import { ligacaoIaSchema, type ResultadoIa } from "@/lib/ligacao-ia";
 
 const e164 = z
   .string()
@@ -327,45 +328,39 @@ async function assistenteDaLigacao(userId: string, id: string | undefined) {
 const idAssistente = z.string().uuid("Assistente inválido").optional();
 const promptFuncionamento = z.string().trim().max(4000, "O prompt de funcionamento aceita até 4.000 caracteres.").optional();
 
+/** A IA liga para uma pessoa com o propósito definido na tela. */
 export const fazerLigacao = createServerFn({ method: "POST" })
   .middleware([requireAcesso])
-  .inputValidator((input) =>
-    z
-      .object({
-        telefone_destino: e164,
-        id_configuracao_sip: z.string().min(1, "Escolha uma linha"),
-        id_assistente: idAssistente,
-        prompt_funcionamento: promptFuncionamento,
-      })
-      .parse(input),
-  )
+  .inputValidator((input) => ligacaoIaSchema.parse(input))
   .handler(async ({ data, context }) => {
-    let assistente: Awaited<ReturnType<typeof assistenteDaLigacao>>;
     try {
-      assistente = await assistenteDaLigacao(context.userId, data.id_assistente);
+      const assistente = await assistenteDaLigacao(context.userId, data.id_assistente);
+      const { ligarComIa } = await import("./ligacao-ia.server");
+      return await ligarComIa(context.userId, data, assistente?.prompt);
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
-    const { autorizarLigacao, encerrarChamada, informarSala } = await import("./voz.server");
-    const autorizada = await autorizarLigacao(context.userId, { linhaId: data.id_configuracao_sip, destino: data.telefone_destino, origem: "ia" });
-    if (autorizada && !autorizada.ok) return { ok: false as const, erro: autorizada.erro };
-    const result = await callBackend("POST", "/api/fazer_ligacao", {
-      telefone_destino: data.telefone_destino,
-      id_configuracao_sip: data.id_configuracao_sip,
-      ...(assistente ? { id_assistente: assistente.id, assistente } : {}),
-      ...(data.prompt_funcionamento ? { prompt_funcionamento: data.prompt_funcionamento } : {}),
-      ...(autorizada ? { max_segundos: autorizada.maxSegundos } : {}),
-    });
-    if (!result.ok) {
-      if (autorizada) await encerrarChamada(autorizada.id).catch(() => undefined);
-      return { ok: false as const, erro: result.erro };
-    }
-    if (autorizada && typeof result.data.sala === "string" && result.data.sala) await informarSala(autorizada.id, result.data.sala);
-    return {
-      ok: true as const,
-      mensagem: (result.data.mensagem as string) ?? "Ligação disparada!",
-      sala: (result.data.sala as string) ?? null,
-    };
+  });
+
+/** Andamento e resultado de uma ligação feita pela IA. */
+export const situacaoLigacaoIa = createServerFn({ method: "GET" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { bancoVoz } = await import("./voz.server");
+    const { data: c, error } = await (await bancoVoz()).from("voz_chamadas").select("status, atendida_em, segundos, custo, resultado, resumo").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (error || !c) throw new Error("Não foi possível acompanhar a ligação.");
+    return c as { status: "aberta" | "encerrada" | "nao_atendida"; atendida_em: string | null; segundos: number; custo: number; resultado: ResultadoIa | null; resumo: string | null };
+  });
+
+export const desligarLigacaoIa = createServerFn({ method: "POST" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { desligarIa } = await import("./ligacao-ia.server");
+    const r = await desligarIa(context.userId, data.id);
+    if (!r.ok) throw new Error(r.erro);
+    return r;
   });
 
 // ============= Ligação pelo computador (a pessoa fala pelo microfone) =============

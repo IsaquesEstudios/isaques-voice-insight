@@ -2,6 +2,7 @@
 // Enquanto VOZ_ATIVA não for "1" no servidor, nada aqui interfere nas ligações.
 import { statusLibera } from "./acesso";
 import { deleteLivekitRoom, getLivekitEnv, lerTelefone, listarTelefonesDaSala, listLivekitRoomNames, type LivekitEnv, type LivekitTelefone } from "./livekit.server";
+import { lerResultadoIa } from "./ligacao-ia";
 import { PLANO_VOZ } from "./planos";
 import { classificarNumero, LIMITE_SIMULTANEAS, precoMinuto, REAL, type TipoTarifa } from "./voz-tarifas";
 import { precoDaVoz } from "./vozes-atendente";
@@ -84,12 +85,12 @@ async function precoRecepcionista(userId: string, telefone: string): Promise<num
 async function avaliar(userId: string, linha: string, tarifa: TipoTarifa | null) {
   if (!tarifa) return recusa("destino");
   const resumo = await resumoVoz(userId);
-  if (resumo.isento) return { ok: true as const, preco: 0 };
+  if (resumo.isento) return { ok: true as const, preco: 0, isento: true };
   const [plano, situacao] = await Promise.all([temPlanoVoz(userId), situacaoNumero(userId, linha)]);
   if (!plano) return recusa("plano");
   if (situacao === "suspenso") return recusa("numero");
   const comIa = tarifa === "receber" ? await precoRecepcionista(userId, linha) : null;
-  return { ok: true as const, preco: comIa ?? precoMinuto({ tarifa, linhaPropria: situacao === "proprio", segundosMes: resumo.segundos_mes }) };
+  return { ok: true as const, isento: false, preco: comIa ?? precoMinuto({ tarifa, linhaPropria: situacao === "proprio", segundosMes: resumo.segundos_mes }) };
 }
 
 type Abertura = { ok: boolean; motivo?: string; id: string; minutos: number | null };
@@ -98,7 +99,7 @@ const DURACAO_MAXIMA = 3600;
 export type Autorizacao = { ok: true; id: string; maxSegundos: number } | ReturnType<typeof recusa>;
 
 /** Antes de discar: confere plano, destino, saldo e limites, e reserva o primeiro minuto. Null = controle desligado. */
-export async function autorizarLigacao(userId: string, o: { linhaId: string; destino: string; origem: "pc" | "ia"; sala?: string; identidade?: string }): Promise<Autorizacao | null> {
+export async function autorizarLigacao(userId: string, o: { linhaId: string; destino: string; origem: "pc" | "ia"; sala?: string; identidade?: string; adicional?: number; objetivo?: string }): Promise<Autorizacao | null> {
   if (!vozAtiva()) return null;
   const { data, error } = await (await bancoVoz()).from("configuracoes_sip").select("user_id, telefone_associado").eq("id", o.linhaId).eq("user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível conferir a linha. Tente novamente.");
@@ -108,9 +109,13 @@ export async function autorizarLigacao(userId: string, o: { linhaId: string; des
   if (!regra.ok) return regra;
   const r = await chamarBanco<Abertura>("voz_iniciar", {
     p_user: userId, p_sala: o.sala ?? `pendente:${crypto.randomUUID()}`, p_identidade: o.identidade ?? "", p_direcao: "saida",
-    p_numero: digitos(o.destino), p_origem: o.origem, p_preco: regra.preco, p_limite: LIMITE_SIMULTANEAS,
+    p_numero: digitos(o.destino), p_origem: o.origem, p_preco: regra.isento ? 0 : regra.preco + (o.adicional ?? 0), p_limite: LIMITE_SIMULTANEAS,
   });
   if (!r.ok) return recusa(r.motivo ?? "");
+  if (o.objetivo) {
+    const { error: falha } = await (await bancoVoz()).from("voz_chamadas").update({ objetivo: o.objetivo }).eq("id", r.id);
+    if (falha) console.error("voz objetivo", falha.message);
+  }
   return { ok: true, id: r.id, maxSegundos: r.minutos === null ? DURACAO_MAXIMA : Math.min(DURACAO_MAXIMA, Number(r.minutos) * 60) };
 }
 
@@ -256,6 +261,11 @@ export async function receberAvisoLivekit(env: LivekitEnv, aviso: Record<string,
     const { data, error } = await banco.from("voz_chamadas").select(COLUNAS).eq("sala", sala).eq("status", "aberta");
     if (error) throw new Error(`voz sala encerrada: ${error.message}`);
     for (const c of (data ?? []) as Chamada[]) await encerrarChamada(c.id, fim);
+    const ia = sala.startsWith("ligacao-ia-") ? lerResultadoIa((aviso["room"] as { metadata?: unknown }).metadata) : null;
+    if (ia) {
+      const { error: falha } = await banco.from("voz_chamadas").update(ia).eq("sala", sala).eq("origem", "ia");
+      if (falha) throw new Error(`voz resultado: ${falha.message}`);
+    }
     return;
   }
   if (evento === "track_published") {

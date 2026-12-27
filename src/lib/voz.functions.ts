@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/external-auth-middl
 import { podeAcessar } from "./equipe";
 import { exigirPaginaSemAssinatura } from "./permissao-middleware";
 import { MENSALIDADE_NUMERO, REAL, RECARGA_MAXIMA, RECARGA_MINIMA } from "./voz-tarifas";
+import type { ResultadoIa } from "./ligacao-ia";
 import { pedidoNumero, type PedidoNumero } from "./voz-numero";
 import type { PreviaPlanoVoz } from "./contas-extras.server";
 
@@ -158,14 +159,14 @@ export const cancelarNumero = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-export type LigacaoVoz = { id: string; direcao: "saida" | "entrada"; numero: string; origem: string; status: "aberta" | "encerrada" | "nao_atendida"; criada_em: string; segundos: number; custo: number };
+export type LigacaoVoz = { id: string; direcao: "saida" | "entrada"; numero: string; origem: string; status: "aberta" | "encerrada" | "nao_atendida"; criada_em: string; segundos: number; custo: number; objetivo: string | null; resultado: ResultadoIa | null; resumo: string | null };
 export const historicoLigacoes = createServerFn({ method: "GET" })
   .middleware([exigirPaginaSemAssinatura("/ligacao-historico")])
   .inputValidator((i) => z.object({ direcao: z.enum(["saida", "entrada"]).optional(), antesDe: z.string().datetime({ offset: true }).optional() }).parse(i))
   .handler(async ({ data, context }): Promise<LigacaoVoz[]> => {
     const { bancoVoz, vozAtiva } = await import("./voz.server");
     if (!vozAtiva()) return [];
-    let q = (await bancoVoz()).from("voz_chamadas").select("id, direcao, numero, origem, status, criada_em, segundos, custo").eq("user_id", context.userId);
+    let q = (await bancoVoz()).from("voz_chamadas").select("id, direcao, numero, origem, status, criada_em, segundos, custo, objetivo, resultado, resumo").eq("user_id", context.userId);
     if (data.direcao) q = q.eq("direcao", data.direcao);
     if (data.antesDe) q = q.lt("criada_em", data.antesDe);
     const { data: linhas, error } = await q.order("criada_em", { ascending: false }).limit(50);

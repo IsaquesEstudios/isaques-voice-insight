@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { translateError } from "@/lib/error-messages";
+import { RESULTADOS_IA } from "@/lib/ligacao-ia";
 import { numeroBonito } from "@/lib/voz-numero";
 import { moedaVoz } from "@/lib/voz-tarifas";
 import { historicoLigacoes, type LigacaoVoz } from "@/lib/voz.functions";
@@ -32,6 +33,7 @@ function Linha({ l }: { l: LigacaoVoz }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{l.numero ? numeroBonito(l.numero) : "Número não identificado"}</p>
         <p className="text-xs text-muted-foreground">{new Date(l.criada_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · {QUEM[l.origem] ?? "Ligação"} · {SITUACAO[l.status]}</p>
+        {l.objetivo ? <p className="mt-1 text-sm"><span className="font-medium">{l.resultado ? `${RESULTADOS_IA[l.resultado]}. ` : "Objetivo: "}</span>{l.resumo || l.objetivo}</p> : null}
       </div>
       <div className="shrink-0 text-right text-sm">
         <p>{l.status === "encerrada" ? duracao(l.segundos) : "—"}</p>

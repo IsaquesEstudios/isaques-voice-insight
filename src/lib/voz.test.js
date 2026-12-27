@@ -42,6 +42,7 @@ const pg = await import(process.env.PGLITE || "@electric-sql/pglite").catch(() =
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000002";
 const LA = "11111111-0000-4000-8000-000000000001", LB = "22222222-0000-4000-8000-000000000002";
 let db, salas, removidas, falhaLivekit;
+let criadas = [], discadas = [], desligadas = [], falhaDiscar = false, atendente = true;
 const chatDb = {
   rpc: async (f, args) => {
     const ks = Object.keys(args);
@@ -144,6 +145,8 @@ describe.skipIf(!pg)("banco", () => {
       create table atendentes_ia (user_id uuid, sip_trunk_id text, telefone text, usar_ia boolean, voz_id text);`);
     const sql = readFileSync(`${import.meta.dir}/../../docs/migrations/20261225_plano_voz.sql`, "utf8");
     await db.exec(sql); await db.exec(sql);
+    const sqlIa = readFileSync(`${import.meta.dir}/../../docs/migrations/20261227_ligacao_ia.sql`, "utf8");
+    await db.exec(sqlIa); await db.exec(sqlIa);
     globalThis.fetch = async (url, o) => {
       if (String(url).startsWith("https://api.telnyx.com/")) return operadora(String(url).slice(25), o);
       const corpo = JSON.parse(o.body), metodo = String(url).split("/").pop();
@@ -151,6 +154,9 @@ describe.skipIf(!pg)("banco", () => {
       if (metodo === "ListRooms") return Response.json({ rooms: Object.keys(salas).map((name) => ({ name })) });
       if (metodo === "ListParticipants") return Response.json({ participants: salas[corpo.room] ?? [] });
       if (metodo === "DeleteRoom") { removidas.push(corpo.room); delete salas[corpo.room]; return Response.json({}); }
+      if (metodo === "CreateRoom") { criadas.push(corpo); if (atendente) salas[corpo.name] = [{ identity: "agent-1", kind: "AGENT" }]; return Response.json({}); }
+      if (metodo === "RemoveParticipant") { desligadas.push([corpo.room, corpo.identity]); return Response.json({}); }
+      if (metodo === "CreateSIPParticipant") { if (falhaDiscar) return new Response("trunk not found", { status: 404 }); discadas.push(corpo); return Response.json({}); }
       const sip = /^(List|Create|Delete)SIP(InboundTrunk|OutboundTrunk|DispatchRule|Trunk)$/.exec(metodo);
       if (sip?.[1] === "List") return Response.json({ items: lk[sip[2]] });
       if (metodo === "CreateSIPOutboundTrunk") { const t = { ...corpo.trunk, sip_trunk_id: `ST_${lk.OutboundTrunk.length + 1}` }; lk.OutboundTrunk.push(t); return Response.json(t); }
@@ -162,7 +168,7 @@ describe.skipIf(!pg)("banco", () => {
   });
   afterAll(() => { globalThis.fetch = fetchReal; for (const k of ENV) if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; });
   beforeEach(async () => {
-    salas = {}; removidas = []; novaOperadora(); falhaLivekit = false; process.env.VOZ_ATIVA = "1";
+    salas = {}; removidas = []; criadas = []; discadas = []; desligadas = []; falhaDiscar = false; atendente = true; novaOperadora(); falhaLivekit = false; process.env.VOZ_ATIVA = "1";
     Object.assign(process.env, { VOZ_NUMEROS_ATIVOS: "1", TELNYX_API_KEY: "chave-de-teste", LIVEKIT_SIP_ENDPOINT: "sip:teste.sip.local", WHATSAPP_AI_ENCRYPTION_KEY: "cifra-de-teste-com-tamanho-suficiente" });
     await db.exec("update voz_operadora set conexao_id = null, acesso_cifrado = null, montando_em = null, saldo = null, saldo_em = null, ddds = '[]', ddds_em = null");
     await db.exec(`truncate auth.users cascade; truncate assinaturas, configuracoes_sip, atendentes_ia; insert into auth.users values ('${A}'), ('${B}');
@@ -320,6 +326,61 @@ describe.skipIf(!pg)("banco", () => {
     expect((await db.query("select atendida_em from voz_chamadas")).rows[0].atendida_em).not.toBeNull();
     salas = {}; await audio("r9", "agente");
     expect((await chamadas()).length).toBe(1);
+  });
+  const DADOS = { telefone_destino: "+5511999998888", id_configuracao_sip: LA, nome: "Ana", objetivo: "Confirmar com [nome].", sucesso: "Confirmou.", saudacao: "Oi, [nome]!", voz_id: "rime/coda:rio", velocidade: "normal", jeito: "formal" };
+  const ligarIa = async (o = {}, u = A) => (await import("./ligacao-ia.server")).ligarComIa(u, { ...DADOS, ...o }, "Conhecimento.", 50);
+  test("IA liga: disca pela linha, leva o propósito e cobra a tarifa mais o adicional da voz", async () => {
+    await recarregar(20);
+    const r = await ligarIa();
+    expect(r.ok).toBe(true);
+    const config = JSON.parse(criadas[0].metadata);
+    expect([config.tipo, config.nome, config.objetivo, config.saudacao, config.voz_id, config.jeito, config.conhecimento]).toEqual(["saida", "Ana", "Confirmar com Ana.", "Oi, Ana!", "rime/coda:rio", "formal", "Conhecimento."]);
+    expect([discadas[0].sip_trunk_id, discadas[0].sip_call_to, discadas[0].room_name]).toEqual(["ST_A", "+5511999998888", criadas[0].name]);
+    expect(criadas[0].name).toMatch(/^ligacao-ia-/);
+    const linha = (await db.query("select origem, objetivo, preco_minuto::float / 1000000 p from voz_chamadas")).rows;
+    expect(linha).toEqual([{ origem: "ia", objetivo: "Confirmar com Ana.", p: 0.55 }]);
+    // O aviso do LiveKit encontra o mesmo registro, sem abrir outro.
+    await aviso("participant_joined", criadas[0].name, telefone({ identity: discadas[0].participant_identity }));
+    expect((await chamadas()).length).toBe(1);
+  });
+  test("IA liga: linha de outra conta, sem saldo ou discagem recusada não deixam reserva", async () => {
+    expect((await ligarIa()).ok).toBe(false);
+    await recarregar(20);
+    expect((await ligarIa({ id_configuracao_sip: LB })).ok).toBe(false);
+    expect(discadas).toEqual([]);
+    falhaDiscar = true;
+    const r = await ligarIa();
+    expect([r.ok, /tronco/i.test(r.erro), removidas.length]).toEqual([false, true, 1]);
+    expect(await carteira()).toEqual([20, 0]);
+  });
+  test("IA liga: com o atendente desligado, não disca nem deixa reserva", async () => {
+    await recarregar(20); atendente = false;
+    const r = await ligarIa();
+    expect([r.ok, /atendente/i.test(r.erro), discadas, removidas.length]).toEqual([false, true, [], 1]);
+    expect(await carteira()).toEqual([20, 0]);
+  });
+  test("desligar tira só o telefone, para a IA ainda gravar o resumo; outra conta não desliga", async () => {
+    await recarregar(20); const { sala, id } = await ligarIa();
+    const { desligarIa } = await import("./ligacao-ia.server");
+    expect((await desligarIa(B, id)).ok).toBe(false);
+    expect(desligadas).toEqual([]);
+    expect((await desligarIa(A, id)).ok).toBe(true);
+    expect([desligadas, removidas]).toEqual([[[sala, discadas[0].participant_identity]], []]);
+  });
+  test("resultado da IA chega com a sala encerrada, mesmo depois de a ligação fechar", async () => {
+    await recarregar(20); const { sala } = await ligarIa();
+    await aviso("participant_left", sala, telefone({ identity: discadas[0].participant_identity, atendida: Date.now() - 30_000 }));
+    await voz.receberAvisoLivekit(env, { event: "room_finished", room: { name: sala, metadata: '{"resultado":"nao_ligar","resumo":"Pediu para sair."}' }, createdAt: String(Math.floor(Date.now() / 1000)) });
+    expect((await db.query("select status, resultado, resumo from voz_chamadas")).rows).toEqual([{ status: "encerrada", resultado: "nao_ligar", resumo: "Pediu para sair." }]);
+    // Quem pediu para não receber ligações não é chamado de novo pela IA; pela pessoa, sim. Outra conta não é afetada.
+    const r = await ligarIa();
+    expect([r.ok, /pediu para não receber/.test(r.erro)]).toEqual([false, true]);
+    expect((await ligar()).ok).toBe(true);
+  });
+  test("sala encerrada sem resultado ou de outra origem não grava nada", async () => {
+    await recarregar(20); await ligar({ sala: "s1", identidade: "sip_x" });
+    await voz.receberAvisoLivekit(env, { event: "room_finished", room: { name: "s1", metadata: '{"resultado":"cumprido","resumo":"x"}' } });
+    expect((await db.query("select resultado from voz_chamadas")).rows).toEqual([{ resultado: null }]);
   });
   test("fechar de novo, mais tarde, não muda a cobrança", async () => {
     await recarregar(20); const r = await ligar({ sala: "s1", identidade: "sip_x" });

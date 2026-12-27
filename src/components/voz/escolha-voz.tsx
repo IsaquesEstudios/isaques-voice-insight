@@ -4,13 +4,15 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { moedaVoz } from "@/lib/voz-tarifas";
-import { GRUPOS_VOZ, precoDaVoz, vozDaLista, vozDoAtendente, VOZES, type Voz } from "@/lib/vozes-atendente";
+import { precoDaVoz, vozDaLista, vozDoAtendente, VOZES, type Voz } from "@/lib/vozes-atendente";
 
 const FILTROS = [["todas", "Todas"], ["feminina", "Femininas"], ["masculina", "Masculinas"]] as const;
 const GENERO: Record<Voz["genero"], string> = { feminina: "Feminina", masculina: "Masculina" };
 
 /** Lista das vozes da Recepcionista IA, com amostra e preço do minuto. */
-export function EscolhaVoz({ valor, salva, onChange }: { valor: string; salva: string | null; onChange: (id: string) => void }) {
+export function EscolhaVoz({ valor, salva, onChange, preco = precoDaVoz, unidade = "por minuto", nota = "Cobrado por minuto iniciado da ligação recebida, no lugar da tarifa comum. A troca de voz vale para as próximas ligações." }: {
+  valor: string; salva: string | null; onChange: (id: string) => void; preco?: (id: string) => number; unidade?: string; nota?: string;
+}) {
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number][0]>("todas");
   const [tocando, setTocando] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -38,7 +40,7 @@ export function EscolhaVoz({ valor, salva, onChange }: { valor: string; salva: s
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium leading-none">Voz do atendente</legend>
       <p className="text-sm" aria-live="polite">
-        Escolhida: <strong>{escolhida.nome}</strong>, {moedaVoz(precoDaVoz(escolhida.id))} por minuto de ligação
+        Escolhida: <strong>{escolhida.nome}</strong>, {moedaVoz(preco(escolhida.id))} {unidade}
       </p>
       {salva && !vozDaLista(salva) && (
         <p className="text-sm text-muted-foreground">A voz salva antes não existe mais. A linha está sendo atendida pela {vozDoAtendente(null).nome}; escolha outra ou salve para manter.</p>
@@ -61,14 +63,14 @@ export function EscolhaVoz({ valor, salva, onChange }: { valor: string; salva: s
                   <span className="block text-sm font-semibold">{v.nome}</span>
                   <span className="block text-xs text-muted-foreground">{GENERO[v.genero]}. {v.descricao}. {v.marca}</span>
                 </span>
-                <span className="shrink-0 text-right text-sm font-semibold tabular-nums">{moedaVoz(GRUPOS_VOZ[v.grupo].preco)}<span className="block text-xs font-normal text-muted-foreground">por minuto</span></span>
+                <span className="shrink-0 text-right text-sm font-semibold tabular-nums">{moedaVoz(preco(v.id))}<span className="block text-xs font-normal text-muted-foreground">{unidade}</span></span>
                 <input type="radio" name="voz-atendente" value={v.id} checked={ativa} onChange={() => onChange(v.id)} className="h-4 w-4 shrink-0 accent-primary" />
               </label>
             </li>
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">Cobrado por minuto iniciado da ligação recebida, no lugar da tarifa comum. A troca de voz vale para as próximas ligações.</p>
+      <p className="text-xs text-muted-foreground">{nota}</p>
     </fieldset>
   );
 }

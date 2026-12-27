@@ -5,7 +5,9 @@ import { Bot, Check, Delete, Headset, Loader2, PhoneCall, PhoneOutgoing, Triangl
 import { toast } from "sonner";
 
 import { DashboardShell } from "@/components/dashboard/shell";
+import { AndamentoIa } from "@/components/ligacao/andamento-ia";
 import { ChamadaPc } from "@/components/ligacao/chamada-pc";
+import { FORM_LIGACAO_IA, LigacaoIaForm, pendenciaIa } from "@/components/ligacao/ligacao-ia-form";
 import { LINHAS_KEY, normalizePhone } from "@/components/ligacao/linhas-sip-card";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,10 +16,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { translateError } from "@/lib/error-messages";
 import { encerrarLigacaoPc, fazerLigacao, iniciarLigacaoPc, listarLinhasSip } from "@/lib/ligacao.functions";
-import { listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
+import { adicionalVoz } from "@/lib/ligacao-ia";
+import { classificarNumero, HORAS_INCLUSAS, moedaVoz, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/ligacao")({
@@ -43,21 +45,14 @@ function LigacaoPage() {
   const [destino, setDestino] = useState("");
   const [linhaId, setLinhaId] = useState("");
   const [modo, setModo] = useState<Modo>("pc");
-  const [assistenteId, setAssistenteId] = useState("");
-  const [funcionamento, setFuncionamento] = useState("");
+  const [ia, setIa] = useState(FORM_LIGACAO_IA);
+  const [emAndamento, setEmAndamento] = useState<{ id: string; para: string } | null>(null);
   const [chamada, setChamada] = useState<Chamada | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
   const linhasQuery = useQuery({ queryKey: LINHAS_KEY, queryFn: () => listarLinhasSip(), retry: false });
   const linhas = linhasQuery.data?.ok ? linhasQuery.data.linhas : [];
   const erroLinhas = linhasQuery.data && !linhasQuery.data.ok ? linhasQuery.data.erro : null;
-
-  const assistentesQuery = useQuery({
-    queryKey: ["whatsapp-ai-agents"],
-    queryFn: () => listWhatsappAiAgents(),
-    enabled: modo === "ia",
-  });
-  const assistentes = (assistentesQuery.data ?? []) as { id: string; name: string }[];
 
   useEffect(() => {
     if (linhas.length && !linhas.some((l) => l.id === linhaId)) setLinhaId(linhas[0]!.id);
@@ -80,15 +75,17 @@ function LigacaoPage() {
     mutationFn: () =>
       fazerLigacao({
         data: {
+          ...ia,
           telefone_destino: numero,
           id_configuracao_sip: linhaId,
-          ...(assistenteId ? { id_assistente: assistenteId } : {}),
-          ...(funcionamento.trim() ? { prompt_funcionamento: funcionamento.trim() } : {}),
+          id_assistente: ia.id_assistente || undefined,
         },
       }),
     onSuccess: (r) => {
       if (!r.ok) return void toast.error(r.erro);
-      setAviso(`${r.mensagem} O assistente virtual conduz a conversa com ${numero}.`);
+      const para = ia.nome.trim() || numero;
+      if (r.id) { setAviso(null); setEmAndamento({ id: r.id, para }); }
+      else setAviso(`Ligando para ${para}. A assistente virtual conduz a conversa.`);
     },
     onError: (e) => toast.error(translateError(e)),
   });
@@ -101,7 +98,15 @@ function LigacaoPage() {
   };
 
   const pendente = ligarPc.isPending || ligarIa.isPending;
-  const podeLigar = destinoValido && !!linhaId && !pendente && (modo === "pc" || !!assistenteId);
+  const tipo = classificarNumero(numero);
+  const podeLigar = destinoValido && !!linhaId && !pendente && (modo === "pc" || (!!tipo && !pendenciaIa(ia)));
+
+  const falta = !destinoValido ? "Digite o número de destino." : !linhaId ? "Escolha o número de origem." : pendenciaIa(ia);
+  const tarifa = tipo ? (linhas.find((l) => l.id === linhaId)?.do_painel ? TARIFAS[tipo] : TARIFA_LINHA_PROPRIA) : null;
+  const adicional = adicionalVoz(ia.voz_id);
+  const precoIa = tarifa
+    ? `${moedaVoz(tarifa[0] + adicional)} por minuto iniciado, só se atenderem: ${moedaVoz(tarifa[0])} da ligação e ${moedaVoz(adicional)} da voz. Depois de ${HORAS_INCLUSAS}h no mês, ${moedaVoz(tarifa[1] + adicional)}.`
+    : "Só é possível ligar para telefones fixos e celulares do Brasil.";
 
   return (
     <DashboardShell>
@@ -125,6 +130,8 @@ function LigacaoPage() {
           <CardContent>
             {chamada ? (
               <ChamadaPc token={chamada.token} serverUrl={chamada.serverUrl} numero={chamada.numero} onFim={desligar} />
+            ) : emAndamento ? (
+              <AndamentoIa key={emAndamento.id} id={emAndamento.id} para={emAndamento.para} onNova={() => setEmAndamento(null)} />
             ) : (
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="space-y-4">
@@ -183,7 +190,7 @@ function LigacaoPage() {
 
                   <fieldset className="space-y-2">
                     <legend className="text-sm font-medium text-foreground">Quem conversa</legend>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid gap-2 sm:grid-cols-2">
                       <Button type="button" variant={modo === "pc" ? "default" : "outline"} aria-pressed={modo === "pc"} onClick={() => setModo("pc")}>
                         <Headset className="mr-2 h-4 w-4" />
                         Eu, pelo computador
@@ -196,49 +203,26 @@ function LigacaoPage() {
                     <p className="text-xs text-muted-foreground">
                       {modo === "pc"
                         ? "Você fala e ouve pelo microfone e pelo alto-falante deste computador."
-                        : "O assistente escolhido faz a ligação e conversa no seu lugar."}
+                        : "A IA liga, conversa seguindo o propósito que você definir e traz um resumo."}
                     </p>
                   </fieldset>
 
                   {modo === "ia" ? (
-                    <>
-                      <div className="space-y-2">
-                        <Label htmlFor="assistente-ligacao">Assistente virtual</Label>
-                        <Select value={assistenteId} onValueChange={setAssistenteId} disabled={assistentes.length === 0}>
-                          <SelectTrigger id="assistente-ligacao">
-                            <SelectValue placeholder={assistentesQuery.isLoading ? "Carregando…" : "Escolha um assistente"} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {assistentes.map((a) => (
-                              <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        {!assistentesQuery.isLoading && assistentes.length === 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            Nenhum assistente criado.{" "}
-                            <Link to="/assistentes" className="font-medium text-primary underline-offset-4 hover:underline">Criar assistente</Link>
-                          </p>
-                        ) : null}
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="funcionamento-ligacao">Prompt de funcionamento (opcional)</Label>
-                        <Textarea
-                          id="funcionamento-ligacao"
-                          rows={3}
-                          maxLength={4000}
-                          value={funcionamento}
-                          onChange={(e) => setFuncionamento(e.target.value)}
-                          placeholder="Contexto desta ligação: por que está ligando, o que confirmar e quando encerrar."
-                        />
-                      </div>
-                    </>
+                    <div className="space-y-2">
+                      <Label htmlFor="ia-nome">Nome da pessoa (opcional)</Label>
+                      <Input id="ia-nome" maxLength={80} value={ia.nome} onChange={(e) => setIa({ ...ia, nome: e.target.value })} placeholder="Ana" />
+                    </div>
                   ) : null}
+                </div>
 
-                  <Button size="lg" className="w-full" disabled={!podeLigar} onClick={() => (modo === "pc" ? ligarPc.mutate() : ligarIa.mutate())}>
+                {modo === "ia" ? <div className="border-t border-border pt-6 lg:col-span-2"><LigacaoIaForm valor={ia} onChange={setIa} /></div> : null}
+
+                <div className="space-y-2 lg:col-span-2">
+                  <Button size="lg" className={cn("w-full", modo === "ia" && "sm:w-auto")} disabled={!podeLigar} onClick={() => (modo === "pc" ? ligarPc.mutate() : ligarIa.mutate())}>
                     {pendente ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PhoneCall className="mr-2 h-4 w-4" />}
                     {pendente ? "Discando…" : "Ligar agora"}
                   </Button>
+                  {modo === "ia" ? <p className="text-sm text-muted-foreground" aria-live="polite">{falta || precoIa}</p> : null}
                 </div>
               </div>
             )}
