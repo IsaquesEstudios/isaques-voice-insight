@@ -1,0 +1,203 @@
+import { useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { FileText, Loader2, PhoneCall, UploadCloud, X } from "lucide-react";
+import Papa from "papaparse";
+import { toast } from "sonner";
+
+import { AndamentoIa } from "@/components/ligacao/andamento-ia";
+import { FORM_LIGACAO_IA, LigacaoIaForm, pendenciaIa } from "@/components/ligacao/ligacao-ia-form";
+import { LINHAS_KEY } from "@/components/ligacao/linhas-sip-card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { lerLeads, normalizarTelefone, type LeadCsv } from "@/lib/campanha-csv";
+import { DIAS_SEMANA, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, prepararContatos, textosDoContato } from "@/lib/campanha-ia";
+import { translateError } from "@/lib/error-messages";
+import { criarCampanha, fazerLigacao, listarLinhasSip } from "@/lib/ligacao.functions";
+import { adicionalVoz } from "@/lib/ligacao-ia";
+import { classificarNumero, HORAS_INCLUSAS, moedaVoz, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
+import { cn } from "@/lib/utils";
+
+type Lista = { arquivo: string; campos: string[]; contatos: LeadCsv[]; ignorados: number };
+
+function lerCsv(file: File): Promise<Lista> {
+  return new Promise((resolve, reject) => {
+    if (!file.name.toLowerCase().endsWith(".csv")) return reject(new Error("Envie um arquivo .csv. No Excel, use Salvar como e escolha CSV."));
+    Papa.parse<Record<string, string>>(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: ({ meta, data }) => {
+        const r = lerLeads(meta.fields ?? [], data);
+        if (!r.colunaTelefone) return reject(new Error("Não encontrei a coluna de telefone. Use um título como telefone, celular ou whatsapp."));
+        if (!r.leads.length) return reject(new Error("Nenhum telefone válido encontrado na lista."));
+        if (r.leads.length > LIMITE_CONTATOS) return reject(new Error(`A lista aceita até ${LIMITE_CONTATOS} contatos. Esta tem ${r.leads.length}.`));
+        resolve({ arquivo: file.name, campos: r.campos, contatos: r.leads, ignorados: r.ignorados });
+      },
+      error: (e) => reject(new Error(`Não foi possível ler o arquivo: ${e.message}`)),
+    });
+  });
+}
+
+const horas = (de: number, ate: number) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+
+function Escolha({ id, titulo, valor, opcoes, onChange }: { id: string; titulo: string; valor: string; opcoes: [string, string][]; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{titulo}</Label>
+      <Select value={valor} onValueChange={onChange}>
+        <SelectTrigger id={id}><SelectValue placeholder="Selecione" /></SelectTrigger>
+        <SelectContent>{opcoes.map(([v, nome]) => <SelectItem key={v} value={v}>{nome}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+export function CampanhaIaForm({ onCriada, onCancelar }: { onCriada: (id: string) => void; onCancelar: () => void }) {
+  const [nome, setNome] = useState("");
+  const [linha, setLinha] = useState("");
+  const [lista, setLista] = useState<Lista | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
+  const [ia, setIa] = useState(FORM_LIGACAO_IA);
+  const [dias, setDias] = useState([1, 2, 3, 4, 5]);
+  const [inicio, setInicio] = useState(9);
+  const [fim, setFim] = useState(18);
+  const [simultaneas, setSimultaneas] = useState(2);
+  const [tentativas, setTentativas] = useState(3);
+  const [meuNumero, setMeuNumero] = useState("");
+  const [teste, setTeste] = useState<string | null>(null);
+  const arquivo = useRef<HTMLInputElement>(null);
+
+  const linhasQuery = useQuery({ queryKey: LINHAS_KEY, queryFn: () => listarLinhasSip(), retry: false });
+  const linhas = linhasQuery.data?.ok ? linhasQuery.data.linhas : [];
+  const linhaId = linha || linhas[0]?.id || "";
+  const doPainel = linhas.find((l) => l.id === linhaId)?.do_painel;
+
+  const receber = async (f: File | undefined) => {
+    if (!f) return;
+    setLendo(true);
+    try { setLista(await lerCsv(f)); } catch (e) { toast.error((e as Error).message); } finally { setLendo(false); if (arquivo.current) arquivo.current.value = ""; }
+  };
+
+  const { nome: _n, id_assistente, ...textos } = ia;
+  void _n;
+  const proposito = { ...textos, ...(id_assistente ? { id_assistente } : {}) };
+  const { prontos, fora, semCampo } = prepararContatos(ia, lista?.contatos ?? []);
+  const deFora = [
+    lista?.ignorados ? `${lista.ignorados} sem telefone válido ou repetidos` : "",
+    fora ? `${fora} que não são telefones do Brasil` : "",
+    semCampo ? `${semCampo} sem alguma coluna usada no texto` : "",
+  ].filter(Boolean).join(", ");
+
+  const pendenciaTexto = !lista ? "Importe a lista de contatos." : pendenciaIa(ia, lista.campos) || (!prontos.length ? "Nenhum contato da lista pode ser chamado." : "");
+  const falta = !nome.trim() ? "Dê um nome à campanha." : !linhaId ? "Cadastre um número em Números." : pendenciaTexto || (!dias.length ? "Escolha ao menos um dia." : fim <= inicio ? "O horário final precisa ser depois do inicial." : "");
+  /** O maior preço da lista: antes (0) ou depois (1) das horas incluídas. */
+  const minuto = (faixa: 0 | 1) => Math.max(0, ...prontos.map((c) => { const t = classificarNumero(c.telefone); return t ? (doPainel ? TARIFAS[t] : TARIFA_LINHA_PROPRIA)[faixa] : 0; })) + adicionalVoz(ia.voz_id);
+
+  const criar = useMutation({
+    mutationFn: () => criarCampanha({ data: { nome, id_configuracao_sip: linhaId, proposito, simultaneas, dias, hora_inicio: inicio, hora_fim: fim, tentativas, contatos: lista?.contatos ?? [] } }),
+    onSuccess: (r) => {
+      if (!r.ok) return void toast.error(r.erro);
+      toast.success(`Campanha iniciada com ${r.contatos} contato(s).`);
+      onCriada(r.id);
+    },
+    onError: (e) => toast.error(translateError(e)),
+  });
+
+  const numeroTeste = normalizarTelefone(meuNumero);
+  const testar = useMutation({
+    mutationFn: () => fazerLigacao({ data: { ...proposito, ...textosDoContato(ia, prontos[0]!), telefone_destino: numeroTeste, id_configuracao_sip: linhaId } }),
+    onSuccess: (r) => { if (!r.ok) toast.error(r.erro); else if (r.id) setTeste(r.id); },
+    onError: (e) => toast.error(translateError(e)),
+  });
+
+  return (
+    <div className="space-y-8">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="camp-nome">Nome da campanha</Label>
+          <Input id="camp-nome" maxLength={100} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Confirmação de consultas de terça" />
+        </div>
+        <Escolha id="camp-linha" titulo="Número de origem" valor={linhaId} onChange={setLinha} opcoes={linhas.map((l) => [l.id, `${l.nome_identificacao} — ${l.telefone_associado}`])} />
+      </div>
+
+      <section className="space-y-3" aria-labelledby="camp-lista">
+        <div>
+          <h2 id="camp-lista" className="text-base font-semibold">Lista de contatos</h2>
+          <p className="text-sm text-muted-foreground">Arquivo .csv com uma coluna de telefone. As outras colunas, como nome e data, podem entrar no texto.</p>
+        </div>
+        <input ref={arquivo} type="file" accept=".csv,text/csv" className="hidden" aria-label="Lista de contatos" onChange={(e) => void receber(e.target.files?.[0])} />
+        {lista ? (
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3">
+            <div className="flex min-w-0 gap-3">
+              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{lista.arquivo}</p>
+                <p className="text-sm text-muted-foreground">{prontos.length} contato(s) serão chamados.{deFora ? ` De fora: ${deFora}.` : ""}</p>
+              </div>
+            </div>
+            <Button type="button" variant="ghost" size="icon" aria-label="Remover lista" onClick={() => setLista(null)}><X className="h-4 w-4" /></Button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => arquivo.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
+            onDragLeave={() => setArrastando(false)}
+            onDrop={(e) => { e.preventDefault(); setArrastando(false); void receber(e.dataTransfer.files?.[0]); }}
+            className={cn("flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-sm text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", arrastando ? "border-primary bg-primary/5" : "border-border hover:border-primary/50")}
+          >
+            {lendo ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <UploadCloud className="h-5 w-5" />}
+            {lendo ? "Lendo a lista" : "Arraste o arquivo ou clique para escolher"}
+          </button>
+        )}
+      </section>
+
+      <div className="border-t border-border pt-6"><LigacaoIaForm valor={ia} onChange={setIa} colunas={lista?.campos ?? []} /></div>
+
+      <section className="space-y-4 border-t border-border pt-6" aria-labelledby="camp-quando">
+        <div>
+          <h2 id="camp-quando" className="text-base font-semibold">Quando ligar</h2>
+          <p className="text-sm text-muted-foreground">Horário de Brasília. Quem não atender é chamado de novo 2 horas depois.</p>
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Dias da semana">
+          {DIAS_SEMANA.map((d, i) => (
+            <Button key={d} type="button" size="sm" variant={dias.includes(i) ? "default" : "outline"} aria-pressed={dias.includes(i)} onClick={() => setDias(dias.includes(i) ? dias.filter((x) => x !== i) : [...dias, i])}>{d}</Button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Escolha id="camp-inicio" titulo="Das" valor={String(inicio)} onChange={(v) => setInicio(Number(v))} opcoes={horas(HORA_MINIMA, HORA_MAXIMA - 1).map((h) => [String(h), `${h}h`])} />
+          <Escolha id="camp-fim" titulo="Até" valor={String(fim)} onChange={(v) => setFim(Number(v))} opcoes={horas(HORA_MINIMA + 1, HORA_MAXIMA).map((h) => [String(h), `${h}h`])} />
+          <Escolha id="camp-simultaneas" titulo="Ao mesmo tempo" valor={String(simultaneas)} onChange={(v) => setSimultaneas(Number(v))} opcoes={[["1", "1 ligação"], ["2", "2 ligações"]]} />
+          <Escolha id="camp-tentativas" titulo="Tentativas" valor={String(tentativas)} onChange={(v) => setTentativas(Number(v))} opcoes={[["1", "1 vez"], ["2", "Até 2 vezes"], ["3", "Até 3 vezes"]]} />
+        </div>
+      </section>
+
+      <section className="space-y-3 border-t border-border pt-6" aria-labelledby="camp-teste">
+        <div>
+          <h2 id="camp-teste" className="text-base font-semibold">Testar antes (opcional)</h2>
+          <p className="text-sm text-muted-foreground">{prontos[0] ? `A IA liga para você como se fosse ${prontos[0].nome}. O teste é cobrado como uma ligação comum.` : "Depois de importar a lista e escrever o propósito, a IA pode ligar para você."}</p>
+        </div>
+        {teste ? <AndamentoIa key={teste} id={teste} para={numeroTeste} onNova={() => setTeste(null)} /> : (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input aria-label="Seu número" inputMode="tel" className="sm:max-w-64" value={meuNumero} onChange={(e) => setMeuNumero(e.target.value)} placeholder="11 99999-9999" />
+            <Button type="button" variant="outline" disabled={!!pendenciaTexto || !linhaId || !classificarNumero(numeroTeste) || testar.isPending} onClick={() => testar.mutate()}>
+              {testar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PhoneCall className="mr-2 h-4 w-4" />}Testar no meu número
+            </Button>
+          </div>
+        )}
+      </section>
+
+      <div className="space-y-2 border-t border-border pt-6">
+        <div className="flex flex-wrap gap-2">
+          <Button size="lg" disabled={!!falta || criar.isPending} onClick={() => criar.mutate()}>{criar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Iniciar campanha</Button>
+          <Button size="lg" variant="ghost" onClick={onCancelar}>Cancelar</Button>
+        </div>
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {falta || `Até ${moedaVoz(minuto(0))} por minuto iniciado, só de quem atender. Com 1 minuto de conversa por contato, o total dá até ${moedaVoz(minuto(0) * prontos.length)}. Depois de ${HORAS_INCLUSAS}h no mês, o minuto vai a ${moedaVoz(minuto(1))}.`}
+        </p>
+      </div>
+    </div>
+  );
+}

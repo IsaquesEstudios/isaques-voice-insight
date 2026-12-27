@@ -20,6 +20,9 @@ async function executar(request: Request) {
   // Ligações em andamento: saldo, tempo e encerramento.
   const { acompanharLigacoes } = await import("@/lib/voz.server");
   const ligacoes = acompanharLigacoes().catch((e) => { console.error("voz", e instanceof Error ? e.message : e); return { ligacoes: 0 }; });
+  // Campanhas da IA que liga: chama os próximos contatos dentro do horário.
+  const { rodarCampanhas } = await import("@/lib/campanha-ia.server");
+  const campanhasVoz = rodarCampanhas().catch((e) => { console.error("campanhas voz", e instanceof Error ? e.message : e); return { campanhasVoz: 0 }; });
   // Números de telefone: compras em andamento, devoluções e saldo na operadora.
   const { conferirOperadora, processarNumeros } = await import("@/lib/telnyx.server");
   const numeros = processarNumeros().catch((e) => { console.error("voz números", e instanceof Error ? e.message : e); return 0; });
@@ -45,7 +48,7 @@ async function executar(request: Request) {
   const resumos = await enviarResumosSemanais().catch(() => 0);
   const backups = await gerarBackupsSemanais().catch(() => 0);
   await operadora;
-  const resultado = { ...(await ligacoes), numerosTelefone: await numeros, resumos, backups, armazenamento, ...postagens, ...lembretes, ...pendentes, ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
+  const resultado = { ...(await ligacoes), ...(await campanhasVoz), numerosTelefone: await numeros, resumos, backups, armazenamento, ...postagens, ...lembretes, ...pendentes, ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

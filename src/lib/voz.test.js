@@ -147,6 +147,8 @@ describe.skipIf(!pg)("banco", () => {
     await db.exec(sql); await db.exec(sql);
     const sqlIa = readFileSync(`${import.meta.dir}/../../docs/migrations/20261227_ligacao_ia.sql`, "utf8");
     await db.exec(sqlIa); await db.exec(sqlIa);
+    const sqlCampanhas = readFileSync(`${import.meta.dir}/../../docs/migrations/20261227_campanhas_ia.sql`, "utf8");
+    await db.exec(sqlCampanhas); await db.exec(sqlCampanhas);
     globalThis.fetch = async (url, o) => {
       if (String(url).startsWith("https://api.telnyx.com/")) return operadora(String(url).slice(25), o);
       const corpo = JSON.parse(o.body), metodo = String(url).split("/").pop();
@@ -156,7 +158,7 @@ describe.skipIf(!pg)("banco", () => {
       if (metodo === "DeleteRoom") { removidas.push(corpo.room); delete salas[corpo.room]; return Response.json({}); }
       if (metodo === "CreateRoom") { criadas.push(corpo); if (atendente) salas[corpo.name] = [{ identity: "agent-1", kind: "AGENT" }]; return Response.json({}); }
       if (metodo === "RemoveParticipant") { desligadas.push([corpo.room, corpo.identity]); return Response.json({}); }
-      if (metodo === "CreateSIPParticipant") { if (falhaDiscar) return new Response("trunk not found", { status: 404 }); discadas.push(corpo); return Response.json({}); }
+      if (metodo === "CreateSIPParticipant") { if (falhaDiscar === "ocupado") return new Response("busy", { status: 486 }); if (falhaDiscar) return new Response("trunk not found", { status: 404 }); discadas.push(corpo); return Response.json({}); }
       const sip = /^(List|Create|Delete)SIP(InboundTrunk|OutboundTrunk|DispatchRule|Trunk)$/.exec(metodo);
       if (sip?.[1] === "List") return Response.json({ items: lk[sip[2]] });
       if (metodo === "CreateSIPOutboundTrunk") { const t = { ...corpo.trunk, sip_trunk_id: `ST_${lk.OutboundTrunk.length + 1}` }; lk.OutboundTrunk.push(t); return Response.json(t); }
@@ -293,7 +295,7 @@ describe.skipIf(!pg)("banco", () => {
     expect(await precoRecebida("outra")).toBe(0.1);
     await recepcionista("rime/coda:rio", false);
     expect(await precoRecebida("sem")).toBe(0.1);
-    await db.exec("update atendentes_ia set usar_ia = true; truncate voz_chamadas"); await ligar({ sala: "s1", identidade: "sip_x" });
+    await db.exec("update atendentes_ia set usar_ia = true; truncate voz_chamadas cascade"); await ligar({ sala: "s1", identidade: "sip_x" });
     expect((await chamadas()).find((c) => c.sala === "s1").preco).toBe(0.2);
   });
   test("recebida com IA cai quando o saldo não cobre o primeiro minuto da voz", async () => {
@@ -350,7 +352,7 @@ describe.skipIf(!pg)("banco", () => {
     expect(discadas).toEqual([]);
     falhaDiscar = true;
     const r = await ligarIa();
-    expect([r.ok, /tronco/i.test(r.erro), removidas.length]).toEqual([false, true, 1]);
+    expect([r.ok, /tronco/i.test(r.erro), removidas.length]).toEqual([false, true, 2]);
     expect(await carteira()).toEqual([20, 0]);
   });
   test("IA liga: com o atendente desligado, não disca nem deixa reserva", async () => {
@@ -405,7 +407,7 @@ describe.skipIf(!pg)("banco", () => {
     expect(removidas).toEqual(["s1"]);
     expect(await carteira()).toEqual([0, 0]);
     // Rotina atrasada: falou 10 minutos com saldo para um. Cobra só o que havia.
-    await db.exec("truncate voz_chamadas; update voz_carteiras set saldo = 200000"); removidas = [];
+    await db.exec("truncate voz_chamadas cascade; update voz_carteiras set saldo = 200000"); removidas = [];
     await ligar({ sala: "s2", identidade: "sip_x" });
     salas = { s2: [telefone({ atendida: Date.now() - 600_000, status: "active" })] };
     await voz.acompanharLigacoes(1);
@@ -459,6 +461,91 @@ describe.skipIf(!pg)("banco", () => {
     expect(await c({}, B)).toContain("Voz");
     await aviso("participant_joined", "camp", telefone({ numero: "+14155550100" }));
     expect(removidas).toEqual(["camp"]);
+  });
+  const PROPOSITO = { objetivo: "Confirmar com [nome] [dia].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "rime/coda:rio", velocidade: "normal", jeito: "formal", transferencia: "" };
+  const TARDE = new Date("2026-12-28T15:00:00Z"); // segunda-feira, meio-dia em Brasília
+  const contato = (n, o = {}) => ({ nome: `P${n}`, telefone: `+551199999000${n}`, campos: { dia: `dia ${n}` }, ...o });
+  const camp = () => import("./campanha-ia.server");
+  const criarCamp = async (o = {}, u = A) => (await camp()).criarCampanhaIa(u, { nome: "Teste", id_configuracao_sip: LA, proposito: PROPOSITO, simultaneas: 2, dias: [1], hora_inicio: 9, hora_fim: 18, tentativas: 2, contatos: [contato(1), contato(2), contato(3)], ...o });
+  const rodar = async (em = TARDE) => (await camp()).rodarCampanhas({ voltas: 1, intervaloMs: 0, agora: () => em, esperaAtendente: 30 });
+  const contatosCamp = async () => (await db.query("select nome, status, tentativas from voz_campanha_contatos order by ordem")).rows.map((c) => `${c.nome} ${c.status} ${c.tentativas}`);
+  const situacaoCamp = async () => (await db.query("select status, motivo from voz_campanhas")).rows[0];
+  const terminar = async (i, { resultado, atendeu = true } = {}) => {
+    const d = discadas[i];
+    await aviso("participant_left", d.room_name, telefone({ identity: d.participant_identity, ...(atendeu ? { atendida: Date.now() - 20_000 } : {}) }));
+    await voz.receberAvisoLivekit(env, { event: "room_finished", room: { name: d.room_name, metadata: resultado ? JSON.stringify({ resultado, resumo: "Resumo." }) : "{}" } });
+  };
+  test("campanha: disca 2 por vez, com o texto de cada contato, e conclui quando a fila acaba", async () => {
+    await recarregar(20);
+    expect((await criarCamp()).ok).toBe(true);
+    await rodar(); await rodar();
+    expect(discadas.map((d) => d.sip_call_to).sort()).toEqual(["+5511999990001", "+5511999990002"]);
+    expect(criadas.map((c) => JSON.parse(c.metadata).objetivo).sort()).toEqual(["Confirmar com P1 dia 1.", "Confirmar com P2 dia 2."]);
+    await terminar(0, { resultado: "cumprido" }); await terminar(1, { resultado: "nao_ligar" });
+    await rodar();
+    expect(discadas.length).toBe(3);
+    await terminar(2, { resultado: "nao_cumprido" }); await rodar();
+    expect((await contatosCamp()).sort()).toEqual(["P1 concluido 1", "P2 concluido 1", "P3 concluido 1"].map((x) => x === `${JSON.parse(criadas.find((c) => c.name === discadas[1].room_name).metadata).nome} concluido 1` ? x.replace("concluido", "nao_ligar") : x));
+    expect((await situacaoCamp()).status).toBe("concluida");
+    const [l] = await (await camp()).listarCampanhasIa(A);
+    expect([l.total, l.na_fila, l.cumpridos, l.custo / REAL]).toEqual([3, 0, 1, 1.65]);
+    expect(await (await camp()).listarCampanhasIa(B)).toEqual([]);
+    expect(await (await camp()).listarContatosIa(B, l.id)).toEqual([]);
+    expect((await (await camp()).listarContatosIa(A, l.id)).map((c) => c.resumo)).toEqual(["Resumo.", "Resumo.", "Resumo."]);
+  });
+  test("campanha: fora do horário não disca; pausada também não", async () => {
+    await recarregar(20); const { id } = await criarCamp();
+    await rodar(new Date("2026-12-28T22:00:00Z")); await rodar(new Date("2026-12-27T15:00:00Z"));
+    expect((await (await camp()).mudarCampanhaIa(B, id, "pausada")).ok).toBe(false);
+    expect((await (await camp()).mudarCampanhaIa(A, id, "pausada")).ok).toBe(true); await rodar();
+    expect(discadas).toEqual([]);
+    expect((await (await camp()).mudarCampanhaIa(A, id, "ativa")).ok).toBe(true); await rodar();
+    expect(discadas.length).toBe(2);
+  });
+  test("campanha: quem não atende é chamado de novo 2 horas depois, até o limite", async () => {
+    await recarregar(20); await criarCamp({ contatos: [contato(1)] });
+    await rodar(); await terminar(0, { atendeu: false }); await rodar();
+    expect([discadas.length, await contatosCamp()]).toEqual([1, ["P1 pendente 1"]]);
+    await db.exec("update voz_campanha_contatos set proxima_em = proxima_em - interval '2 hours 1 second'");
+    await rodar(); await terminar(1, { resultado: "caixa_postal" }); await rodar();
+    expect([discadas.length, await contatosCamp(), (await situacaoCamp()).status]).toEqual([2, ["P1 nao_atendeu 2"], "concluida"]);
+  });
+  test("campanha: sem saldo pausa com o motivo e não gasta tentativa", async () => {
+    await recarregar(1); await criarCamp({ contatos: [contato(1)] });
+    await db.exec("update voz_carteiras set saldo = 0"); await rodar();
+    expect([await contatosCamp(), await situacaoCamp()]).toEqual([["P1 pendente 0"], { status: "pausada", motivo: expect.stringContaining("Saldo") }]);
+  });
+  test("campanha: atendente fora do ar não chama ninguém e tenta na próxima volta", async () => {
+    await recarregar(20); await criarCamp({ contatos: [contato(1)] }); atendente = false; await rodar();
+    expect([discadas, await contatosCamp(), (await situacaoCamp()).status, /atendente/i.test((await situacaoCamp()).motivo)]).toEqual([[], ["P1 pendente 0"], "ativa", true]);
+    atendente = true; await rodar();
+    expect([discadas.length, (await situacaoCamp()).motivo]).toEqual([1, null]);
+  });
+  test("campanha: operadora recusa conta como tentativa", async () => {
+    await recarregar(20); await criarCamp({ contatos: [contato(1)] }); falhaDiscar = "ocupado"; await rodar();
+    expect(await contatosCamp()).toEqual(["P1 pendente 1"]);
+  });
+  test("campanha: quem pediu para não ligar fica de fora sem ser chamado", async () => {
+    await recarregar(20); await criarCamp({ contatos: [contato(1)] });
+    await db.exec(`insert into voz_chamadas (user_id, sala, identidade, direcao, numero, preco_minuto, status, resultado) values ('${A}', 'antiga', 'x', 'saida', '5511999990001', 0, 'encerrada', 'nao_ligar')`);
+    await rodar(); await rodar();
+    expect([discadas, await contatosCamp(), (await situacaoCamp()).status]).toEqual([[], ["P1 nao_ligar 0"], "concluida"]);
+  });
+  test("campanha: rotina que parou antes de discar devolve o contato; duas rotinas não repetem", async () => {
+    await recarregar(20); const { id } = await criarCamp({ contatos: [contato(1)] });
+    await voz.chamarBanco("voz_campanha_tomar", { p_campanha: id }); await rodar();
+    expect(discadas).toEqual([]);
+    await db.exec("update voz_campanha_contatos set tomado_em = now() - interval '6 minutes'");
+    await Promise.all([rodar(), rodar()]);
+    expect([discadas.length, await contatosCamp()]).toEqual([1, ["P1 chamando 1"]]);
+  });
+  test("campanha: recusa linha de outra conta, lista sem ninguém válido e controle desligado", async () => {
+    await recarregar(20);
+    expect((await criarCamp({ id_configuracao_sip: LB })).ok).toBe(false);
+    expect((await criarCamp({ contatos: [contato(1, { campos: {} })] })).ok).toBe(false);
+    delete process.env.VOZ_ATIVA;
+    expect((await criarCamp()).ok).toBe(false);
+    expect((await db.query("select count(*)::int n from voz_campanhas")).rows[0].n).toBe(0);
   });
   test("aviso do LiveKit: assinatura, emissor e corpo alterado", async () => {
     const corpo = JSON.stringify({ event: "room_finished" });

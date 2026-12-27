@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { adicionalVoz, faltaCompletar, JEITOS, MODELOS_LIGACAO, VELOCIDADES, type Jeito, type Velocidade } from "@/lib/ligacao-ia";
+import { marcadoresSemColuna } from "@/lib/campanha-ia";
 import { VOZ_PADRAO, vozDoAtendente } from "@/lib/vozes-atendente";
 import { listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
 
@@ -23,12 +24,12 @@ export const FORM_LIGACAO_IA: FormLigacaoIa = {
 };
 const SEM_ASSISTENTE = "nenhum";
 
-/** O que ainda falta para poder ligar, em uma frase. Vazio = pronto. */
-export function pendenciaIa(f: FormLigacaoIa) {
+/** O que ainda falta para poder ligar, em uma frase. Vazio = pronto. Na campanha, [coluna] da lista é permitido. */
+export function pendenciaIa(f: FormLigacaoIa, colunas?: string[]) {
   if (!f.objetivo.trim()) return "Escreva o objetivo da ligação.";
   if (!f.saudacao.trim()) return "Escreva a primeira fala.";
-  const falta = faltaCompletar(f.objetivo, f.sucesso, f.contexto, f.saudacao);
-  if (falta.length) return `Complete ${falta.join(", ")} no texto.`;
+  const falta = colunas ? marcadoresSemColuna(f, colunas).map((c) => `[${c}]`) : faltaCompletar(f.objetivo, f.sucesso, f.contexto, f.saudacao);
+  if (falta.length) return colunas ? `Não há coluna ${falta.join(", ")} na lista. Troque pelo texto certo.` : `Complete ${falta.join(", ")} no texto.`;
   if (f.transferencia.trim() && !/^\+[1-9]\d{7,14}$/.test(f.transferencia.trim())) return "O número de transferência precisa ser como +5511999999999.";
   return "";
 }
@@ -47,7 +48,7 @@ function Opcoes<T extends string>({ titulo, opcoes, valor, onChange }: { titulo:
 }
 
 /** Propósito da ligação feita pela IA: por que ligar, quando deu certo, o que ela sabe e como fala. */
-export function LigacaoIaForm({ valor, onChange }: { valor: FormLigacaoIa; onChange: (f: FormLigacaoIa) => void }) {
+export function LigacaoIaForm({ valor, onChange, colunas }: { valor: FormLigacaoIa; onChange: (f: FormLigacaoIa) => void; colunas?: string[] }) {
   const mudar = (m: Partial<FormLigacaoIa>) => onChange({ ...valor, ...m });
   const assistentesQuery = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listWhatsappAiAgents() });
   const assistentes = (assistentesQuery.data ?? []) as { id: string; name: string }[];
@@ -65,7 +66,11 @@ export function LigacaoIaForm({ valor, onChange }: { valor: FormLigacaoIa; onCha
       <section className="space-y-4" aria-labelledby="proposito-titulo">
         <div>
           <h2 id="proposito-titulo" className="text-base font-semibold">Propósito da ligação</h2>
-          <p className="text-sm text-muted-foreground">Comece por um modelo ou escreva do zero. Onde estiver [nome], entra o nome da pessoa.</p>
+          <p className="text-sm text-muted-foreground">
+            {colunas
+              ? <>Vale para a lista toda. Escreva o nome de uma coluna entre colchetes e ele muda para cada contato{colunas.length ? <>: <span className="font-medium text-foreground">{[...new Set(["nome", ...colunas])].map((c) => `[${c}]`).join(" ")}</span></> : ", como [nome]"}.</>
+              : "Comece por um modelo ou escreva do zero. Onde estiver [nome], entra o nome da pessoa."}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Modelos de propósito">
           {MODELOS_LIGACAO.map((m) => <Button key={m.id} type="button" size="sm" variant="outline" onClick={() => usarModelo(m)}>{m.nome}</Button>)}

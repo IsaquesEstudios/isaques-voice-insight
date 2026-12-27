@@ -119,8 +119,8 @@ export async function autorizarLigacao(userId: string, o: { linhaId: string; des
   return { ok: true, id: r.id, maxSegundos: r.minutos === null ? DURACAO_MAXIMA : Math.min(DURACAO_MAXIMA, Number(r.minutos) * 60) };
 }
 
-/** Campanhas são discadas pelo servidor de ligação: a conferência geral é aqui e cada ligação é cobrada pelo aviso do LiveKit. */
-export async function autorizarCampanha(userId: string, o: { linhaId: string; telefones: string[]; simultaneas: number }): Promise<string | null> {
+/** Conferência geral antes de criar a campanha; cada ligação é conferida de novo na hora de discar. */
+export async function autorizarCampanha(userId: string, o: { linhaId: string; telefones: string[]; simultaneas: number; adicional?: number }): Promise<string | null> {
   if (!vozAtiva()) return null;
   if (o.simultaneas > LIMITE_SIMULTANEAS) return `Escolha até ${LIMITE_SIMULTANEAS} ligações ao mesmo tempo.`;
   const fora = o.telefones.filter((t) => !classificarNumero(t)).length;
@@ -131,9 +131,10 @@ export async function autorizarCampanha(userId: string, o: { linhaId: string; te
   if (!linha) return "Número de origem não encontrado nesta conta.";
   const regra = await avaliar(userId, linha.telefone, o.telefones.some((t) => classificarNumero(t) === "celular") ? "celular" : "fixo");
   if (!regra.ok) return regra.erro;
+  const preco = regra.isento ? 0 : regra.preco + (o.adicional ?? 0);
   const r = await resumoVoz(userId);
-  if (r.saldo - r.reservado < regra.preco) return MOTIVOS["saldo"]!;
-  if (regra.preco > 0 && r.limite_diario - r.gasto_hoje - r.reservado < regra.preco) return MOTIVOS["limite_diario"]!;
+  if (r.saldo - r.reservado < preco) return MOTIVOS["saldo"]!;
+  if (preco > 0 && r.limite_diario - r.gasto_hoje - r.reservado < preco) return MOTIVOS["limite_diario"]!;
   return null;
 }
 

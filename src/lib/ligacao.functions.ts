@@ -8,6 +8,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
+import { campanhaIaSchema } from "@/lib/campanha-ia";
 import { ligacaoIaSchema, type ResultadoIa } from "@/lib/ligacao-ia";
 
 const e164 = z
@@ -326,7 +327,6 @@ async function assistenteDaLigacao(userId: string, id: string | undefined) {
 }
 
 const idAssistente = z.string().uuid("Assistente inválido").optional();
-const promptFuncionamento = z.string().trim().max(4000, "O prompt de funcionamento aceita até 4.000 caracteres.").optional();
 
 /** A IA liga para uma pessoa com o propósito definido na tela. */
 export const fazerLigacao = createServerFn({ method: "POST" })
@@ -449,18 +449,6 @@ export const encerrarLigacaoPc = createServerFn({ method: "POST" })
 
 // ============= Campanhas (discador automático) =============
 
-export type LeadCampanha = { nome: string; telefone: string };
-
-export type CampanhaBackend = {
-  id: string;
-  nome: string;
-  status: string;
-  progresso: number;
-  total_leads: number;
-  simultaneas: number;
-  criado_em: string | null;
-};
-
 export type VoiceDashboardOverview = {
   activeNumbers: number;
   activeCampaigns: number;
@@ -468,108 +456,33 @@ export type VoiceDashboardOverview = {
   transfers: number | null;
 };
 
-export type LeadStatus =
-  | "pendente"
-  | "enfileirado"
-  | "chamando"
-  | "atendido"
-  | "falhou";
-
-export type LeadCampanhaItem = {
-  id: string;
-  nome: string;
-  telefone: string;
-  status: string;
-  atualizado_em: string | null;
-};
-
-/** Cria a campanha no backend (POST /api/criar_campanha). */
+/** Cria uma campanha da IA; a rotina de cada minuto faz as ligações. */
 export const criarCampanha = createServerFn({ method: "POST" })
   .middleware([requireAcesso])
-  .inputValidator((input) =>
-    z
-      .object({
-        nome: z.string().trim().min(1, "Informe o nome da campanha"),
-        id_configuracao_sip: z.string().min(1, "Escolha a linha SIP"),
-        simultaneas: z.number().int().min(1).max(50),
-        numero_transferencia: z
-          .union([e164, z.literal("")])
-          .optional()
-          .transform((v) => (v ? v : undefined)),
-        leads: z
-          .array(
-            z.object({
-              nome: z.string().trim().min(1),
-              telefone: e164,
-              campos: z.record(z.string().max(60), z.string().max(500)).optional(),
-            }),
-          )
-          .min(1, "Importe ao menos um contato válido"),
-        id_assistente: idAssistente,
-        prompt_ligacao: z.string().trim().max(8000, "O prompt da ligação aceita até 8.000 caracteres.").optional(),
-        prompt_funcionamento: promptFuncionamento,
-      })
-      .parse(input),
-  )
+  .inputValidator((input) => campanhaIaSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { camposDesconhecidos } = await import("./campanha-csv");
-    const campos = [...new Set(data.leads.flatMap((l) => Object.keys(l.campos ?? {})))];
-    const faltando = camposDesconhecidos(data.prompt_ligacao ?? "", campos);
-    if (faltando.length) {
-      return {
-        ok: false as const,
-        erro: `O prompt usa campos que não existem na lista: ${faltando.map((c) => `[${c}]`).join(", ")}.`,
-      };
-    }
-    let assistente: Awaited<ReturnType<typeof assistenteDaLigacao>>;
     try {
-      assistente = await assistenteDaLigacao(context.userId, data.id_assistente);
+      const assistente = await assistenteDaLigacao(context.userId, data.proposito.id_assistente);
+      const { criarCampanhaIa } = await import("./campanha-ia.server");
+      return await criarCampanhaIa(context.userId, data, assistente?.prompt);
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
-    const { autorizarCampanha } = await import("./voz.server");
-    const recusa = await autorizarCampanha(context.userId, { linhaId: data.id_configuracao_sip, telefones: data.leads.map((l) => l.telefone), simultaneas: data.simultaneas });
-    if (recusa) return { ok: false as const, erro: recusa };
-    const { id_assistente: _id, prompt_ligacao, prompt_funcionamento, ...resto } = data;
-    void _id;
-    const result = await callBackend("POST", "/api/criar_campanha", {
-      ...resto,
-      campos,
-      ...(prompt_ligacao ? { prompt_ligacao } : {}),
-      ...(prompt_funcionamento ? { prompt_funcionamento } : {}),
-      ...(assistente ? { id_assistente: assistente.id, assistente } : {}),
-    });
-    if (!result.ok) return { ok: false as const, erro: result.erro };
-    return {
-      ok: true as const,
-      mensagem: (result.data.mensagem as string) ?? "Campanha iniciada!",
-    };
   });
 
-/** Lista as campanhas do usuário (GET /api/campanhas). */
 export const listarCampanhas = createServerFn({ method: "GET" })
   .middleware([requireAcesso])
-  .handler(async () => {
-    const result = await callBackend("GET", "/api/campanhas");
-    if (!result.ok) {
-      return { ok: false as const, erro: result.erro, campanhas: [] as CampanhaBackend[] };
-    }
-    const bruto = Array.isArray(result.data.campanhas)
-      ? (result.data.campanhas as Record<string, unknown>[])
-      : Array.isArray(result.data.itens)
-        ? (result.data.itens as Record<string, unknown>[])
-        : [];
-    const campanhas: CampanhaBackend[] = bruto.map((c) => ({
-      id: String(c.id ?? crypto.randomUUID()),
-      nome: String(c.nome ?? "Campanha"),
-      status: String(c.status ?? "pendente"),
-      progresso: Number(c.progresso ?? 0),
-      total_leads: Number(c.total_leads ?? c.leads ?? 0),
-      simultaneas: Number(c.simultaneas ?? 1),
-      criado_em: (c.criado_em ?? c.created_at ?? null) as string | null,
-    }));
-    return { ok: true as const, campanhas };
-  });
+  .handler(async ({ context }) => (await import("./campanha-ia.server")).listarCampanhasIa(context.userId));
+
+export const listarContatosCampanha = createServerFn({ method: "GET" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => (await import("./campanha-ia.server")).listarContatosIa(context.userId, data.id));
+
+export const mudarCampanha = createServerFn({ method: "POST" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => z.object({ id: z.string().uuid(), status: z.enum(["ativa", "pausada"]) }).parse(input))
+  .handler(async ({ data, context }) => (await import("./campanha-ia.server")).mudarCampanhaIa(context.userId, data.id, data.status));
 
 /** Indicadores de voz disponíveis para o dashboard. */
 export const getVoiceDashboardOverview = createServerFn({ method: "POST" })
@@ -623,31 +536,3 @@ export const getVoiceDashboardOverview = createServerFn({ method: "POST" })
       transfers: null,
     };
   });
-
-/** Leads de uma campanha (GET /api/campanhas/{id}/leads). */
-export const listarLeadsCampanha = createServerFn({ method: "GET" })
-  .middleware([requireAcesso])
-  .inputValidator((input) => z.object({ id: z.string().min(1) }).parse(input))
-  .handler(async ({ data }) => {
-    const result = await callBackend(
-      "GET",
-      `/api/campanhas/${encodeURIComponent(data.id)}/leads`,
-    );
-    if (!result.ok) {
-      return { ok: false as const, erro: result.erro, leads: [] as LeadCampanhaItem[] };
-    }
-    const bruto = Array.isArray(result.data.leads)
-      ? (result.data.leads as Record<string, unknown>[])
-      : Array.isArray(result.data.itens)
-        ? (result.data.itens as Record<string, unknown>[])
-        : [];
-    const leads: LeadCampanhaItem[] = bruto.map((l, i) => ({
-      id: String(l.id ?? `${i}`),
-      nome: String(l.nome ?? l.name ?? "—"),
-      telefone: String(l.telefone ?? l.phone ?? ""),
-      status: String(l.status ?? "pendente").toLowerCase(),
-      atualizado_em: (l.atualizado_em ?? l.updated_at ?? null) as string | null,
-    }));
-    return { ok: true as const, leads };
-  });
-
