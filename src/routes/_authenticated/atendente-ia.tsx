@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, Phone, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { EscolhaVoz } from "@/components/voz/escolha-voz";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
@@ -14,16 +15,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { translateError } from "@/lib/error-messages";
 import { listarAtendentesIa, salvarAtendenteIa } from "@/lib/atendente-ia.functions";
-import { listLivekitAgents } from "@/lib/livekit.functions";
+import { vozDoAtendente } from "@/lib/vozes-atendente";
 
 
 export const Route = createFileRoute("/_authenticated/atendente-ia")({
@@ -82,11 +76,6 @@ function AtendenteIaPage() {
     queryFn: () => listarAtendentesIa(),
   });
 
-  const agentes = useQuery({
-    queryKey: ["livekit-agents"],
-    queryFn: () => listLivekitAgents(),
-  });
-
   const itens = atendentes.data?.ok ? atendentes.data.itens : [];
 
   const atual = useMemo(
@@ -104,7 +93,7 @@ function AtendenteIaPage() {
       usar_ia: atual.usar_ia,
       saudacao: atual.saudacao,
       prompt: atual.prompt,
-      voz_id: atual.voz_id ?? "",
+      voz_id: vozDoAtendente(atual.voz_id).id,
       padrao: atual.numero_transferencia_padrao ?? "",
       departamentos: Object.entries(atual.numeros_transferencia).map(([nome, numero], i) => ({
         id: i,
@@ -295,30 +284,7 @@ function AtendenteIaPage() {
                         />
                       </div>
 
-                      <div className="space-y-2">
-                        <Label>Voz do atendente</Label>
-                        <Select
-                          value={form.voz_id}
-                          onValueChange={(v) => setForm((f) => ({ ...f, voz_id: v }))}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Escolha um agente configurado" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {(agentes.data ?? [])
-                              .filter((a) => (a.voz ?? "").trim())
-                              .map((a) => (
-                                <SelectItem key={a.id} value={(a.voz ?? "").trim()}>
-                                  {a.name} — {a.voz}
-                                </SelectItem>
-                              ))}
-                          </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">
-                          As vozes vêm da página{" "}
-                          <Link to="/ia-audio" className="font-medium text-primary underline-offset-4 hover:underline">IA de áudio</Link>.
-                        </p>
-                      </div>
+                      <EscolhaVoz valor={form.voz_id} salva={atual.voz_id} onChange={(v) => setForm((f) => ({ ...f, voz_id: v }))} />
                     </>
                   )}
 

@@ -140,7 +140,8 @@ describe.skipIf(!pg)("banco", () => {
     db = new pg.PGlite();
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users (id uuid primary key); grant usage on schema public to service_role, anon;
       create table assinaturas (user_id uuid, price_id text, status text, environment text, current_period_end timestamptz);
-      create table configuracoes_sip (id uuid primary key default gen_random_uuid(), user_id uuid not null, telefone_associado text not null, livekit_trunk_id text, sip_trunk_id text, nome_identificacao text not null default '', sip_host text not null default '', sip_usuario text not null default '', sip_senha text not null default '');`);
+      create table configuracoes_sip (id uuid primary key default gen_random_uuid(), user_id uuid not null, telefone_associado text not null, livekit_trunk_id text, sip_trunk_id text, nome_identificacao text not null default '', sip_host text not null default '', sip_usuario text not null default '', sip_senha text not null default '');
+      create table atendentes_ia (user_id uuid, sip_trunk_id text, telefone text, usar_ia boolean, voz_id text);`);
     const sql = readFileSync(`${import.meta.dir}/../../docs/migrations/20261225_plano_voz.sql`, "utf8");
     await db.exec(sql); await db.exec(sql);
     globalThis.fetch = async (url, o) => {
@@ -164,7 +165,7 @@ describe.skipIf(!pg)("banco", () => {
     salas = {}; removidas = []; novaOperadora(); falhaLivekit = false; process.env.VOZ_ATIVA = "1";
     Object.assign(process.env, { VOZ_NUMEROS_ATIVOS: "1", TELNYX_API_KEY: "chave-de-teste", LIVEKIT_SIP_ENDPOINT: "sip:teste.sip.local", WHATSAPP_AI_ENCRYPTION_KEY: "cifra-de-teste-com-tamanho-suficiente" });
     await db.exec("update voz_operadora set conexao_id = null, acesso_cifrado = null, montando_em = null, saldo = null, saldo_em = null, ddds = '[]', ddds_em = null");
-    await db.exec(`truncate auth.users cascade; truncate assinaturas, configuracoes_sip; insert into auth.users values ('${A}'), ('${B}');
+    await db.exec(`truncate auth.users cascade; truncate assinaturas, configuracoes_sip, atendentes_ia; insert into auth.users values ('${A}'), ('${B}');
       insert into assinaturas values ('${A}', 'omniasyn_voz_mensal', 'active', 'live', now() + interval '10 days'), ('${B}', 'whatsapp_oficial_mensal', 'active', 'live', now() + interval '10 days');
       insert into configuracoes_sip (id, user_id, telefone_associado, livekit_trunk_id) values ('${LA}', '${A}', '+551130000001', 'ST_A'), ('${LB}', '${B}', '+551130000002', 'ST_B');
       insert into voz_numeros (id, user_id, tipo, ddd, status, numero, mensal, pago_ate) values (gen_random_uuid(), '${A}', 'fixo', '11', 'ativo', '+551130000001', 15000000, now() + interval '20 days');`);
@@ -263,6 +264,62 @@ describe.skipIf(!pg)("banco", () => {
     await aviso("participant_left", "r1", telefone({ entrada: true, status: "hangup" }));
     expect((await chamadas()).map((c) => [c.direcao, c.preco, c.custo])).toEqual([["entrada", 0.1, 0.2]]);
     expect(await carteira()).toEqual([19.8, 0]);
+  });
+  const recepcionista = (voz, usarIa = true, u = A, tel = "+551130000001") => db.query("insert into atendentes_ia values ($1, 'ST_A', $2, $3, $4)", [u, tel, usarIa, voz]);
+  const precoRecebida = async (sala = "r1") => { await aviso("participant_joined", sala, telefone({ entrada: true, status: "active" })); return (await chamadas()).find((c) => c.sala === sala)?.preco; };
+  test("recebida com IA: o preço é o do grupo da voz, antes e depois das 20 horas", async () => {
+    await recarregar(100);
+    for (const [i, [voz, preco]] of [["xai/tts-1:ara", 0.3], ["inworld/inworld-tts-2:Heitor", 0.35], ["rime/coda:rio", 0.45], ["te", 0.45], [null, 0.45]].entries()) {
+      await db.exec("truncate atendentes_ia"); await recepcionista(voz);
+      expect(await precoRecebida(`v${i}`)).toBe(preco);
+    }
+    await db.query("insert into voz_chamadas (user_id, sala, direcao, preco_minuto, status, atendida_em, encerrada_em, segundos) values ($1, 'antiga', 'saida', 0, 'encerrada', now(), now(), 72000)", [A]);
+    expect(await precoRecebida("depois")).toBe(0.45);
+  });
+  test("recebida com IA em linha própria paga o preço da voz; sem IA, não paga dentro das horas", async () => {
+    await recarregar(20); await db.exec("delete from voz_numeros"); await recepcionista("xai/tts-1:ara");
+    expect(await precoRecebida("com")).toBe(0.3);
+    await db.exec("update atendentes_ia set usar_ia = false");
+    expect(await precoRecebida("sem")).toBe(0);
+  });
+  test("recebida sem IA ou configurada em outra conta usa a tarifa comum; ligação feita não muda", async () => {
+    await recarregar(20); await recepcionista("rime/coda:rio", true, B);
+    expect(await precoRecebida("outra")).toBe(0.1);
+    await recepcionista("rime/coda:rio", false);
+    expect(await precoRecebida("sem")).toBe(0.1);
+    await db.exec("update atendentes_ia set usar_ia = true; truncate voz_chamadas"); await ligar({ sala: "s1", identidade: "sip_x" });
+    expect((await chamadas()).find((c) => c.sala === "s1").preco).toBe(0.2);
+  });
+  test("recebida com IA cai quando o saldo não cobre o primeiro minuto da voz", async () => {
+    await recarregar(20); await db.exec("update voz_carteiras set saldo = 400000"); await recepcionista("rime/coda:rio");
+    await aviso("participant_joined", "r1", telefone({ entrada: true, status: "active" }));
+    expect(removidas).toEqual(["r1"]);
+  });
+  test("conta isenta não paga pela voz", async () => {
+    await recarregar(20); await db.exec("update voz_carteiras set isento = true"); await recepcionista("rime/coda:rio");
+    expect(await precoRecebida()).toBe(0);
+  });
+  const audio = (sala, identity, em) => aviso("track_published", sala, { identity }, em);
+  test("recebida: conta desde que a IA abre o áudio, mesmo sem o LiveKit marcar atendida", async () => {
+    await recarregar(20); const inicio = Date.now() - 70_000;
+    salas = { r1: [telefone({ entrada: true, status: "ringing" })] };
+    await aviso("participant_joined", "r1", salas.r1[0]);
+    await audio("r1", "sip_x", inicio - 5_000);
+    expect((await db.query("select atendida_em from voz_chamadas")).rows[0].atendida_em).toBeNull();
+    await audio("r1", "agente", inicio);
+    await audio("r1", "agente", inicio + 40_000);
+    await aviso("participant_left", "r1", telefone({ entrada: true, status: "hangup" }));
+    const [c] = await chamadas();
+    expect([c.status, c.custo, c.segundos >= 69 && c.segundos <= 72]).toEqual(["encerrada", 0.2, true]);
+  });
+  test("aviso de áudio que chega antes do registro também vale; ligação feita e reunião são ignoradas", async () => {
+    await recarregar(20);
+    salas = { r1: [telefone({ entrada: true, status: "ringing" })], s1: [telefone({ identity: "sip_y", status: "ringing" })], "reuniao-1": [telefone({ entrada: true })] };
+    for (const s of Object.keys(salas)) await audio(s, "agente");
+    expect((await chamadas()).map((c) => c.sala)).toEqual(["r1"]);
+    expect((await db.query("select atendida_em from voz_chamadas")).rows[0].atendida_em).not.toBeNull();
+    salas = {}; await audio("r9", "agente");
+    expect((await chamadas()).length).toBe(1);
   });
   test("fechar de novo, mais tarde, não muda a cobrança", async () => {
     await recarregar(20); const r = await ligar({ sala: "s1", identidade: "sip_x" });

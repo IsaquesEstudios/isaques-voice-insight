@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
+import { vozDaLista } from "@/lib/vozes-atendente";
 
 const e164 = z
   .string()
@@ -84,7 +85,7 @@ export const salvarAtendenteIa = createServerFn({ method: "POST" })
         usar_ia: z.boolean(),
         prompt: z.string().trim().max(8000).default(""),
         saudacao: z.string().trim().max(1000).default(""),
-        voz_id: z.string().trim().optional(),
+        voz_id: z.string().trim().refine((v) => !!vozDaLista(v), "Escolha uma voz da lista.").optional(),
         numeros_transferencia: z.record(z.string().trim().min(1), e164).default({}),
         numero_transferencia_padrao: z
           .union([e164, z.literal("")])

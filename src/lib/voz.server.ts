@@ -4,6 +4,7 @@ import { statusLibera } from "./acesso";
 import { deleteLivekitRoom, getLivekitEnv, lerTelefone, listarTelefonesDaSala, listLivekitRoomNames, type LivekitEnv, type LivekitTelefone } from "./livekit.server";
 import { PLANO_VOZ } from "./planos";
 import { classificarNumero, LIMITE_SIMULTANEAS, precoMinuto, REAL, type TipoTarifa } from "./voz-tarifas";
+import { precoDaVoz } from "./vozes-atendente";
 
 // As tabelas do banco externo não constam nos tipos gerados.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,6 +72,14 @@ const MOTIVOS: Record<string, string> = {
 };
 const recusa = (motivo: string) => ({ ok: false as const, motivo, erro: MOTIVOS[motivo] ?? "Não foi possível iniciar a ligação." });
 
+/** Preço do minuto quando a Recepcionista IA atende a linha, conforme a voz escolhida. Null = linha sem IA. */
+async function precoRecepcionista(userId: string, telefone: string): Promise<number | null> {
+  const { data, error } = await (await bancoVoz()).from("atendentes_ia").select("usar_ia, voz_id").eq("user_id", userId).in("telefone", [telefone, `+${telefone}`]).limit(1);
+  if (error) throw new Error("Não foi possível conferir a Recepcionista IA. Tente novamente.");
+  const c = ((data ?? []) as { usar_ia: boolean; voz_id: string | null }[])[0];
+  return c?.usar_ia ? precoDaVoz(c.voz_id) : null;
+}
+
 /** Regras comuns a toda ligação; devolve o preço do minuto. */
 async function avaliar(userId: string, linha: string, tarifa: TipoTarifa | null) {
   if (!tarifa) return recusa("destino");
@@ -79,7 +88,8 @@ async function avaliar(userId: string, linha: string, tarifa: TipoTarifa | null)
   const [plano, situacao] = await Promise.all([temPlanoVoz(userId), situacaoNumero(userId, linha)]);
   if (!plano) return recusa("plano");
   if (situacao === "suspenso") return recusa("numero");
-  return { ok: true as const, preco: precoMinuto({ tarifa, linhaPropria: situacao === "proprio", segundosMes: resumo.segundos_mes }) };
+  const comIa = tarifa === "receber" ? await precoRecepcionista(userId, linha) : null;
+  return { ok: true as const, preco: comIa ?? precoMinuto({ tarifa, linhaPropria: situacao === "proprio", segundosMes: resumo.segundos_mes }) };
 }
 
 type Abertura = { ok: boolean; motivo?: string; id: string; minutos: number | null };
@@ -142,7 +152,11 @@ async function derrubar(env: LivekitEnv, sala: string, id?: string) {
 async function marcarAtendimento(id: string, t: LivekitTelefone) {
   const exato = Number(t.atributos["lk.sip.answerTime"] ?? 0);
   if (!exato && t.atributos["sip.callStatus"] !== "active") return;
-  const { error } = await (await bancoVoz()).from("voz_chamadas").update({ atendida_em: new Date(exato || Date.now()).toISOString() }).eq("id", id).eq("status", "aberta").is("atendida_em", null);
+  await gravarAtendimento(id, new Date(exato || Date.now()));
+}
+
+async function gravarAtendimento(id: string, em: Date) {
+  const { error } = await (await bancoVoz()).from("voz_chamadas").update({ atendida_em: em.toISOString() }).eq("id", id).eq("status", "aberta").is("atendida_em", null);
   if (error) throw new Error(`voz atendimento: ${error.message}`);
 }
 
@@ -229,7 +243,7 @@ export async function acompanharLigacoes(voltas = 4, intervaloMs = 15_000) {
   return { ligacoes: total };
 }
 
-/** Aviso do LiveKit: entrada e saída do telefone na sala. */
+/** Aviso do LiveKit: entrada e saída do telefone na sala, e quem abriu o áudio. */
 export async function receberAvisoLivekit(env: LivekitEnv, aviso: Record<string, unknown>) {
   if (!vozAtiva()) return;
   const evento = String(aviso["event"] ?? "");
@@ -242,6 +256,16 @@ export async function receberAvisoLivekit(env: LivekitEnv, aviso: Record<string,
     const { data, error } = await banco.from("voz_chamadas").select(COLUNAS).eq("sala", sala).eq("status", "aberta");
     if (error) throw new Error(`voz sala encerrada: ${error.message}`);
     for (const c of (data ?? []) as Chamada[]) await encerrarChamada(c.id, fim);
+    return;
+  }
+  if (evento === "track_published") {
+    // O LiveKit atende a ligação recebida quando alguém além do telefone abre o áudio; este aviso só traz a identidade.
+    if (/^(reuniao|omnia)-/.test(sala)) return;
+    const quem = String((aviso["participant"] as { identity?: unknown } | undefined)?.identity ?? "");
+    const recebida = (await listarTelefonesDaSala(env, sala)).find((t) => t.atributos["sip.ruleID"]);
+    if (!recebida || !quem || quem === recebida.identity) return;
+    const c = await registrarTelefone(env, sala, recebida);
+    if (c) await gravarAtendimento(c.id, fim);
     return;
   }
   const telefone = lerTelefone(aviso["participant"]);
