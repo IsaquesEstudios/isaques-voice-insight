@@ -518,13 +518,14 @@ describe.skipIf(!pg)("banco", () => {
     expect([discadas.length, (await (await camp()).lerCampanhaIa(A, id)).comecou, (await (await camp()).listarCampanhasIa(A))[0].inicio]).toEqual([2, true, null]);
   });
   test("campanha: agora à noite liga na hora, mas a nova tentativa espera as 8h", async () => {
-    const NOITE = new Date("2026-12-28T01:00:00Z"); // 22h em Brasília
+    const dia = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const NOITE = new Date(`${dia}T01:00:00Z`); // 22h em Brasília
     await recarregar(20); await criarCamp({ contatos: [contato(1)] }, A, NOITE);
     await rodar(NOITE); expect(discadas.length).toBe(1);
     await terminar(0, { atendeu: false }); await rodar(NOITE);
     await adiar(new Date(Date.now() - 1000)); await rodar(NOITE); await rodar(NOITE);
     expect([discadas.length, await contatosCamp()]).toEqual([1, ["P1 pendente 1"]]);
-    expect(new Date((await db.query("select proxima_em from voz_campanha_contatos")).rows[0].proxima_em).toISOString()).toBe("2026-12-28T11:00:00.000Z");
+    expect(new Date((await db.query("select proxima_em from voz_campanha_contatos")).rows[0].proxima_em).toISOString()).toBe(`${dia}T11:00:00.000Z`);
   });
   test("campanha: editar uma agendada para agora liga na hora, com o texto novo", async () => {
     await recarregar(20); const { id } = await criarCamp({ inicio: new Date(Date.now() + 86_400_000).toISOString() });
