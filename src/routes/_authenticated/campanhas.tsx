@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Loader2, Plus } from "lucide-react";
 
 import { DashboardShell } from "@/components/dashboard/shell";
-import { CampanhaIaDetalhe, CAMPANHAS_KEY, esperaDaCampanha, SITUACAO_CAMPANHA } from "@/components/ligacao/campanha-ia-detalhe";
+import { CampanhaIaDetalhe, CAMPANHAS_KEY, esperaDaCampanha, situacaoDaCampanha } from "@/components/ligacao/campanha-ia-detalhe";
 import { CampanhaIaForm } from "@/components/ligacao/campanha-ia-form";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,7 @@ function CampanhasPage() {
             ) : !campanhas.length ? (
               <div className="space-y-1 py-6 text-center">
                 <p className="font-medium">Nenhuma campanha ainda</p>
-                <p className="text-sm text-muted-foreground">Importe uma lista, escreva o propósito e a IA faz as ligações nos horários que você escolher.</p>
+                <p className="text-sm text-muted-foreground">Importe uma lista, escreva o propósito e a IA liga na hora ou no horário que você agendar.</p>
               </div>
             ) : (
               <ul className="-mx-2 divide-y divide-border">
@@ -94,7 +94,7 @@ function CampanhasPage() {
                     <button type="button" onClick={() => abrir(c.id)} className="flex w-full items-center gap-4 rounded-lg px-2 py-3 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{c.nome}</span>
-                        <span className="block text-sm text-muted-foreground">{SITUACAO_CAMPANHA[c.status]}. {c.total - c.na_fila} de {c.total} finalizados, {c.cumpridos} com objetivo cumprido, {moedaVoz(c.custo)}</span>
+                        <span className="block text-sm text-muted-foreground">{situacaoDaCampanha(c)}. {c.total - c.na_fila} de {c.total} finalizados, {c.cumpridos} com objetivo cumprido, {moedaVoz(c.custo)}</span>
                         {esperaDaCampanha(c) ? <span className="block text-sm">{esperaDaCampanha(c)}</span> : null}
                         {c.motivo ? <span className="block text-sm text-destructive">{c.motivo}</span> : null}
                       </span>

@@ -8,7 +8,6 @@ import { classificarNumero, LIMITE_SIMULTANEAS } from "./voz-tarifas";
 export const LIMITE_CONTATOS = 2000;
 export const HORA_MINIMA = 8;
 export const HORA_MAXIMA = 21;
-export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
 
 export const propositoSchema = ligacaoIaSchema.omit({ telefone_destino: true, id_configuracao_sip: true, nome: true });
 export type Proposito = z.output<typeof propositoSchema>;
@@ -18,20 +17,18 @@ const base = z.object({
   id_configuracao_sip: z.string().min(1, "Escolha o número de origem."),
   proposito: propositoSchema,
   simultaneas: z.number().int().min(1).max(LIMITE_SIMULTANEAS),
-  dias: z.array(z.number().int().min(0).max(6)).min(1, "Escolha ao menos um dia.").max(7),
-  hora_inicio: z.number().int().min(HORA_MINIMA).max(HORA_MAXIMA - 1),
-  hora_fim: z.number().int().min(HORA_MINIMA + 1).max(HORA_MAXIMA),
+  /** "agora" ou a data e hora marcadas. */
+  inicio: z.union([z.literal("agora"), z.string().datetime()]),
   tentativas: z.number().int().min(1).max(3),
   contatos: z.array(z.object({ nome: z.string().max(500), telefone: z.string().max(20), campos: z.record(z.string().max(60), z.string().max(500)) })).min(1, "Importe a lista de contatos.").max(LIMITE_CONTATOS, `A lista aceita até ${LIMITE_CONTATOS} contatos.`),
 });
-const horarioCerto = [(c: { hora_inicio: number; hora_fim: number }) => c.hora_fim > c.hora_inicio, "O horário final precisa ser depois do inicial."] as const;
-export const campanhaIaSchema = base.refine(...horarioCerto);
+export const campanhaIaSchema = base;
 export type CampanhaIa = z.output<typeof campanhaIaSchema>;
-/** Tudo menos a lista, que fica como foi importada. */
-export const editarCampanhaIaSchema = base.omit({ contatos: true }).extend({ id: z.string().uuid() }).refine(...horarioCerto);
+/** Tudo menos a lista, que fica como foi importada. Sem `inicio`, ele não muda. */
+export const editarCampanhaIaSchema = base.omit({ contatos: true, inicio: true }).extend({ id: z.string().uuid(), inicio: base.shape.inicio.optional() });
 export type EdicaoCampanhaIa = z.output<typeof editarCampanhaIaSchema>;
-/** Uma campanha pronta para editar, só com os contatos que ainda faltam. */
-export type CampanhaParaEditar = EdicaoCampanhaIa & { contatos: LeadCsv[] };
+/** Uma campanha pronta para editar, só com os contatos que ainda faltam. `inicio` só vem quando ainda está por chegar. */
+export type CampanhaParaEditar = Omit<EdicaoCampanhaIa, "inicio"> & { inicio: string | null; comecou: boolean; status: SituacaoCampanha; contatos: LeadCsv[] };
 
 type Janela = { dias: number[]; hora_inicio: number; hora_fim: number };
 const RELOGIO = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "numeric", hourCycle: "h23" });
@@ -56,6 +53,27 @@ export function proximoInicio(j: Janela, agora: Date) {
   }
   return "";
 }
+
+// O Brasil não tem horário de verão: Brasília é sempre -03:00.
+export function deBrasilia(data: string, hora: string) {
+  const d = new Date(`${data}T${hora}:00-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+export function paraBrasilia(d: Date) {
+  const [data = "", hora = ""] = new Date(d.getTime() - 3 * 3_600_000).toISOString().split("T");
+  return { data, hora: hora.slice(0, 5) };
+}
+/** Das 21h às 8h ninguém é chamado, a não ser que a pessoa tenha começado a campanha nesse horário. */
+export function ehNoite(d: Date) {
+  const { hora } = emBrasilia(d);
+  return hora < HORA_MINIMA || hora >= HORA_MAXIMA;
+}
+/** As próximas 8h de Brasília. */
+export function proximaManha(agora: Date) {
+  const manha = deBrasilia(paraBrasilia(agora).data, `0${HORA_MINIMA}:00`)!;
+  return manha > agora ? manha : new Date(manha.getTime() + 86_400_000);
+}
+export const dataEHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 type Textos = Pick<LigacaoIa, "objetivo" | "sucesso" | "contexto" | "saudacao">;
 const textosDe = (p: Textos) => [p.objetivo, p.sucesso, p.contexto, p.saudacao];
@@ -87,6 +105,6 @@ export function prepararContatos(p: Textos, contatos: LeadCsv[]) {
 }
 
 export type SituacaoCampanha = "ativa" | "pausada" | "concluida";
-export type CampanhaResumo = { id: string; nome: string; status: SituacaoCampanha; motivo: string | null; criada_em: string; dias: number[]; hora_inicio: number; hora_fim: number; total: number; na_fila: number; cumpridos: number; custo: number };
+export type CampanhaResumo = { id: string; nome: string; status: SituacaoCampanha; motivo: string | null; criada_em: string; /** Só quando está agendada e a hora ainda não chegou. */ inicio: string | null; dias: number[]; hora_inicio: number; hora_fim: number; total: number; na_fila: number; cumpridos: number; custo: number };
 export type SituacaoContato = "pendente" | "chamando" | "concluido" | "nao_atendeu" | "nao_ligar" | "falhou";
 export type ContatoResumo = { id: string; nome: string; telefone: string; status: SituacaoContato; tentativas: number; proxima_em: string; resultado: string | null; resumo: string | null };

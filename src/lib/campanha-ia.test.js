@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { campanhaIaSchema, dentroDaJanela, editarCampanhaIaSchema, proximoInicio, prepararContatos, textosDoContato } from "./campanha-ia";
+import { campanhaIaSchema, deBrasilia, ehNoite, paraBrasilia, proximaManha, dentroDaJanela, editarCampanhaIaSchema, proximoInicio, prepararContatos, textosDoContato } from "./campanha-ia";
 
 const P = { objetivo: "Confirmar com [nome] o horário de [Dia e hora].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "xai/tts-1:ara", velocidade: "normal", jeito: "formal", transferencia: "" };
 const lead = (nome, telefone, campos = {}) => ({ nome, telefone, campos });
@@ -18,11 +18,20 @@ test("fica fora quem é do exterior ou está sem uma coluna usada no texto", () 
   const r = prepararContatos(P, [lead("Ana", "+5511999998888", { dia_e_hora: "terça" }), lead("Bia", "+5511999997777", { dia_e_hora: " " }), lead("Cid", "+14155550100", { dia_e_hora: "x" })]);
   expect([r.prontos.map((c) => c.nome), r.semCampo, r.fora]).toEqual([["Ana"], 1, 1]);
 });
-test("confere horário, dias, tentativas e quantidade", () => {
-  const ok = { nome: "Teste", id_configuracao_sip: "l", proposito: P, simultaneas: 2, dias: [1], hora_inicio: 9, hora_fim: 18, tentativas: 3, contatos: [lead("Ana", "+5511999998888")] };
+test("confere início, tentativas e quantidade", () => {
+  const ok = { nome: "Teste", id_configuracao_sip: "l", proposito: P, simultaneas: 2, inicio: "agora", tentativas: 3, contatos: [lead("Ana", "+5511999998888")] };
   expect(campanhaIaSchema.safeParse(ok).success).toBe(true);
-  for (const m of [{ dias: [] }, { dias: [7] }, { hora_fim: 9 }, { hora_inicio: 6 }, { hora_fim: 23 }, { simultaneas: 3 }, { tentativas: 4 }, { contatos: [] }, { nome: " " }, { proposito: { ...P, objetivo: "" } }])
+  expect(campanhaIaSchema.safeParse({ ...ok, inicio: "2026-12-28T12:00:00.000Z" }).success).toBe(true);
+  for (const m of [{ inicio: undefined }, { inicio: "amanhã" }, { simultaneas: 3 }, { tentativas: 4 }, { contatos: [] }, { nome: " " }, { proposito: { ...P, objetivo: "" } }])
     expect(campanhaIaSchema.safeParse({ ...ok, ...m }).success).toBe(false);
+});
+test("data e hora de Brasília vão e voltam; noite é das 21h às 8h", () => {
+  expect(deBrasilia("2026-12-28", "09:30")?.toISOString()).toBe("2026-12-28T12:30:00.000Z");
+  expect(deBrasilia("", "09:30")).toBeNull();
+  expect(paraBrasilia(new Date("2026-12-28T01:05:00Z"))).toEqual({ data: "2026-12-27", hora: "22:05" });
+  expect(["2026-12-28T10:59:00Z", "2026-12-28T11:00:00Z", "2026-12-28T23:59:00Z", "2026-12-29T00:00:00Z"].map((t) => ehNoite(new Date(t)))).toEqual([true, false, false, true]);
+  expect(proximaManha(new Date("2026-12-28T01:00:00Z")).toISOString()).toBe("2026-12-28T11:00:00.000Z");
+  expect(proximaManha(new Date("2026-12-28T05:00:00Z")).toISOString()).toBe("2026-12-28T11:00:00.000Z");
 });
 test("diz quando a campanha começa a ligar", () => {
   const semana = { dias: [1, 2, 3, 4, 5], hora_inicio: 9, hora_fim: 18 };
@@ -33,8 +42,8 @@ test("diz quando a campanha começa a ligar", () => {
   expect(em("2027-01-01T22:00:00Z")).toBe("segunda, às 9h"); // sexta à noite
   expect(em("2026-12-28T00:13:00Z", { ...semana, dias: [0] })).toBe("domingo que vem, às 9h");
 });
-test("editar confere horário e dispensa a lista", () => {
-  const ok = { id: "ab4818ab-f9d7-464b-b80c-a104cd7452c7", nome: "Teste", id_configuracao_sip: "l", proposito: P, simultaneas: 2, dias: [1], hora_inicio: 9, hora_fim: 18, tentativas: 3 };
+test("editar dispensa a lista e o início", () => {
+  const ok = { id: "ab4818ab-f9d7-464b-b80c-a104cd7452c7", nome: "Teste", id_configuracao_sip: "l", proposito: P, simultaneas: 2, tentativas: 3 };
   expect(editarCampanhaIaSchema.safeParse(ok).success).toBe(true);
-  for (const m of [{ id: "x" }, { hora_fim: 9 }, { dias: [] }]) expect(editarCampanhaIaSchema.safeParse({ ...ok, ...m }).success).toBe(false);
+  for (const m of [{ id: "x" }, { inicio: "x" }]) expect(editarCampanhaIaSchema.safeParse({ ...ok, ...m }).success).toBe(false);
 });

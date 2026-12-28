@@ -5,14 +5,15 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { DIAS_SEMANA, proximoInicio, type CampanhaResumo, type ContatoResumo } from "@/lib/campanha-ia";
+import { dataEHora, proximoInicio, type CampanhaResumo, type ContatoResumo } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
 import { listarContatosCampanha, mudarCampanha } from "@/lib/ligacao.functions";
 import { RESULTADOS_IA, type ResultadoIa } from "@/lib/ligacao-ia";
 import { moedaVoz } from "@/lib/voz-tarifas";
 
 export const CAMPANHAS_KEY = ["campanhas-ia"];
-export const SITUACAO_CAMPANHA = { ativa: "Em andamento", pausada: "Pausada", concluida: "Concluída" } as const;
+const SITUACOES = { ativa: "Em andamento", pausada: "Pausada", concluida: "Concluída" } as const;
+export const situacaoDaCampanha = (c: CampanhaResumo) => (c.status === "ativa" && c.inicio ? "Agendada" : SITUACOES[c.status]);
 
 const horario = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -33,10 +34,11 @@ const FILTROS = {
   sem: ["Sem conversa", (c) => ["nao_atendeu", "falhou", "nao_ligar"].includes(c.status)],
 } satisfies Record<string, [string, (c: ContatoResumo) => boolean]>;
 
-/** Aviso de quando a campanha ativa volta a ligar; vazio dentro do horário. */
+/** Por que a campanha ainda não está ligando; vazio quando está. */
 export function esperaDaCampanha(c: CampanhaResumo) {
+  if (c.inicio) return `Começa ${dataEHora(c.inicio)}.`;
   const quando = c.status === "ativa" && c.na_fila ? proximoInicio(c, new Date()) : "";
-  return quando ? `Fora do horário. As ligações começam ${quando}.` : "";
+  return quando ? `Fora do horário de ligar. Continua ${quando}.` : "";
 }
 
 export function CampanhaIaDetalhe({ campanha: c, onEditar }: { campanha: CampanhaResumo; onEditar: () => void }) {
@@ -58,8 +60,8 @@ export function CampanhaIaDetalhe({ campanha: c, onEditar }: { campanha: Campanh
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">{c.nome}</h2>
-          <p className="text-sm text-muted-foreground">{SITUACAO_CAMPANHA[c.status]}. {[...c.dias].sort().map((d) => DIAS_SEMANA[d]).join(", ")}, das {c.hora_inicio}h às {c.hora_fim}h.</p>
-          {espera ? <p role="status" className="max-w-prose text-sm font-medium">{espera} Para ligar em outro horário, use Editar.</p> : null}
+          <p className="text-sm text-muted-foreground">{situacaoDaCampanha(c)}</p>
+          {espera ? <p role="status" className="max-w-prose text-sm font-medium">{espera}{c.na_fila === c.total ? " Para mudar o início, use Editar." : ""}</p> : null}
           {c.motivo ? <p role="status" className="max-w-prose text-sm font-medium text-destructive">{c.motivo}</p> : null}
         </div>
         {c.status !== "concluida" ? (

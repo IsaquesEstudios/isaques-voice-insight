@@ -58,7 +58,7 @@ const chatDb = {
     const q = {
       select: (c) => { cols = c; return q; }, update: (v) => { valor = v; return q; }, insert: (v) => { novo = v; return q; }, delete: () => { apagar = true; return q; }, not: (c) => { onde.push(`${c} is not null`); return q; }, limit: (n) => { fim += ` limit ${n}`; return q; }, order: (c, o) => { fim += ` order by ${c}${o?.ascending === false ? " desc" : ""}`; return q; }, maybeSingle: () => { um = true; return q; },
       eq: (c, v) => { onde.push(`${c}::text = ${p(String(v))}`); return q; }, in: (c, v) => { onde.push(`${c}::text = any(${p(v)})`); return q; },
-      like: (c, v) => { onde.push(`${c} like ${p(v)}`); return q; }, gte: (c, v) => { onde.push(`${c} >= ${p(v)}`); return q; }, range: (de, ate) => { fim += ` limit ${ate - de + 1} offset ${de}`; return q; }, is: (c) => { onde.push(`${c} is null`); return q; },
+      like: (c, v) => { onde.push(`${c} like ${p(v)}`); return q; }, lt: (c, v) => { onde.push(`${c} < ${p(v)}`); return q; }, gte: (c, v) => { onde.push(`${c} >= ${p(v)}`); return q; }, range: (de, ate) => { fim += ` limit ${ate - de + 1} offset ${de}`; return q; }, is: (c) => { onde.push(`${c} is null`); return q; },
       then: (ok, ruim) => (async () => {
         try {
           if (novo) { const ks = Object.keys(novo); await db.query(`insert into public.${t} (${ks}) values (${ks.map((k) => p(novo[k]))})`, ps); return { error: null }; }
@@ -466,7 +466,7 @@ describe.skipIf(!pg)("banco", () => {
   const TARDE = new Date("2026-12-28T15:00:00Z"); // segunda-feira, meio-dia em Brasília
   const contato = (n, o = {}) => ({ nome: `P${n}`, telefone: `+551199999000${n}`, campos: { dia: `dia ${n}` }, ...o });
   const camp = () => import("./campanha-ia.server");
-  const criarCamp = async (o = {}, u = A) => (await camp()).criarCampanhaIa(u, { nome: "Teste", id_configuracao_sip: LA, proposito: PROPOSITO, simultaneas: 2, dias: [1], hora_inicio: 9, hora_fim: 18, tentativas: 2, contatos: [contato(1), contato(2), contato(3)], ...o });
+  const criarCamp = async (o = {}, u = A, em = TARDE) => (await camp()).criarCampanhaIa(u, { nome: "Teste", id_configuracao_sip: LA, proposito: PROPOSITO, simultaneas: 2, inicio: "agora", tentativas: 2, contatos: [contato(1), contato(2), contato(3)], ...o }, "", em);
   const rodar = async (em = TARDE) => (await camp()).rodarCampanhas({ voltas: 1, intervaloMs: 0, agora: () => em, esperaAtendente: 30 });
   const contatosCamp = async () => (await db.query("select nome, status, tentativas from voz_campanha_contatos order by ordem")).rows.map((c) => `${c.nome} ${c.status} ${c.tentativas}`);
   const situacaoCamp = async () => (await db.query("select status, motivo from voz_campanhas")).rows[0];
@@ -493,26 +493,45 @@ describe.skipIf(!pg)("banco", () => {
     expect(await (await camp()).listarContatosIa(B, l.id)).toEqual([]);
     expect((await (await camp()).listarContatosIa(A, l.id)).map((c) => c.resumo)).toEqual(["Resumo.", "Resumo.", "Resumo."]);
   });
-  test("campanha: fora do horário não disca; pausada também não", async () => {
+  test("campanha: das 21h às 8h não disca; pausada também não", async () => {
     await recarregar(20); const { id } = await criarCamp();
-    await rodar(new Date("2026-12-28T22:00:00Z")); await rodar(new Date("2026-12-27T15:00:00Z"));
+    await rodar(new Date("2026-12-29T00:00:00Z")); await rodar(new Date("2026-12-29T10:59:00Z"));
     expect((await (await camp()).mudarCampanhaIa(B, id, "pausada")).ok).toBe(false);
     expect((await (await camp()).mudarCampanhaIa(A, id, "pausada")).ok).toBe(true); await rodar();
     expect(discadas).toEqual([]);
     expect((await (await camp()).mudarCampanhaIa(A, id, "ativa")).ok).toBe(true); await rodar();
     expect(discadas.length).toBe(2);
   });
-  const editar = async (id, o = {}, u = A) => (await camp()).editarCampanhaIa(u, { id, nome: "Nova", id_configuracao_sip: LA, proposito: PROPOSITO, simultaneas: 1, dias: [0], hora_inicio: 10, hora_fim: 20, tentativas: 3, ...o });
-  test("campanha: editar muda horário e texto do que falta ligar, sem mexer na lista nem na situação", async () => {
-    await recarregar(20); const { id } = await criarCamp();
-    const DOMINGO = new Date("2026-12-27T15:00:00Z");
-    await rodar(DOMINGO); expect(discadas).toEqual([]);
-    expect(await editar(id, { proposito: { ...PROPOSITO, objetivo: "Avisar [nome]." } })).toEqual({ ok: true });
-    await rodar(DOMINGO);
+  const editar = async (id, o = {}, u = A) => (await camp()).editarCampanhaIa(u, { id, nome: "Nova", id_configuracao_sip: LA, proposito: PROPOSITO, simultaneas: 1, tentativas: 3, ...o }, "", TARDE);
+  const adiar = (t) => db.query("update voz_campanha_contatos set proxima_em = $1", [t]);
+  test("campanha: agendada espera a hora marcada e mostra o início", async () => {
+    await recarregar(20); const inicio = new Date(Date.now() + 86_400_000).toISOString();
+    const { id } = await criarCamp({ inicio }); await rodar();
+    expect(discadas).toEqual([]);
+    const c = await (await camp()).lerCampanhaIa(A, id);
+    expect([new Date(c.inicio).toISOString(), c.comecou, new Date((await (await camp()).listarCampanhasIa(A))[0].inicio).toISOString()]).toEqual([inicio, false, inicio]);
+    await adiar(new Date(Date.now() - 1000)); await rodar();
+    expect([discadas.length, (await (await camp()).lerCampanhaIa(A, id)).comecou, (await (await camp()).listarCampanhasIa(A))[0].inicio]).toEqual([2, true, null]);
+  });
+  test("campanha: agora à noite liga na hora, mas a nova tentativa espera as 8h", async () => {
+    const NOITE = new Date("2026-12-28T01:00:00Z"); // 22h em Brasília
+    await recarregar(20); await criarCamp({ contatos: [contato(1)] }, A, NOITE);
+    await rodar(NOITE); expect(discadas.length).toBe(1);
+    await terminar(0, { atendeu: false }); await rodar(NOITE);
+    await adiar(new Date(Date.now() - 1000)); await rodar(NOITE); await rodar(NOITE);
+    expect([discadas.length, await contatosCamp()]).toEqual([1, ["P1 pendente 1"]]);
+    expect(new Date((await db.query("select proxima_em from voz_campanha_contatos")).rows[0].proxima_em).toISOString()).toBe("2026-12-28T11:00:00.000Z");
+  });
+  test("campanha: editar uma agendada para agora liga na hora, com o texto novo", async () => {
+    await recarregar(20); const { id } = await criarCamp({ inicio: new Date(Date.now() + 86_400_000).toISOString() });
+    expect(await editar(id, { inicio: "agora", proposito: { ...PROPOSITO, objetivo: "Avisar [nome]." } })).toEqual({ ok: true });
+    await rodar();
     expect([discadas.length, JSON.parse(criadas[0].metadata).objetivo, await contatosCamp()]).toEqual([1, "Avisar P1.", ["P1 chamando 1", "P2 pendente 0", "P3 pendente 0"]]);
     const c = await (await camp()).lerCampanhaIa(A, id);
-    expect([c.nome, c.dias, c.hora_inicio, c.hora_fim, c.simultaneas, c.tentativas, c.id_configuracao_sip, c.proposito.objetivo]).toEqual(["Nova", [0], 10, 20, 1, 3, LA, "Avisar [nome]."]);
+    expect([c.nome, c.simultaneas, c.tentativas, c.id_configuracao_sip, c.proposito.objetivo]).toEqual(["Nova", 1, 3, LA, "Avisar [nome]."]);
     expect(c.contatos.map((x) => [x.nome, x.campos.dia])).toEqual([["P1", "dia 1"], ["P2", "dia 2"], ["P3", "dia 3"]]);
+    expect((await editar(id, { inicio: "agora" })).erro).toContain("começou");
+    expect((await editar(id, { nome: "Outra" })).ok).toBe(true);
     expect((await situacaoCamp()).status).toBe("ativa");
   });
   test("campanha: editar recusa outra conta, linha alheia, coluna que falta e campanha terminada", async () => {

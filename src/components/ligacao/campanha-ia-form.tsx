@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { lerLeads, normalizarTelefone, type LeadCsv } from "@/lib/campanha-csv";
-import { DIAS_SEMANA, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, prepararContatos, proximoInicio, textosDoContato, type CampanhaParaEditar } from "@/lib/campanha-ia";
+import { dataEHora, deBrasilia, ehNoite, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, paraBrasilia, prepararContatos, proximaManha, textosDoContato, type CampanhaParaEditar } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
 import { criarCampanha, editarCampanha, fazerLigacao, listarLinhasSip } from "@/lib/ligacao.functions";
 import { adicionalVoz } from "@/lib/ligacao-ia";
@@ -39,8 +39,6 @@ function lerCsv(file: File): Promise<Lista> {
   });
 }
 
-const horas = (de: number, ate: number) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
-
 function Escolha({ id, titulo, valor, opcoes, onChange }: { id: string; titulo: string; valor: string; opcoes: [string, string][]; onChange: (v: string) => void }) {
   return (
     <div className="space-y-2">
@@ -61,9 +59,8 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
   const [lendo, setLendo] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   const [ia, setIa] = useState({ ...FORM_LIGACAO_IA, ...editar?.proposito });
-  const [dias, setDias] = useState(editar?.dias ?? [1, 2, 3, 4, 5]);
-  const [inicio, setInicio] = useState(editar?.hora_inicio ?? 9);
-  const [fim, setFim] = useState(editar?.hora_fim ?? 18);
+  const [agendar, setAgendar] = useState(!!editar?.inicio);
+  const [quando, setQuando] = useState(() => paraBrasilia(editar?.inicio ? new Date(editar.inicio) : proximaManha(new Date())));
   const [simultaneas, setSimultaneas] = useState(editar?.simultaneas ?? 2);
   const [tentativas, setTentativas] = useState(editar?.tentativas ?? 3);
   const [meuNumero, setMeuNumero] = useState("");
@@ -92,20 +89,24 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
   ].filter(Boolean).join(", ");
 
   const pendenciaTexto = !lista ? "Importe a lista de contatos." : pendenciaIa(ia, lista.campos) || (editar && semCampo ? `${semCampo} contato(s) não têm uma das colunas usadas no texto.` : !prontos.length ? "Nenhum contato da lista pode ser chamado." : "");
-  const falta = !nome.trim() ? "Dê um nome à campanha." : !linhaId ? "Cadastre um número em Números." : pendenciaTexto || (!dias.length ? "Escolha ao menos um dia." : fim <= inicio ? "O horário final precisa ser depois do inicial." : "");
+  /** Depois da primeira ligação, o início não muda mais. */
+  const mudaInicio = !editar?.comecou;
+  const marcado = agendar ? deBrasilia(quando.data, quando.hora) : null;
+  const deNoite = mudaInicio && (agendar ? !!marcado && ehNoite(marcado) : ehNoite(new Date()));
+  const falta = !nome.trim() ? "Dê um nome à campanha." : !linhaId ? "Cadastre um número em Números." : pendenciaTexto || (!mudaInicio || !agendar ? "" : !marcado ? "Escolha a data e a hora de início." : marcado <= new Date() ? "Essa data e hora já passaram. Escolha outra ou use Agora." : "");
   /** O maior preço da lista: antes (0) ou depois (1) das horas incluídas. */
   const minuto = (faixa: 0 | 1) => Math.max(0, ...prontos.map((c) => { const t = classificarNumero(c.telefone); return t ? (doPainel ? TARIFAS[t] : TARIFA_LINHA_PROPRIA)[faixa] : 0; })) + adicionalVoz(ia.voz_id);
 
-  const espera = dias.length && fim > inicio ? proximoInicio({ dias, hora_inicio: inicio, hora_fim: fim }, new Date()) : "";
+  const inicio = agendar ? (marcado?.toISOString() ?? "") : "agora";
   const salvar = useMutation({
     mutationFn: async () => {
-      const dados = { nome, id_configuracao_sip: linhaId, proposito, simultaneas, dias, hora_inicio: inicio, hora_fim: fim, tentativas };
+      const dados = { nome, id_configuracao_sip: linhaId, proposito, simultaneas, tentativas };
       if (editar) {
-        const r = await editarCampanha({ data: { ...dados, id: editar.id } });
+        const r = await editarCampanha({ data: { ...dados, id: editar.id, ...(mudaInicio ? { inicio } : {}) } });
         return r.ok ? { ok: true as const, id: editar.id, aviso: "Campanha salva." } : r;
       }
-      const r = await criarCampanha({ data: { ...dados, contatos: lista?.contatos ?? [] } });
-      return r.ok ? { ok: true as const, id: r.id, aviso: `Campanha iniciada com ${r.contatos} contato(s).` } : r;
+      const r = await criarCampanha({ data: { ...dados, inicio, contatos: lista?.contatos ?? [] } });
+      return r.ok ? { ok: true as const, id: r.id, aviso: agendar ? `Campanha agendada com ${r.contatos} contato(s).` : `Campanha iniciada com ${r.contatos} contato(s).` } : r;
     },
     onSuccess: (r) => {
       if (!r.ok) return void toast.error(r.erro);
@@ -169,20 +170,33 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
       <section className="space-y-4 border-t border-border pt-6" aria-labelledby="camp-quando">
         <div>
           <h2 id="camp-quando" className="text-base font-semibold">Quando ligar</h2>
-          <p className="text-sm text-muted-foreground">Horário de Brasília. Quem não atender é chamado de novo 2 horas depois.</p>
+          <p className="text-sm text-muted-foreground">Horário de Brasília. Quem não atender é chamado de novo 2 horas depois. Das {HORA_MAXIMA}h às {HORA_MINIMA}h as ligações param e continuam de manhã.</p>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Dias da semana">
-          {DIAS_SEMANA.map((d, i) => (
-            <Button key={d} type="button" size="sm" variant={dias.includes(i) ? "default" : "outline"} aria-pressed={dias.includes(i)} onClick={() => setDias(dias.includes(i) ? dias.filter((x) => x !== i) : [...dias, i])}>{d}</Button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Escolha id="camp-inicio" titulo="Das" valor={String(inicio)} onChange={(v) => setInicio(Number(v))} opcoes={horas(HORA_MINIMA, HORA_MAXIMA - 1).map((h) => [String(h), `${h}h`])} />
-          <Escolha id="camp-fim" titulo="Até" valor={String(fim)} onChange={(v) => setFim(Number(v))} opcoes={horas(HORA_MINIMA + 1, HORA_MAXIMA).map((h) => [String(h), `${h}h`])} />
+        {mudaInicio ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Início">
+              <Button type="button" variant={agendar ? "outline" : "default"} aria-pressed={!agendar} onClick={() => setAgendar(false)}>Agora</Button>
+              <Button type="button" variant={agendar ? "default" : "outline"} aria-pressed={agendar} onClick={() => setAgendar(true)}>Agendar</Button>
+            </div>
+            {agendar ? (
+              <div className="grid max-w-md grid-cols-[1.3fr_1fr] gap-3 sm:gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="camp-data">Data</Label>
+                  <Input id="camp-data" type="date" className="px-2 sm:px-3" min={paraBrasilia(new Date()).data} value={quando.data} onChange={(e) => setQuando({ ...quando, data: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="camp-hora">Hora de início</Label>
+                  <Input id="camp-hora" type="time" value={quando.hora} onChange={(e) => setQuando({ ...quando, hora: e.target.value })} />
+                </div>
+              </div>
+            ) : null}
+            {deNoite ? <p role="status" className="text-sm font-medium">{agendar ? "Esse horário é de noite" : "Já é de noite"}. A primeira ligação sai mesmo assim, para toda a lista.</p> : null}
+          </div>
+        ) : <p className="text-sm">A campanha já começou a ligar, então o início não muda mais.</p>}
+        <div className="grid max-w-md grid-cols-2 gap-4">
           <Escolha id="camp-simultaneas" titulo="Ao mesmo tempo" valor={String(simultaneas)} onChange={(v) => setSimultaneas(Number(v))} opcoes={[["1", "1 ligação"], ["2", "2 ligações"]]} />
           <Escolha id="camp-tentativas" titulo="Tentativas" valor={String(tentativas)} onChange={(v) => setTentativas(Number(v))} opcoes={[["1", "1 vez"], ["2", "Até 2 vezes"], ["3", "Até 3 vezes"]]} />
         </div>
-        {espera ? <p role="status" className="text-sm font-medium">Agora está fora desse horário. As ligações começam {espera}.</p> : null}
       </section>
 
       <section className="space-y-3 border-t border-border pt-6" aria-labelledby="camp-teste">
@@ -202,11 +216,11 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
 
       <div className="space-y-2 border-t border-border pt-6">
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={!!falta || salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{editar ? "Salvar alterações" : "Iniciar campanha"}</Button>
+          <Button size="lg" disabled={!!falta || salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{editar ? (editar.status === "ativa" && mudaInicio && !agendar ? "Salvar e ligar agora" : "Salvar alterações") : agendar ? "Agendar campanha" : "Ligar agora"}</Button>
           <Button size="lg" variant="ghost" onClick={onCancelar}>Cancelar</Button>
         </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {falta || `Até ${moedaVoz(minuto(0))} por minuto iniciado, só de quem atender. Com 1 minuto de conversa por contato, o total dá até ${moedaVoz(minuto(0) * prontos.length)}. Depois de ${HORAS_INCLUSAS}h no mês, o minuto vai a ${moedaVoz(minuto(1))}.`}
+          {falta || `${agendar && marcado ? `Começa ${dataEHora(marcado.toISOString())}. ` : ""}Até ${moedaVoz(minuto(0))} por minuto iniciado, só de quem atender. Com 1 minuto de conversa por contato, o total dá até ${moedaVoz(minuto(0) * prontos.length)}. Depois de ${HORAS_INCLUSAS}h no mês, o minuto vai a ${moedaVoz(minuto(1))}.`}
         </p>
       </div>
     </div>

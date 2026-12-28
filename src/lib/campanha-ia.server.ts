@@ -1,24 +1,56 @@
 // Campanhas da IA: guarda a lista e, a cada minuto, chama os próximos contatos dentro do horário.
 import type { LeadCsv } from "./campanha-csv";
-import { dentroDaJanela, prepararContatos, textosDoContato, type CampanhaIa, type CampanhaParaEditar, type CampanhaResumo, type ContatoResumo, type EdicaoCampanhaIa, type Proposito } from "./campanha-ia";
+import { dentroDaJanela, ehNoite, HORA_MAXIMA, HORA_MINIMA, prepararContatos, proximaManha, textosDoContato, type CampanhaIa, type CampanhaParaEditar, type CampanhaResumo, type ContatoResumo, type EdicaoCampanhaIa, type Proposito } from "./campanha-ia";
 import { adicionalVoz } from "./ligacao-ia";
 import { LIMITE_CONHECIMENTO, ligarComIa } from "./ligacao-ia.server";
 import { autorizarCampanha, bancoVoz, chamarBanco, vozAtiva } from "./voz.server";
 
-export async function criarCampanhaIa(userId: string, d: CampanhaIa, conhecimento = "") {
+const TODOS_OS_DIAS = [0, 1, 2, 3, 4, 5, 6];
+/** Começando de noite, vale a escolha da pessoa: a primeira chamada sai na hora. */
+const janelaDe = (inicio: Date) => ({ dias: TODOS_OS_DIAS, ...(ehNoite(inicio) ? { hora_inicio: 0, hora_fim: 24 } : { hora_inicio: HORA_MINIMA, hora_fim: HORA_MAXIMA }) });
+
+async function marcarInicio(id: string, inicio: Date) {
+  const { error } = await (await bancoVoz()).from("voz_campanha_contatos").update({ proxima_em: inicio.toISOString() }).eq("campanha_id", id).eq("status", "pendente");
+  if (error) throw new Error("Não foi possível agendar a campanha. Tente novamente.");
+}
+
+export async function criarCampanhaIa(userId: string, d: CampanhaIa, conhecimento = "", agora = new Date()) {
   if (!vozAtiva()) return { ok: false as const, erro: "As ligações ainda não estão ligadas neste painel." };
   const { prontos } = prepararContatos(d.proposito, d.contatos);
   if (!prontos.length) return { ok: false as const, erro: "Nenhum contato da lista pode ser chamado. Confira os telefones e as colunas usadas no texto." };
   const recusa = await autorizarCampanha(userId, { linhaId: d.id_configuracao_sip, telefones: prontos.map((c) => c.telefone), simultaneas: d.simultaneas, adicional: adicionalVoz(d.proposito.voz_id) });
   if (recusa) return { ok: false as const, erro: recusa };
+  const inicio = d.inicio === "agora" ? null : new Date(d.inicio);
+  const janela = janelaDe(inicio ?? agora);
+  // Agendada nasce sem dias, para a rotina não ligar antes de a hora ser marcada.
   const id = await chamarBanco<string>("voz_campanha_criar", {
     p_user: userId, p_linha: d.id_configuracao_sip, p_nome: d.nome, p_proposito: d.proposito, p_conhecimento: conhecimento.slice(0, LIMITE_CONHECIMENTO),
-    p_simultaneas: d.simultaneas, p_dias: [...new Set(d.dias)].sort(), p_hora_inicio: d.hora_inicio, p_hora_fim: d.hora_fim, p_tentativas: d.tentativas, p_contatos: prontos,
+    p_simultaneas: d.simultaneas, p_dias: inicio ? [] : janela.dias, p_hora_inicio: janela.hora_inicio, p_hora_fim: janela.hora_fim, p_tentativas: d.tentativas, p_contatos: prontos,
   });
+  if (inicio) {
+    const banco = await bancoVoz();
+    try {
+      await marcarInicio(id, inicio);
+      const { error } = await banco.from("voz_campanhas").update({ dias: janela.dias }).eq("id", id);
+      if (error) throw new Error("Não foi possível agendar a campanha. Tente novamente.");
+    } catch (e) {
+      await banco.from("voz_campanhas").delete().eq("id", id);
+      throw e;
+    }
+  }
   return { ok: true as const, id, contatos: prontos.length };
 }
 
-export const listarCampanhasIa = (userId: string) => chamarBanco<CampanhaResumo[]>("voz_campanhas_listar", { p_user: userId });
+/** A hora marcada, enquanto ela não chega. */
+async function inicioMarcado(id: string) {
+  const { data, error } = await (await bancoVoz()).from("voz_campanha_contatos").select("proxima_em").eq("campanha_id", id).eq("status", "pendente").eq("tentativas", 0).order("proxima_em").limit(1).maybeSingle();
+  if (error) throw new Error("Não foi possível ler o início da campanha. Tente novamente.");
+  return data && new Date(data.proxima_em) > new Date() ? (data.proxima_em as string) : null;
+}
+export async function listarCampanhasIa(userId: string): Promise<CampanhaResumo[]> {
+  const lista = await chamarBanco<Omit<CampanhaResumo, "inicio">[]>("voz_campanhas_listar", { p_user: userId });
+  return Promise.all(lista.map(async (c) => ({ ...c, inicio: c.status !== "concluida" && c.na_fila === c.total ? await inicioMarcado(c.id) : null })));
+}
 export const listarContatosIa = (userId: string, id: string) => chamarBanco<ContatoResumo[]>("voz_campanha_contatos_listar", { p_user: userId, p_campanha: id });
 
 /** Pausar não derruba quem já está em conversa. */
@@ -31,6 +63,14 @@ export async function mudarCampanhaIa(userId: string, id: string, status: "ativa
   const { error: falha } = await banco.from("voz_campanhas").update({ status, motivo: null }).eq("id", id).eq("user_id", userId).in("status", ["ativa", "pausada"]);
   if (falha) throw new Error("Não foi possível mudar a campanha. Tente novamente.");
   return { ok: true as const };
+}
+
+async function jaComecou(id: string) {
+  const banco = await bancoVoz();
+  const de = () => banco.from("voz_campanha_contatos").select("id").eq("campanha_id", id);
+  const [a, b] = await Promise.all([de().gte("tentativas", 1).limit(1), de().in("status", ["chamando", "concluido", "nao_atendeu", "nao_ligar", "falhou"]).limit(1)]);
+  if (a.error || b.error) throw new Error("Não foi possível abrir a campanha. Tente novamente.");
+  return !!(a.data?.length || b.data?.length);
 }
 
 /** Quem ainda pode ser chamado, em páginas: o banco devolve no máximo 1000 linhas por vez. */
@@ -46,27 +86,31 @@ async function contatosQueFaltam(id: string) {
 }
 
 export async function lerCampanhaIa(userId: string, id: string): Promise<CampanhaParaEditar | null> {
-  const { data, error } = await (await bancoVoz()).from("voz_campanhas").select("id, nome, linha_id, proposito, simultaneas, dias, hora_inicio, hora_fim, tentativas").eq("id", id).eq("user_id", userId).maybeSingle();
+  const { data, error } = await (await bancoVoz()).from("voz_campanhas").select("id, nome, linha_id, proposito, simultaneas, tentativas, status").eq("id", id).eq("user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível abrir a campanha. Tente novamente.");
   if (!data) return null;
   const { linha_id, ...c } = data;
-  return { ...c, id_configuracao_sip: linha_id, contatos: await contatosQueFaltam(id) };
+  return { ...c, id_configuracao_sip: linha_id, inicio: await inicioMarcado(id), comecou: await jaComecou(id), contatos: await contatosQueFaltam(id) };
 }
 
 /** Vale para as próximas ligações; quem já está em conversa não é afetado. */
-export async function editarCampanhaIa(userId: string, d: EdicaoCampanhaIa, conhecimento = "") {
+export async function editarCampanhaIa(userId: string, d: EdicaoCampanhaIa, conhecimento = "", agora = new Date()) {
   const banco = await bancoVoz();
   const { data, error } = await banco.from("voz_campanhas").select("status").eq("id", d.id).eq("user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível salvar a campanha. Tente novamente.");
   if (!data) return { ok: false as const, erro: "Campanha não encontrada." };
   if (data.status === "concluida") return { ok: false as const, erro: "Esta campanha já terminou." };
+  if (d.inicio && (await jaComecou(d.id))) return { ok: false as const, erro: "A campanha já começou a ligar, então o início não muda mais. Abra a edição de novo." };
   const { prontos, semCampo } = prepararContatos(d.proposito, await contatosQueFaltam(d.id));
   if (semCampo) return { ok: false as const, erro: `${semCampo} contato(s) da lista não têm uma das colunas usadas no texto. Troque a coluna pelo texto certo.` };
   const recusa = await autorizarCampanha(userId, { linhaId: d.id_configuracao_sip, telefones: prontos.map((c) => c.telefone), simultaneas: d.simultaneas, adicional: adicionalVoz(d.proposito.voz_id) });
   if (recusa) return { ok: false as const, erro: recusa };
+  const inicio = !d.inicio ? null : d.inicio === "agora" ? agora : new Date(d.inicio);
+  // "Agora" usa o relógio de verdade: é ele que o banco compara.
+  if (inicio) await marcarInicio(d.id, d.inicio === "agora" ? new Date() : inicio);
   const { error: falha } = await banco.from("voz_campanhas").update({
     nome: d.nome, linha_id: d.id_configuracao_sip, proposito: d.proposito, conhecimento: conhecimento.slice(0, LIMITE_CONHECIMENTO), simultaneas: d.simultaneas,
-    dias: [...new Set(d.dias)].sort(), hora_inicio: d.hora_inicio, hora_fim: d.hora_fim, tentativas: d.tentativas,
+    tentativas: d.tentativas, ...(inicio ? janelaDe(inicio) : {}),
   }).eq("id", d.id).eq("user_id", userId).in("status", ["ativa", "pausada"]);
   if (falha) throw new Error("Não foi possível salvar a campanha. Tente novamente.");
   // Com menos tentativas, quem já chegou no novo limite não é chamado de novo.
@@ -121,6 +165,12 @@ export async function rodarCampanhas(o: { voltas?: number; intervaloMs?: number;
     total = Math.max(total, naHora.length);
     if (!naHora.length) break;
     await Promise.all(naHora.map(async (c) => {
+      // Campanha começada de noite: só a primeira chamada sai nesse horário; nova tentativa, só de manhã.
+      if (ehNoite(agora())) {
+        const manha = proximaManha(agora()).toISOString();
+        const { error: adiar } = await banco.from("voz_campanha_contatos").update({ proxima_em: manha }).eq("campanha_id", c.id).eq("status", "pendente").gte("tentativas", 1).lt("proxima_em", manha);
+        if (adiar) return console.error("campanha noite", adiar.message);
+      }
       const tomados = await chamarBanco<Tomado[]>("voz_campanha_tomar", { p_campanha: c.id });
       await Promise.all(tomados.map((t) => chamarContato(c, t, esperaAtendente).catch((e) => console.error("campanha", e instanceof Error ? e.message : e))));
     }));
