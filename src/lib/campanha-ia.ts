@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { camposDesconhecidos, normalizarCampo, normalizarTelefone, partesPrompt, preencherPrompt, type LeadCsv } from "./campanha-csv";
-import { ligacaoIaSchema, preencherNome, type LigacaoIa } from "./ligacao-ia";
+import { ligacaoIaSchema, normalizarVoz, numerosDeRedirecionamento, preencherNome, type LigacaoIa } from "./ligacao-ia";
 import { classificarNumero, LIMITE_SIMULTANEAS } from "./voz-tarifas";
 
 export const LIMITE_CONTATOS = 2000;
@@ -94,11 +94,13 @@ export function textosDoContato(p: Textos, c: LeadCsv) {
 export const marcadoresSemColuna = (p: Textos, campos: string[]) => camposDesconhecidos(textosDe(p).join("\n"), [...campos, "nome"]);
 
 /** O que ainda falta escrever na campanha, em uma frase. Vazio = pronto. */
-export function pendenciaCampanha(p: Pick<LigacaoIa, "objetivo" | "saudacao" | "despedida" | "quando_transferir" | "transferencia">, colunas: string[]) {
+export function pendenciaCampanha(p: Pick<LigacaoIa, "objetivo" | "saudacao" | "despedida" | "quando_transferir" | "transferencias">, colunas: string[]) {
   if (!p.objetivo.trim()) return "Escreva a missão da campanha.";
   if (!p.saudacao.trim()) return "Escreva a mensagem de início.";
-  if (p.quando_transferir.trim() && !classificarNumero(normalizarTelefone(p.transferencia))) return "Informe o número com DDD para redirecionar.";
-  if (p.transferencia.trim() && !p.quando_transferir.trim()) return "Escreva quando redirecionar, ou apague o número.";
+  const numeros = p.transferencias.filter((n) => n.trim());
+  const errado = numeros.find((n) => !classificarNumero(normalizarTelefone(n)));
+  if (errado) return `Confira o número de redirecionamento ${errado}: use DDD e número.`;
+  if (p.quando_transferir.trim() && !numeros.length) return "Informe o número com DDD para redirecionar.";
   const falta = marcadoresSemColuna(p, colunas);
   return falta.length ? `Não há coluna ${falta.map((c) => `[${c}]`).join(", ")} na lista. Troque pelo texto certo.` : "";
 }
@@ -106,9 +108,10 @@ export function pendenciaCampanha(p: Pick<LigacaoIa, "objetivo" | "saudacao" | "
 /** Campanhas salvas com "deu certo se" e "o que ela precisa saber" abrem com tudo na missão. */
 export function propositoAntigo(p: Partial<Proposito>) {
   return {
-    ...p, sucesso: "", contexto: "", despedida: p.despedida ?? "",
+    ...p, ...normalizarVoz(p), sucesso: "", contexto: "", despedida: p.despedida ?? "", transferencia: "",
+    transferencias: numerosDeRedirecionamento(p), enquanto_atende: p.enquanto_atende ?? ("proximo" as const),
     objetivo: [p.objetivo, p.sucesso && `Deu certo se: ${p.sucesso}`, p.contexto].filter(Boolean).join("\n"),
-    quando_transferir: p.quando_transferir || (p.transferencia ? "A pessoa pedir para falar com alguém." : ""),
+    quando_transferir: p.quando_transferir ?? "",
   };
 }
 
@@ -126,6 +129,6 @@ export function prepararContatos(p: Textos, contatos: LeadCsv[]) {
 }
 
 export type SituacaoCampanha = "ativa" | "pausada" | "concluida";
-export type CampanhaResumo = { id: string; nome: string; status: SituacaoCampanha; motivo: string | null; criada_em: string; /** Só quando está agendada e a hora ainda não chegou. */ inicio: string | null; dias: number[]; hora_inicio: number; hora_fim: number; total: number; na_fila: number; cumpridos: number; custo: number };
+export type CampanhaResumo = { id: string; nome: string; status: SituacaoCampanha; motivo: string | null; criada_em: string; /** Só quando está agendada e a hora ainda não chegou. */ inicio: string | null; dias: number[]; hora_inicio: number; hora_fim: number; total: number; na_fila: number; cumpridos: number; custo: number; /** Conversas com um atendente agora. Ausente até o SQL novo rodar. */ atendendo?: number };
 export type SituacaoContato = "pendente" | "chamando" | "concluido" | "nao_atendeu" | "nao_ligar" | "falhou";
 export type ContatoResumo = { id: string; nome: string; telefone: string; status: SituacaoContato; tentativas: number; proxima_em: string; resultado: string | null; resumo: string | null };

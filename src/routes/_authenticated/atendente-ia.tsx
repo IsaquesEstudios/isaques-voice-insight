@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, Phone, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { EscolhaVoz } from "@/components/voz/escolha-voz";
+import { EscolhaVoz, vozSemAjuste } from "@/components/voz/escolha-voz";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { translateError } from "@/lib/error-messages";
 import { listarAtendentesIa, salvarAtendenteIa } from "@/lib/atendente-ia.functions";
-import { vozDoAtendente } from "@/lib/vozes-atendente";
+import { moedaVoz } from "@/lib/voz-tarifas";
+import { PRECO_VOZ, vozDoAtendente } from "@/lib/vozes-atendente";
 
 
 export const Route = createFileRoute("/_authenticated/atendente-ia")({
@@ -284,7 +285,7 @@ function AtendenteIaPage() {
                         />
                       </div>
 
-                      <EscolhaVoz valor={form.voz_id} salva={atual.voz_id} onChange={(v) => setForm((f) => ({ ...f, voz_id: v }))} />
+                      <EscolhaVoz valor={vozSemAjuste(form.voz_id)} salva={atual.voz_id} onChange={(v) => setForm((f) => ({ ...f, voz_id: v }))} nota={`A ligação recebida custa ${moedaVoz(PRECO_VOZ)} por minuto iniciado, com qualquer voz.`} />
                     </>
                   )}
 

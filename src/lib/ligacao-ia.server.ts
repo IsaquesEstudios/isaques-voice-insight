@@ -1,10 +1,7 @@
 // Ligação feita pela IA, discada pelo próprio painel. O atendente entra na sala e conduz a conversa.
-import { adicionalVoz, preencherNome, type LigacaoIa } from "./ligacao-ia";
+import { adicionalVoz, LIMITE_CONHECIMENTO, numerosDeRedirecionamento, preencherNome, type LigacaoIa } from "./ligacao-ia";
 
-/** A sala leva a configuração inteira; o LiveKit aceita até 64 KB. */
-export const LIMITE_CONHECIMENTO = 20_000;
-
-export async function ligarComIa(userId: string, d: Omit<LigacaoIa, "contexto" | "transferencia" | "quando_transferir" | "despedida"> & Partial<LigacaoIa>, conhecimento = "", esperaAtendente = 10_000, aoAutorizar?: (id: string) => Promise<void>) {
+export async function ligarComIa(userId: string, d: Omit<LigacaoIa, "contexto" | "transferencia" | "transferencias" | "enquanto_atende" | "quando_transferir" | "despedida"> & Partial<LigacaoIa>, conhecimento = "", esperaAtendente = 10_000, aoAutorizar?: (id: string) => Promise<void>) {
   const { autorizarLigacao, bancoVoz, encerrarChamada, vozAtiva } = await import("./voz.server");
   const banco = await bancoVoz();
   const { data: linha, error } = await banco.from("configuracoes_sip").select("livekit_trunk_id, sip_trunk_id").eq("id", d.id_configuracao_sip).eq("user_id", userId).maybeSingle();
@@ -30,9 +27,12 @@ export async function ligarComIa(userId: string, d: Omit<LigacaoIa, "contexto" |
   const sala = `ligacao-ia-${crypto.randomUUID()}`;
   const identidade = `telefone-${numero}`;
   const objetivo = preencherNome(d.objetivo, d.nome);
+  const redirecionamentos = numerosDeRedirecionamento(d);
   const config = {
     tipo: "saida", nome: d.nome, objetivo, sucesso: preencherNome(d.sucesso, d.nome), contexto: d.contexto ?? "", conhecimento: conhecimento.slice(0, LIMITE_CONHECIMENTO),
-    saudacao: preencherNome(d.saudacao, d.nome), voz_id: d.voz_id, velocidade: d.velocidade, jeito: d.jeito, numero_transferencia_padrao: d.transferencia || null,
+    saudacao: preencherNome(d.saudacao, d.nome), voz_id: d.voz_id, velocidade: d.velocidade, jeito: d.jeito, 
+    // O atendente disca para eles na mesma sala. O campo antigo mantém o atendente anterior funcionando.
+    redirecionamentos, tronco, numero_transferencia_padrao: redirecionamentos[0] ?? null,
     quando_transferir: preencherNome(d.quando_transferir ?? "", d.nome), despedida: preencherNome(d.despedida ?? "", d.nome),
   };
   let autorizada: Awaited<ReturnType<typeof autorizarLigacao>> = null;

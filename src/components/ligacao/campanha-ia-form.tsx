@@ -5,7 +5,7 @@ import Papa from "papaparse";
 import { toast } from "sonner";
 
 import { AndamentoIa } from "@/components/ligacao/andamento-ia";
-import { EscolhaAssistente, FORM_LIGACAO_IA, VozEJeito } from "@/components/ligacao/ligacao-ia-form";
+import { EscolhaAgente, FORM_LIGACAO_IA, NumerosRedirecionamento, numerosEscritos } from "@/components/ligacao/ligacao-ia-form";
 import { LINHAS_KEY } from "@/components/ligacao/linhas-sip-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import { lerLeads, normalizarTelefone, type LeadCsv } from "@/lib/campanha-csv";
 import { dataEHora, deBrasilia, ehNoite, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, paraBrasilia, pendenciaCampanha, prepararContatos, propositoAntigo, proximaManha, textosDoContato, type CampanhaParaEditar } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
 import { criarCampanha, editarCampanha, fazerLigacao, listarLinhasSip } from "@/lib/ligacao.functions";
-import { adicionalVoz } from "@/lib/ligacao-ia";
+import { adicionalVoz, ENQUANTO_ATENDE, VOZ_DO_AGENTE } from "@/lib/ligacao-ia";
 import { classificarNumero, HORAS_INCLUSAS, moedaVoz, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +62,12 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
   const [lista, setLista] = useState<Lista | null>(editar ? { arquivo: "", campos: [...new Set(editar.contatos.flatMap((c) => Object.keys(c.campos)))], contatos: editar.contatos, ignorados: 0 } : null);
   const [lendo, setLendo] = useState(false);
   const [arrastando, setArrastando] = useState(false);
-  const [ia, setIa] = useState({ ...FORM_LIGACAO_IA, despedida: "", quando_transferir: "", ...(editar ? propositoAntigo(editar.proposito) : {}) });
+  const [ia, setIa] = useState(() => {
+    const vazio = { ...FORM_LIGACAO_IA, ...VOZ_DO_AGENTE, sucesso: "", contexto: "", despedida: "", quando_transferir: "", enquanto_atende: "proximo" as keyof typeof ENQUANTO_ATENDE };
+    if (!editar) return vazio;
+    const { id_assistente = "", ...salvo } = propositoAntigo(editar.proposito);
+    return { ...vazio, ...salvo, id_assistente };
+  });
   const mudarIa = (m: Partial<typeof ia>) => setIa((a) => ({ ...a, ...m }));
   const [agendar, setAgendar] = useState(!!editar?.inicio);
   const [quando, setQuando] = useState(() => paraBrasilia(editar?.inicio ? new Date(editar.inicio) : proximaManha(new Date())));
@@ -82,9 +87,9 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
     try { setLista(await lerCsv(f)); } catch (e) { toast.error((e as Error).message); } finally { setLendo(false); if (arquivo.current) arquivo.current.value = ""; }
   };
 
-  const { nome: _n, id_assistente, ...textos } = ia;
-  void _n;
-  const proposito = { ...textos, transferencia: ia.transferencia.trim() ? normalizarTelefone(ia.transferencia) : "", ...(id_assistente ? { id_assistente } : {}) };
+  const { id_assistente, ...textos } = ia;
+  const numeros = numerosEscritos(ia.transferencias);
+  const proposito = { ...textos, transferencias: numeros, ...(id_assistente ? { id_assistente } : {}) };
   const { prontos, fora, semCampo } = prepararContatos(ia, lista?.contatos ?? []);
   const deFora = [
     lista?.ignorados ? `${lista.ignorados} sem telefone válido ou repetidos` : "",
@@ -174,6 +179,7 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
           <h2 id="camp-missao-titulo" className="text-base font-semibold">O que a IA vai fazer</h2>
           <p className="text-sm text-muted-foreground">Para mudar o texto em cada ligação, use {[...new Set(["nome", ...(lista?.campos ?? [])])].map((c) => `[${c}]`).join(" ")}.</p>
         </div>
+        <EscolhaAgente valor={ia.id_assistente} onChange={(id_assistente) => mudarIa({ id_assistente })} />
         <div className="space-y-2">
           <Label htmlFor="camp-missao">Missão</Label>
           <Textarea id="camp-missao" rows={5} maxLength={4000} value={ia.objetivo} onChange={(e) => mudarIa({ objetivo: e.target.value })} placeholder="Convidar [nome] para conhecer o plano novo e tirar dúvidas. O plano custa R$ 99 por mês." />
@@ -187,17 +193,39 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
             <Label htmlFor="camp-final">Mensagem de finalização (opcional)</Label>
             <Textarea id="camp-final" rows={3} maxLength={300} value={ia.despedida} onChange={(e) => mudarIa({ despedida: e.target.value })} placeholder="Obrigada pela atenção, [nome]. Até logo!" />
           </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-border pt-6" aria-labelledby="camp-redirecionar">
+        <div>
+          <h2 id="camp-redirecionar" className="text-base font-semibold">Redirecionamento (opcional)</h2>
+          <p className="text-sm text-muted-foreground">A IA chama o seu atendente para a mesma ligação e sai da conversa. A chamada para ele também é cobrada.</p>
+        </div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <NumerosRedirecionamento varios valor={ia.transferencias} onChange={(transferencias) => mudarIa({ transferencias })} />
           <div className="space-y-2">
             <Label htmlFor="camp-quando-transferir">Redirecionar quando (opcional)</Label>
-            <Textarea id="camp-quando-transferir" rows={3} maxLength={500} value={ia.quando_transferir} onChange={(e) => mudarIa({ quando_transferir: e.target.value })} placeholder="A pessoa quiser contratar ou pedir um atendente." />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="camp-transferencia">Redirecionar para o número</Label>
-            <Input id="camp-transferencia" inputMode="tel" maxLength={20} value={ia.transferencia} onChange={(e) => mudarIa({ transferencia: e.target.value })} placeholder="11 99999-9999" />
+            <Textarea id="camp-quando-transferir" rows={3} maxLength={500} value={ia.quando_transferir} onChange={(e) => mudarIa({ quando_transferir: e.target.value })} placeholder="A pessoa quiser contratar." aria-describedby="camp-quando-ajuda" />
+            <p id="camp-quando-ajuda" className="text-sm text-muted-foreground">Se a pessoa pedir para falar com alguém, a IA sempre redireciona.</p>
           </div>
         </div>
-        <VozEJeito valor={ia} mudar={mudarIa} />
-        <div className="lg:max-w-[calc(50%-0.5rem)]"><EscolhaAssistente valor={ia.id_assistente} onChange={(id_assistente) => mudarIa({ id_assistente })} /></div>
+        {numeros.length ? (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Enquanto um atendente estiver em conversa</legend>
+            {numeros.length > 1 ? (
+              <div className="flex flex-wrap gap-2">
+                {(Object.entries(ENQUANTO_ATENDE) as [keyof typeof ENQUANTO_ATENDE, string][]).map(([id, titulo]) => (
+                  <Button key={id} type="button" variant={ia.enquanto_atende === id ? "default" : "outline"} aria-pressed={ia.enquanto_atende === id} onClick={() => mudarIa({ enquanto_atende: id })}>{titulo}</Button>
+                ))}
+              </div>
+            ) : null}
+            <p className="max-w-prose text-sm text-muted-foreground" aria-live="polite">
+              {numeros.length === 1 ? "A lista para e continua sozinha quando a conversa acabar. Com mais de um número, dá para seguir ligando."
+                : ia.enquanto_atende === "pausar" ? "A lista para e continua sozinha quando a conversa acabar."
+                  : "A lista segue e a próxima pessoa vai para outro número. Só para se todos estiverem em conversa."}
+            </p>
+          </fieldset>
+        ) : null}
       </section>
 
       <section className="space-y-4 border-t border-border pt-6" aria-labelledby="camp-quando">

@@ -1,8 +1,8 @@
 // Campanhas da IA: guarda a lista e, a cada minuto, chama os próximos contatos dentro do horário.
 import type { LeadCsv } from "./campanha-csv";
 import { dentroDaJanela, ehNoite, HORA_MAXIMA, HORA_MINIMA, prepararContatos, proximaManha, textosDoContato, type CampanhaIa, type CampanhaParaEditar, type CampanhaResumo, type ContatoResumo, type EdicaoCampanhaIa, type Proposito } from "./campanha-ia";
-import { adicionalVoz } from "./ligacao-ia";
-import { LIMITE_CONHECIMENTO, ligarComIa } from "./ligacao-ia.server";
+import { adicionalVoz, LIMITE_CONHECIMENTO } from "./ligacao-ia";
+import { ligarComIa } from "./ligacao-ia.server";
 import { autorizarCampanha, bancoVoz, chamarBanco, vozAtiva } from "./voz.server";
 
 const TODOS_OS_DIAS = [0, 1, 2, 3, 4, 5, 6];

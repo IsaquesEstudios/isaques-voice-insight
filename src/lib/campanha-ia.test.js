@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { campanhaIaSchema, deBrasilia, ehNoite, paraBrasilia, proximaManha, dentroDaJanela, editarCampanhaIaSchema, proximoInicio, pendenciaCampanha, prepararContatos, propositoAntigo, textosDoContato } from "./campanha-ia";
 
-const P = { objetivo: "Confirmar com [nome] o horário de [Dia e hora].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "xai/tts-1:ara", velocidade: "normal", jeito: "formal", transferencia: "" };
+const P = { objetivo: "Confirmar com [nome] o horário de [Dia e hora].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "google/gemini-live-1:Kore", velocidade: "normal", jeito: "formal", transferencia: "" };
 const lead = (nome, telefone, campos = {}) => ({ nome, telefone, campos });
 test("janela usa o horário de Brasília, com fim exclusivo", () => {
   const j = { dias: [1, 2, 3, 4, 5], hora_inicio: 9, hora_fim: 18 };
@@ -47,20 +47,21 @@ test("editar dispensa a lista e o início", () => {
   expect(editarCampanhaIaSchema.safeParse(ok).success).toBe(true);
   for (const m of [{ id: "x" }, { inicio: "x" }]) expect(editarCampanhaIaSchema.safeParse({ ...ok, ...m }).success).toBe(false);
 });
-test("campanha pede missão, início e redirecionamento completo; o resto é opcional", () => {
-  const ok = { objetivo: "Convidar [nome].", saudacao: "Oi, [nome]!", despedida: "", quando_transferir: "", transferencia: "" };
+test("campanha pede missão, início e números de redirecionamento válidos; o resto é opcional", () => {
+  const ok = { objetivo: "Convidar [nome].", saudacao: "Oi, [nome]!", despedida: "", quando_transferir: "", transferencias: [""] };
   const p = (m, colunas = []) => pendenciaCampanha({ ...ok, ...m }, colunas);
   expect(p({})).toBe("");
   expect(p({ objetivo: " " })).toContain("missão");
   expect(p({ saudacao: "" })).toContain("início");
   expect(p({ quando_transferir: "pedir" })).toContain("número");
-  expect(p({ transferencia: "11999998888" })).toContain("quando");
-  expect(p({ quando_transferir: "pedir", transferencia: "123" })).toContain("número");
-  expect(p({ quando_transferir: "pedir", transferencia: "11 99999-8888" })).toBe("");
+  expect(p({ transferencias: ["11999998888"] })).toBe(""); // sem "quando", vale quando a pessoa pedir
+  expect(p({ transferencias: ["11 99999-8888", "123"] })).toContain("123");
+  expect(p({ quando_transferir: "pedir", transferencias: ["11 99999-8888", " "] })).toBe("");
   expect(p({ despedida: "Até [dia]!" })).toContain("[dia]");
   expect(p({ despedida: "Até [dia]!" }, ["dia"])).toBe("");
 });
 test("campanha antiga abre com tudo na missão", () => {
   expect(propositoAntigo({ ...P, objetivo: "Vender.", sucesso: "Aceitou.", contexto: "Rua A.", transferencia: "+5511999998888" }))
-    .toMatchObject({ objetivo: "Vender.\nDeu certo se: Aceitou.\nRua A.", sucesso: "", contexto: "", quando_transferir: "A pessoa pedir para falar com alguém.", despedida: "" });
+    .toMatchObject({ objetivo: "Vender.\nDeu certo se: Aceitou.\nRua A.", sucesso: "", contexto: "", transferencias: ["+5511999998888"], enquanto_atende: "proximo", despedida: "" });
+  expect(propositoAntigo({ ...P, voz_id: "rime/coda:rio" }).voz_id).toBe("google/gemini-live-1:Aoede"); // voz que não existe mais
 });

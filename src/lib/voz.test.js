@@ -142,13 +142,16 @@ describe.skipIf(!pg)("banco", () => {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users (id uuid primary key); grant usage on schema public to service_role, anon;
       create table assinaturas (user_id uuid, price_id text, status text, environment text, current_period_end timestamptz);
       create table configuracoes_sip (id uuid primary key default gen_random_uuid(), user_id uuid not null, telefone_associado text not null, livekit_trunk_id text, sip_trunk_id text, nome_identificacao text not null default '', sip_host text not null default '', sip_usuario text not null default '', sip_senha text not null default '');
-      create table atendentes_ia (user_id uuid, sip_trunk_id text, telefone text, usar_ia boolean, voz_id text);`);
+      create table atendentes_ia (user_id uuid, sip_trunk_id text, telefone text, usar_ia boolean, voz_id text);
+      create table whatsapp_ai_agents (id uuid primary key default gen_random_uuid(), user_id uuid, name text, knowledge text not null default '', quando_redirecionar text not null default '', assuntos jsonb not null default '[]');`);
     const sql = readFileSync(`${import.meta.dir}/../../docs/migrations/20261225_plano_voz.sql`, "utf8");
     await db.exec(sql); await db.exec(sql);
     const sqlIa = readFileSync(`${import.meta.dir}/../../docs/migrations/20261227_ligacao_ia.sql`, "utf8");
     await db.exec(sqlIa); await db.exec(sqlIa);
     const sqlCampanhas = readFileSync(`${import.meta.dir}/../../docs/migrations/20261227_campanhas_ia.sql`, "utf8");
     await db.exec(sqlCampanhas); await db.exec(sqlCampanhas);
+    const sqlAgente = readFileSync(`${import.meta.dir}/../../docs/migrations/20261228_voz_do_agente.sql`, "utf8");
+    await db.exec(sqlAgente); await db.exec(sqlAgente);
     globalThis.fetch = async (url, o) => {
       if (String(url).startsWith("https://api.telnyx.com/")) return operadora(String(url).slice(25), o);
       const corpo = JSON.parse(o.body), metodo = String(url).split("/").pop();
@@ -275,14 +278,14 @@ describe.skipIf(!pg)("banco", () => {
   });
   const recepcionista = (voz, usarIa = true, u = A, tel = "+551130000001") => db.query("insert into atendentes_ia values ($1, 'ST_A', $2, $3, $4)", [u, tel, usarIa, voz]);
   const precoRecebida = async (sala = "r1") => { await aviso("participant_joined", sala, telefone({ entrada: true, status: "active" })); return (await chamadas()).find((c) => c.sala === sala)?.preco; };
-  test("recebida com IA: o preço é o do grupo da voz, antes e depois das 20 horas", async () => {
+  test("recebida com IA: o preço é o da voz, antes e depois das 20 horas", async () => {
     await recarregar(100);
-    for (const [i, [voz, preco]] of [["xai/tts-1:ara", 0.3], ["inworld/inworld-tts-2:Heitor", 0.35], ["rime/coda:rio", 0.45], ["te", 0.45], [null, 0.45]].entries()) {
+    for (const [i, [voz, preco]] of [["google/gemini-live-1:Kore", 0.3], ["rime/coda:rio", 0.3], [null, 0.3]].entries()) {
       await db.exec("truncate atendentes_ia"); await recepcionista(voz);
       expect(await precoRecebida(`v${i}`)).toBe(preco);
     }
     await db.query("insert into voz_chamadas (user_id, sala, direcao, preco_minuto, status, atendida_em, encerrada_em, segundos) values ($1, 'antiga', 'saida', 0, 'encerrada', now(), now(), 72000)", [A]);
-    expect(await precoRecebida("depois")).toBe(0.45);
+    expect(await precoRecebida("depois")).toBe(0.3);
   });
   test("recebida com IA em linha própria paga o preço da voz; sem IA, não paga dentro das horas", async () => {
     await recarregar(20); await db.exec("delete from voz_numeros"); await recepcionista("xai/tts-1:ara");
@@ -299,7 +302,7 @@ describe.skipIf(!pg)("banco", () => {
     expect((await chamadas()).find((c) => c.sala === "s1").preco).toBe(0.2);
   });
   test("recebida com IA cai quando o saldo não cobre o primeiro minuto da voz", async () => {
-    await recarregar(20); await db.exec("update voz_carteiras set saldo = 400000"); await recepcionista("rime/coda:rio");
+    await recarregar(20); await db.exec("update voz_carteiras set saldo = 250000"); await recepcionista("rime/coda:rio");
     await aviso("participant_joined", "r1", telefone({ entrada: true, status: "active" }));
     expect(removidas).toEqual(["r1"]);
   });
@@ -340,7 +343,7 @@ describe.skipIf(!pg)("banco", () => {
     expect([discadas[0].sip_trunk_id, discadas[0].sip_call_to, discadas[0].room_name]).toEqual(["ST_A", "+5511999998888", criadas[0].name]);
     expect(criadas[0].name).toMatch(/^ligacao-ia-/);
     const linha = (await db.query("select origem, objetivo, preco_minuto::float / 1000000 p from voz_chamadas")).rows;
-    expect(linha).toEqual([{ origem: "ia", objetivo: "Confirmar com Ana.", p: 0.55 }]);
+    expect(linha).toEqual([{ origem: "ia", objetivo: "Confirmar com Ana.", p: 0.4 }]);
     // O aviso do LiveKit encontra o mesmo registro, sem abrir outro.
     await aviso("participant_joined", criadas[0].name, telefone({ identity: discadas[0].participant_identity }));
     expect((await chamadas()).length).toBe(1);
@@ -452,6 +455,26 @@ describe.skipIf(!pg)("banco", () => {
     await voz.acompanharLigacoes(1);
     expect((await chamadas())[0].status).toBe("aberta");
   });
+  const AG = "cccccccc-0000-4000-8000-000000000003", KORE = { voz_id: "google/gemini-live-1:Kore", velocidade: "devagar", jeito: "formal" };
+  const agente = () => import("./agente-ligacao.server");
+  const criarAgente = () => db.exec(`truncate whatsapp_ai_agents; insert into whatsapp_ai_agents (id, user_id, name, knowledge) values ('${AG}', '${A}', 'Luna', 'Somos a Clínica Sorriso.')`);
+  test("agente: a voz fica salva nele e vai com o prompt; outra conta não lê nem muda", async () => {
+    await criarAgente(); const { agenteDaLigacao, salvarVozDoAgente } = await agente();
+    expect((await agenteDaLigacao(A, AG)).voz.velocidade).toBe("normal"); // ainda sem voz escolhida
+    await salvarVozDoAgente(A, AG, KORE); await salvarVozDoAgente(B, AG, { ...KORE, jeito: "animado" });
+    expect(await agenteDaLigacao(A, AG)).toEqual({ prompt: "Somos a Clínica Sorriso.", voz: KORE });
+    await expect(agenteDaLigacao(B, AG)).rejects.toThrow("não encontrado");
+    expect(await agenteDaLigacao(A, undefined)).toBeNull();
+  });
+  test("agente: sem a coluna no banco, só reclama de quem mudou a voz, e a ligação continua", async () => {
+    await criarAgente(); const { agenteDaLigacao, salvarVozDoAgente } = await agente(); const { VOZ_DO_AGENTE } = await import("./ligacao-ia");
+    await db.exec("alter table whatsapp_ai_agents rename column voz to voz_x");
+    try {
+      await salvarVozDoAgente(A, AG, VOZ_DO_AGENTE);
+      await expect(salvarVozDoAgente(A, AG, KORE)).rejects.toThrow("20261228_voz_do_agente.sql");
+      expect((await agenteDaLigacao(A, AG)).voz).toEqual(VOZ_DO_AGENTE);
+    } finally { await db.exec("alter table whatsapp_ai_agents rename column voz_x to voz"); }
+  });
   test("campanha: confere simultâneas, lista, saldo e plano", async () => {
     const c = (o = {}, u = A) => voz.autorizarCampanha(u, { linhaId: u === A ? LA : LB, telefones: ["+5511999998888"], simultaneas: 2, ...o });
     expect(await c()).toContain("Saldo"); await recarregar(20);
@@ -462,7 +485,7 @@ describe.skipIf(!pg)("banco", () => {
     await aviso("participant_joined", "camp", telefone({ numero: "+14155550100" }));
     expect(removidas).toEqual(["camp"]);
   });
-  const PROPOSITO = { objetivo: "Confirmar com [nome] [dia].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "rime/coda:rio", velocidade: "normal", jeito: "formal", transferencia: "" };
+  const PROPOSITO = { objetivo: "Confirmar com [nome] [dia].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "google/gemini-live-1:Kore", velocidade: "normal", jeito: "formal", transferencia: "" };
   const TARDE = new Date("2026-12-28T15:00:00Z"); // segunda-feira, meio-dia em Brasília
   const contato = (n, o = {}) => ({ nome: `P${n}`, telefone: `+551199999000${n}`, campos: { dia: `dia ${n}` }, ...o });
   const camp = () => import("./campanha-ia.server");
@@ -488,7 +511,7 @@ describe.skipIf(!pg)("banco", () => {
     expect((await contatosCamp()).sort()).toEqual(["P1 concluido 1", "P2 concluido 1", "P3 concluido 1"].map((x) => x === `${JSON.parse(criadas.find((c) => c.name === discadas[1].room_name).metadata).nome} concluido 1` ? x.replace("concluido", "nao_ligar") : x));
     expect((await situacaoCamp()).status).toBe("concluida");
     const [l] = await (await camp()).listarCampanhasIa(A);
-    expect([l.total, l.na_fila, l.cumpridos, l.custo / REAL]).toEqual([3, 0, 1, 1.65]);
+    expect([l.total, l.na_fila, l.cumpridos, l.custo / REAL]).toEqual([3, 0, 1, 1.2]);
     expect(await (await camp()).listarCampanhasIa(B)).toEqual([]);
     expect(await (await camp()).listarContatosIa(B, l.id)).toEqual([]);
     expect((await (await camp()).listarContatosIa(A, l.id)).map((c) => c.resumo)).toEqual(["Resumo.", "Resumo.", "Resumo."]);
@@ -496,6 +519,51 @@ describe.skipIf(!pg)("banco", () => {
   test("campanha: finalização e redirecionamento chegam à IA, com o texto de cada contato", async () => {
     await recarregar(20); await criarCamp({ contatos: [contato(1)], proposito: { ...PROPOSITO, despedida: "Até [dia], [nome]!", quando_transferir: "[nome] quiser um atendente", transferencia: "+5511988887777" } }); await rodar();
     expect(JSON.parse(criadas[0].metadata)).toMatchObject({ despedida: "Até dia 1, P1!", quando_transferir: "P1 quiser um atendente", numero_transferencia_padrao: "+5511988887777" });
+  });
+  const N1 = "+5511988887771", N2 = "+5511988887772";
+  /** O atendente humano entrando (ou saindo) da sala da ligação i. */
+  const humano = (i, numero, evento = "participant_joined", o = {}) => aviso(evento, discadas[i].room_name, telefone({ identity: `atendente-${numero.slice(1)}`, numero, ...o }));
+  const comNumeros = (transferencias, enquanto_atende) => ({ proposito: { ...PROPOSITO, transferencias, enquanto_atende } });
+  test("redirecionamento: a sala leva os números na ordem e o tronco; o primeiro serve ao atendente antigo", async () => {
+    await recarregar(20); await criarCamp({ contatos: [contato(1)], ...comNumeros([N1, N2], "proximo") }); await rodar();
+    expect(JSON.parse(criadas[0].metadata)).toMatchObject({ redirecionamentos: [N1, N2], tronco: "ST_A", numero_transferencia_padrao: N1 });
+  });
+  test("redirecionamento: um número só segura a lista até a conversa acabar, e entra no custo da campanha", async () => {
+    await recarregar(20); const { id } = await criarCamp({ simultaneas: 1, ...comNumeros([N1], "proximo") }); await rodar();
+    await humano(0, N1); await rodar(); await rodar();
+    expect(discadas.length).toBe(1);
+    expect((await (await camp()).listarCampanhasIa(A))[0].atendendo).toBe(1);
+    await humano(0, N1, "participant_left", { atendida: Date.now() - 70_000 });
+    await terminar(0, { resultado: "cumprido" }); await rodar();
+    expect(discadas.length).toBe(2);
+    const linhas = (await db.query("select origem, resultado, campanha_id, custo::float / 1000000 c from voz_chamadas where status = 'encerrada' order by origem")).rows;
+    expect(linhas).toEqual([{ origem: "ia", resultado: "cumprido", campanha_id: id, c: 0.4 }, { origem: "redirecionamento", resultado: null, campanha_id: id, c: 0.4 }]);
+    expect((await (await camp()).listarCampanhasIa(A))[0]).toMatchObject({ atendendo: 0, cumpridos: 1, custo: 800_000 });
+  });
+  test("redirecionamento: próximo número livre continua a lista; com todos ocupados, espera", async () => {
+    await recarregar(20); await criarCamp({ simultaneas: 1, ...comNumeros([N1, N2], "proximo") }); await rodar();
+    await humano(0, N1); await rodar();
+    expect(discadas.length).toBe(2); // quem já foi redirecionado não ocupa a vaga
+    await rodar(); expect(discadas.length).toBe(2);
+    await humano(1, N2); await rodar();
+    expect(discadas.length).toBe(2);
+  });
+  test("redirecionamento: pausar segura a lista mesmo com outro número livre", async () => {
+    await recarregar(20); await criarCamp({ simultaneas: 1, ...comNumeros([N1, N2], "pausar") }); await rodar();
+    await humano(0, N1); await rodar();
+    expect(discadas.length).toBe(1);
+  });
+  test("redirecionamento: não passa de duas ligações da conta nem abre sala à toa", async () => {
+    await recarregar(20); await criarCamp({ ...comNumeros([N1, N2], "proximo") }); await rodar();
+    await humano(0, N1); await rodar();
+    expect([discadas.length, criadas.length]).toEqual([2, 2]);
+  });
+  test("redirecionamento: ninguém atendeu não cobra e libera a lista; sem saldo, cai só o atendente", async () => {
+    await recarregar(20); await criarCamp({ simultaneas: 1, ...comNumeros([N1], "pausar") }); await rodar();
+    await humano(0, N1); await humano(0, N1, "participant_left");
+    expect((await chamadas()).find((c) => c.identidade.startsWith("atendente-"))).toMatchObject({ status: "nao_atendida", custo: 0 });
+    await db.exec("update voz_carteiras set saldo = reservado"); await humano(0, N2);
+    expect([removidas, desligadas]).toEqual([[], [[discadas[0].room_name, `atendente-${N2.slice(1)}`]]]);
   });
   test("campanha: das 21h às 8h não disca; pausada também não", async () => {
     await recarregar(20); const { id } = await criarCamp();

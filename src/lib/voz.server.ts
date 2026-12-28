@@ -1,8 +1,8 @@
 // Plano de voz: quem pode ligar, quanto custa e quando a ligação precisa cair.
 // Enquanto VOZ_ATIVA não for "1" no servidor, nada aqui interfere nas ligações.
 import { statusLibera } from "./acesso";
-import { deleteLivekitRoom, getLivekitEnv, lerTelefone, listarTelefonesDaSala, listLivekitRoomNames, type LivekitEnv, type LivekitTelefone } from "./livekit.server";
-import { lerResultadoIa } from "./ligacao-ia";
+import { deleteLivekitRoom, getLivekitEnv, lerTelefone, listarTelefonesDaSala, listLivekitRoomNames, removeLivekitParticipant, type LivekitEnv, type LivekitTelefone } from "./livekit.server";
+import { lerResultadoIa, PREFIXO_ATENDENTE } from "./ligacao-ia";
 import { PLANO_VOZ } from "./planos";
 import { classificarNumero, LIMITE_SIMULTANEAS, precoMinuto, REAL, type TipoTarifa } from "./voz-tarifas";
 import { precoDaVoz } from "./vozes-atendente";
@@ -149,8 +149,13 @@ export const encerrarChamada = (id: string, fim = new Date()) => chamarBanco<num
 type Chamada = { id: string; sala: string; identidade: string; criada_em: string; visto_em: string; atendida_em: string | null };
 const COLUNAS = "id, sala, identidade, criada_em, visto_em, atendida_em";
 
-async function derrubar(env: LivekitEnv, sala: string, id?: string) {
-  await deleteLivekitRoom(env, sala);
+/** O atendente humano que entrou numa ligação da IA. */
+const ehRedirecionamento = (sala: string, identidade: string) => sala.startsWith("ligacao-ia-") && identidade.startsWith(PREFIXO_ATENDENTE);
+
+/** Encerra a ligação que a conta não pode pagar. No redirecionamento, cai só o telefone do atendente. */
+async function derrubar(env: LivekitEnv, sala: string, identidade: string, id?: string) {
+  if (ehRedirecionamento(sala, identidade)) await removeLivekitParticipant(env, sala, identidade);
+  else await deleteLivekitRoom(env, sala);
   if (id) await encerrarChamada(id);
 }
 
@@ -164,6 +169,16 @@ async function marcarAtendimento(id: string, t: LivekitTelefone) {
 async function gravarAtendimento(id: string, em: Date) {
   const { error } = await (await bancoVoz()).from("voz_chamadas").update({ atendida_em: em.toISOString() }).eq("id", id).eq("status", "aberta").is("atendida_em", null);
   if (error) throw new Error(`voz atendimento: ${error.message}`);
+}
+
+/** A conversa com o atendente entra no custo da campanha que originou a ligação. */
+async function copiarCampanha(sala: string, identidade: string) {
+  const banco = await bancoVoz();
+  const { data, error } = await banco.from("voz_chamadas").select("campanha_id").eq("sala", sala).eq("origem", "ia").limit(1).maybeSingle();
+  // Sem a tabela de campanhas ou sem campanha, a ligação segue igual.
+  if (error || !data?.campanha_id) return;
+  const { error: falha } = await banco.from("voz_chamadas").update({ campanha_id: data.campanha_id }).eq("sala", sala).eq("identidade", identidade);
+  if (falha) console.error("voz campanha do atendente", falha.message);
 }
 
 /** Associa o telefone da sala à conta. Derruba a ligação quando a conta não pode pagar por ela. */
@@ -181,15 +196,17 @@ async function registrarTelefone(env: LivekitEnv, sala: string, t: LivekitTelefo
   };
   const existente = await ler();
   if (existente) return existente.status === "aberta" ? existente : null;
+  const redirecionada = ehRedirecionamento(sala, t.identity);
   const regra = await avaliar(linha.user_id, linha.telefone, entrada ? "receber" : classificarNumero(numero));
   const r = regra.ok
-    ? await chamarBanco<Abertura>("voz_iniciar", { p_user: linha.user_id, p_sala: sala, p_identidade: t.identity, p_direcao: entrada ? "entrada" : "saida", p_numero: numero, p_origem: entrada ? "recepcao" : "ia", p_preco: regra.preco })
+    ? await chamarBanco<Abertura>("voz_iniciar", { p_user: linha.user_id, p_sala: sala, p_identidade: t.identity, p_direcao: entrada ? "entrada" : "saida", p_numero: numero, p_origem: entrada ? "recepcao" : redirecionada ? "redirecionamento" : "ia", p_preco: regra.preco })
     : regra;
   if (!r.ok) {
     console.warn("voz: ligação recusada", r.motivo);
-    await derrubar(env, sala);
+    await derrubar(env, sala, t.identity);
     return null;
   }
+  if (redirecionada) await copiarCampanha(sala, t.identity);
   return ler();
 }
 
@@ -205,7 +222,7 @@ async function conferirSala(env: LivekitEnv, sala: string, abertas: Chamada[]) {
     await marcarAtendimento(c.id, t);
     const inicio = c.atendida_em ? new Date(c.atendida_em).getTime() : Number(t.atributos["lk.sip.answerTime"] ?? 0) || Date.now();
     const coberta = await chamarBanco<boolean>("voz_reservar", { p_id: c.id, p_segundos: Math.max(0, (Date.now() - inicio) / 1000) + FOLGA });
-    if (!coberta) await derrubar(env, sala, c.id);
+    if (!coberta) await derrubar(env, sala, t.identity, c.id);
   }
   const aqui = new Set(presentes.map((t) => t.identity));
   for (const c of abertas) {

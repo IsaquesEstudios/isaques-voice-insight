@@ -1,4 +1,5 @@
 import { normalizarTemperatura, promptUnificado, TEMPERATURA_PADRAO } from "@/lib/assistente-config";
+import { normalizarVoz, VOZ_DO_AGENTE } from "@/lib/ligacao-ia";
 import { normalizarReuniao, REUNIAO_PADRAO } from "@/lib/agenda-ia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -57,6 +58,7 @@ const emptyForm: FormState = {
   reunioes: REUNIAO_PADRAO,
   temperatura: TEMPERATURA_PADRAO,
   mensagemFinalizacao: "",
+  voz: VOZ_DO_AGENTE,
 };
 
 function agentToForm(agent: Agent): FormState {
@@ -86,6 +88,7 @@ function agentToForm(agent: Agent): FormState {
     reunioes: normalizarReuniao((agent as { reunioes?: unknown }).reunioes),
     temperatura: normalizarTemperatura((agent as { temperatura?: unknown }).temperatura),
     mensagemFinalizacao: (agent as { mensagem_finalizacao?: string | null }).mensagem_finalizacao ?? "",
+    voz: normalizarVoz((agent as { voz?: unknown }).voz),
   };
 }
 
@@ -120,6 +123,7 @@ function useSalvarAssistente(aoSalvar: () => void) {
           assuntos: [],
           temperatura: value.temperatura,
           mensagem_finalizacao: value.mensagemFinalizacao.trim(),
+          voz: value.voz,
         };
         queryClient.setQueryData<Agent[]>(["whatsapp-ai-agents"], (lista) =>
           lista?.map((agente) => (agente.id === value.id ? ({ ...agente, ...salvo } as Agent) : agente)),

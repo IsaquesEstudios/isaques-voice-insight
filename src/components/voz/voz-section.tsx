@@ -19,7 +19,7 @@ import { translateError } from "@/lib/error-messages";
 import { PLANO_VOZ, RECURSOS_VOZ, valorPlano } from "@/lib/planos";
 import { getStripe, getStripeEnvironment } from "@/lib/stripe";
 import { HORAS_INCLUSAS, horasTexto, moedaVoz, REAL, RECARGA_MAXIMA, RECARGA_MINIMA, SALDO_BAIXO, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
-import { GRUPOS_VOZ } from "@/lib/vozes-atendente";
+import { PRECO_VOZ } from "@/lib/vozes-atendente";
 import { consultarPlanoVoz, contratarPlanoVoz, criarRecargaPix, definirLimiteDiario, situacaoVoz, type NumeroVoz, type SituacaoVoz } from "@/lib/voz.functions";
 
 
@@ -193,13 +193,11 @@ function PainelVoz({ s }: { s: Extract<SituacaoVoz, { ativa: true }> }) {
               {([["celular", "Para celular"], ["fixo", "Para fixo"], ["receber", "Recebida"]] as const).map(([t, nome]) => (
                 <tr key={t} className="border-b border-border"><td className="py-2">{nome}</td><td className="py-2">{moedaVoz(TARIFAS[t][0])}</td><td className="py-2">{moedaVoz(TARIFAS[t][1])}</td></tr>
               ))}
-              {Object.values(GRUPOS_VOZ).map((g) => (
-                <tr key={g.nome} className="border-b border-border"><td className="py-2">Recebida pela Recepcionista IA, vozes {g.nome.toLowerCase()}</td><td className="py-2">{moedaVoz(g.preco)}</td><td className="py-2">{moedaVoz(g.preco)}</td></tr>
-              ))}
+              <tr className="border-b border-border"><td className="py-2">Recebida pela Recepcionista IA</td><td className="py-2">{moedaVoz(PRECO_VOZ)}</td><td className="py-2">{moedaVoz(PRECO_VOZ)}</td></tr>
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-muted-foreground">Cobrado por minuto iniciado, só quando a ligação é atendida. Ligações para outros países são bloqueadas. Se você usa uma linha própria, os minutos dela são cobrados pela sua operadora e, depois das {HORAS_INCLUSAS}h, o uso do sistema custa {moedaVoz(TARIFA_LINHA_PROPRIA[1])} por minuto. Ligações atendidas pela Recepcionista IA pagam o preço da voz também na linha própria.</p>
+        <p className="text-xs text-muted-foreground">Cobrado por minuto iniciado, só quando a ligação é atendida. Ligações para outros países são bloqueadas. Se você usa uma linha própria, os minutos dela são cobrados pela sua operadora e, depois das {HORAS_INCLUSAS}h, o uso do sistema custa {moedaVoz(TARIFA_LINHA_PROPRIA[1])} por minuto. Ligações atendidas pela Recepcionista IA pagam esse preço também na linha própria.</p>
       </section>
 
       <LimiteDiario key={s.limiteDiario} atual={s.limiteDiario} />

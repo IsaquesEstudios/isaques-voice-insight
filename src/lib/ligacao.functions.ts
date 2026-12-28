@@ -293,40 +293,11 @@ export const deletarLinhaSip = createServerFn({ method: "POST" })
     };
   });
 
-/** Dados do assistente virtual escolhido, lidos do dono da conta e repassados ao servidor de ligação. */
-async function assistenteDaLigacao(userId: string, id: string | undefined) {
-  if (!id) return null;
-  const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-  const { promptUnificado } = await import("./assistente-config");
-  let { data, error } = await chatDb
-    .from("whatsapp_ai_agents")
-    .select("id, name, mission, tone, language, restrictions, knowledge, quando_redirecionar, assuntos")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) {
-    ({ data, error } = await chatDb
-      .from("whatsapp_ai_agents")
-      .select("id, name, mission, tone, language, restrictions, knowledge")
-      .eq("id", id)
-      .eq("user_id", userId)
-      .maybeSingle() as never);
-  }
-  const a = data as Record<string, unknown> | null;
-  if (error || !a) throw new Error("Assistente virtual não encontrado.");
-  const texto = (v: unknown) => (typeof v === "string" ? v : "");
-  return {
-    id: String(a["id"]),
-    nome: texto(a["name"]),
-    missao: texto(a["mission"]),
-    tom: texto(a["tone"]),
-    idioma: texto(a["language"]),
-    restricoes: texto(a["restrictions"]),
-    prompt: promptUnificado(a as never).slice(0, 60_000),
-  };
+/** A voz é sempre a que está salva no agente, não a que o navegador enviou. */
+async function comAgente<T extends { id_assistente?: string | undefined }>(userId: string, d: T) {
+  const agente = await (await import("./agente-ligacao.server")).agenteDaLigacao(userId, d.id_assistente);
+  return { dados: agente ? { ...d, ...agente.voz } : d, prompt: agente?.prompt };
 }
-
-const idAssistente = z.string().uuid("Assistente inválido").optional();
 
 /** A IA liga para uma pessoa com o propósito definido na tela. */
 export const fazerLigacao = createServerFn({ method: "POST" })
@@ -334,9 +305,9 @@ export const fazerLigacao = createServerFn({ method: "POST" })
   .inputValidator((input) => ligacaoIaSchema.parse(input))
   .handler(async ({ data, context }) => {
     try {
-      const assistente = await assistenteDaLigacao(context.userId, data.id_assistente);
+      const { dados, prompt } = await comAgente(context.userId, data);
       const { ligarComIa } = await import("./ligacao-ia.server");
-      return await ligarComIa(context.userId, data, assistente?.prompt);
+      return await ligarComIa(context.userId, dados, prompt);
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
@@ -462,9 +433,9 @@ export const criarCampanha = createServerFn({ method: "POST" })
   .inputValidator((input) => campanhaIaSchema.parse(input))
   .handler(async ({ data, context }) => {
     try {
-      const assistente = await assistenteDaLigacao(context.userId, data.proposito.id_assistente);
+      const { dados: proposito, prompt } = await comAgente(context.userId, data.proposito);
       const { criarCampanhaIa } = await import("./campanha-ia.server");
-      return await criarCampanhaIa(context.userId, data, assistente?.prompt);
+      return await criarCampanhaIa(context.userId, { ...data, proposito }, prompt);
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
@@ -489,9 +460,9 @@ export const editarCampanha = createServerFn({ method: "POST" })
   .inputValidator((input) => editarCampanhaIaSchema.parse(input))
   .handler(async ({ data, context }) => {
     try {
-      const assistente = await assistenteDaLigacao(context.userId, data.proposito.id_assistente);
+      const { dados: proposito, prompt } = await comAgente(context.userId, data.proposito);
       const { editarCampanhaIa } = await import("./campanha-ia.server");
-      return await editarCampanhaIa(context.userId, data, assistente?.prompt);
+      return await editarCampanhaIa(context.userId, { ...data, proposito }, prompt);
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }

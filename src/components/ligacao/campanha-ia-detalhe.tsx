@@ -37,6 +37,7 @@ const FILTROS = {
 /** Por que a campanha ainda não está ligando; vazio quando está. */
 export function esperaDaCampanha(c: CampanhaResumo) {
   if (c.inicio) return `Começa ${dataEHora(c.inicio)}.`;
+  if (c.atendendo && c.na_fila) return `${c.atendendo === 1 ? "Uma conversa está" : `${c.atendendo} conversas estão`} com atendente agora. Se a lista estiver parada, ela continua sozinha quando a conversa acabar.`;
   const quando = c.status === "ativa" && c.na_fila ? proximoInicio(c, new Date()) : "";
   return quando ? `Fora do horário de ligar. Continua ${quando}.` : "";
 }

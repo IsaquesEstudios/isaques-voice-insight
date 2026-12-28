@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/ligacao-historico")({
 });
 
 const SITUACAO = { aberta: "Em andamento", encerrada: "Atendida", nao_atendida: "Não atendida" } as const;
-const QUEM: Record<string, string> = { pc: "Pelo computador", ia: "Assistente de IA", recepcao: "Recebida" };
+const QUEM: Record<string, string> = { pc: "Pelo computador", ia: "Assistente de IA", recepcao: "Recebida", redirecionamento: "Redirecionada para atendente" };
 const FILTROS = [["", "Todas"], ["saida", "Feitas"], ["entrada", "Recebidas"]] as const;
 const duracao = (s: number) => `${Math.floor(s / 60)}min${String(s % 60).padStart(2, "0")}`;
 

@@ -14,6 +14,8 @@ import { Switch } from "@/components/ui/switch";
 import type { ReuniaoConfig } from "@/lib/agenda-ia";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge as CaptureBadge, Button as PromptButton, Card as PromptCard, Input as PromptInput, Switch as NotificationSwitch, Textarea as PromptTextarea } from "@/design-system/the-cozy-codex-533835";
+import { EscolhaVoz } from "@/components/voz/escolha-voz";
+import type { VozDoAgente } from "@/lib/ligacao-ia";
 import { camposCapturaParaSalvar } from "./captura-config";
 import { assistirPromptAgente } from "@/lib/whatsapp-ai.functions";
 import { statusModeloNotificacao } from "@/lib/whatsapp-modelo-notificacao.functions";
@@ -42,9 +44,10 @@ export type FormState = {
   reunioes: ReuniaoConfig;
   temperatura: number;
   mensagemFinalizacao: string;
+  voz: VozDoAgente;
 };
 
-const ETAPAS = ["Identidade", "Opções", "Inteligência"];
+const ETAPAS = ["Identidade", "Opções", "Inteligência", "Voz"];
 const AREAS_PADRAO = ["Suporte", "Vendas", "Educação"];
 
 export function downloadTexto(conteudo: string, nome: string, tipo = "text/plain;charset=utf-8") {
@@ -383,6 +386,13 @@ export function AgentWizardDialog({
                     <PromptInput id="ag-temperatura" type="number" min={0} max={1} step={0.1} value={form.temperatura} aria-describedby="ag-temperatura-ajuda" onChange={(event) => { const valor = event.target.valueAsNumber; if (Number.isFinite(valor)) setForm({ ...form, temperatura: Math.min(1, Math.max(0, valor)) }); }} />
                     <p id="ag-temperatura-ajuda" style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}>De 0 a 1: valores baixos deixam as respostas mais previsíveis e padronizadas; valores altos aumentam a variação e a criatividade. Não mede humanidade nem garante precisão ou cumprimento do prompt. Padrão: 0,7. A reserva ChatGPT respeita o ajuste quando o modelo oferece suporte.</p>
                   </div>
+                </>
+              ) : null}
+
+              {etapa === 3 ? (
+                <>
+                  <p className="text-sm text-muted-foreground">Usada quando este agente fala por telefone, em Ligação e em Campanhas.</p>
+                  <EscolhaVoz valor={form.voz} nome={form.name.trim()} onChange={(voz_id) => setForm({ ...form, voz: { ...form.voz, voz_id } })} onAjuste={(m) => setForm({ ...form, voz: { ...form.voz, ...m } })} />
                 </>
               ) : null}
             </div>

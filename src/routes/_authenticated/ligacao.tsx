@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { AndamentoIa } from "@/components/ligacao/andamento-ia";
 import { ChamadaPc } from "@/components/ligacao/chamada-pc";
-import { FORM_LIGACAO_IA, LigacaoIaForm, pendenciaIa } from "@/components/ligacao/ligacao-ia-form";
+import { FORM_LIGACAO_IA, LigacaoIaForm, numerosEscritos, pendenciaIa } from "@/components/ligacao/ligacao-ia-form";
 import { LINHAS_KEY, normalizePhone } from "@/components/ligacao/linhas-sip-card";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { translateError } from "@/lib/error-messages";
 import { encerrarLigacaoPc, fazerLigacao, iniciarLigacaoPc, listarLinhasSip } from "@/lib/ligacao.functions";
-import { adicionalVoz } from "@/lib/ligacao-ia";
+import { adicionalVoz, VOZ_DO_AGENTE } from "@/lib/ligacao-ia";
 import { classificarNumero, HORAS_INCLUSAS, moedaVoz, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
 import { cn } from "@/lib/utils";
 
@@ -75,7 +75,9 @@ function LigacaoPage() {
     mutationFn: () =>
       fazerLigacao({
         data: {
+          ...VOZ_DO_AGENTE, // Com agente escolhido, o servidor usa a voz dele.
           ...ia,
+          transferencias: numerosEscritos(ia.transferencias),
           telefone_destino: numero,
           id_configuracao_sip: linhaId,
           id_assistente: ia.id_assistente || undefined,
@@ -83,7 +85,7 @@ function LigacaoPage() {
       }),
     onSuccess: (r) => {
       if (!r.ok) return void toast.error(r.erro);
-      const para = ia.nome.trim() || numero;
+      const para = numero;
       if (r.id) { setAviso(null); setEmAndamento({ id: r.id, para }); }
       else setAviso(`Ligando para ${para}. A assistente virtual conduz a conversa.`);
     },
@@ -103,9 +105,9 @@ function LigacaoPage() {
 
   const falta = !destinoValido ? "Digite o número de destino." : !linhaId ? "Escolha o número de origem." : pendenciaIa(ia);
   const tarifa = tipo ? (linhas.find((l) => l.id === linhaId)?.do_painel ? TARIFAS[tipo] : TARIFA_LINHA_PROPRIA) : null;
-  const adicional = adicionalVoz(ia.voz_id);
+  const adicional = adicionalVoz(VOZ_DO_AGENTE.voz_id);
   const precoIa = tarifa
-    ? `${moedaVoz(tarifa[0] + adicional)} por minuto iniciado, só se atenderem: ${moedaVoz(tarifa[0])} da ligação e ${moedaVoz(adicional)} da voz. Depois de ${HORAS_INCLUSAS}h no mês, ${moedaVoz(tarifa[1] + adicional)}.`
+    ? `${moedaVoz(tarifa[0] + adicional)} por minuto iniciado, só se atenderem: ${moedaVoz(tarifa[0])} da ligação e ${moedaVoz(adicional)} da voz. Depois de ${HORAS_INCLUSAS}h no mês, ${moedaVoz(tarifa[1] + adicional)}.${numerosEscritos(ia.transferencias).length ? " Se redirecionar, a chamada para o seu número também é cobrada." : ""}`
     : "Só é possível ligar para telefones fixos e celulares do Brasil.";
 
   return (
@@ -203,16 +205,10 @@ function LigacaoPage() {
                     <p className="text-xs text-muted-foreground">
                       {modo === "pc"
                         ? "Você fala e ouve pelo microfone e pelo alto-falante deste computador."
-                        : "A IA liga, conversa seguindo o propósito que você definir e traz um resumo."}
+                        : "A IA liga, cumpre a missão que você definir e traz um resumo."}
                     </p>
                   </fieldset>
 
-                  {modo === "ia" ? (
-                    <div className="space-y-2">
-                      <Label htmlFor="ia-nome">Nome da pessoa (opcional)</Label>
-                      <Input id="ia-nome" maxLength={80} value={ia.nome} onChange={(e) => setIa({ ...ia, nome: e.target.value })} placeholder="Ana" />
-                    </div>
-                  ) : null}
                 </div>
 
                 {modo === "ia" ? <div className="border-t border-border pt-6 lg:col-span-2"><LigacaoIaForm valor={ia} onChange={setIa} /></div> : null}

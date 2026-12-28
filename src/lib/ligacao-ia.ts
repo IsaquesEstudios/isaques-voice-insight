@@ -1,8 +1,8 @@
 // Ligação feita pela IA: o propósito que a pessoa define, os modelos prontos e o resultado que o atendente devolve.
 import { z } from "zod";
 
-import { TARIFAS } from "./voz-tarifas";
-import { precoDaVoz, vozDaLista } from "./vozes-atendente";
+import { classificarNumero, TARIFAS } from "./voz-tarifas";
+import { precoDaVoz, VOZ_PADRAO, vozDaLista } from "./vozes-atendente";
 
 const e164 = z.string().trim().regex(/^\+[1-9]\d{7,14}$/, "Use o número com código do país e DDD, como +5511999999999.");
 
@@ -10,6 +10,36 @@ export const VELOCIDADES = { devagar: "Devagar", normal: "Normal", rapida: "Ráp
 export const JEITOS = { acolhedor: "Acolhedor", formal: "Formal", animado: "Animado", direto: "Direto" } as const;
 export type Velocidade = keyof typeof VELOCIDADES;
 export type Jeito = keyof typeof JEITOS;
+
+/** Como o agente fala. Fica salvo no agente e vale para toda ligação feita com ele. */
+export type VozDoAgente = { voz_id: string; velocidade: Velocidade; jeito: Jeito };
+export const VOZ_DO_AGENTE: VozDoAgente = { voz_id: VOZ_PADRAO, velocidade: "normal", jeito: "acolhedor" };
+export const vozDoAgenteSchema = z.object({
+  voz_id: z.string().trim().refine((v) => !!vozDaLista(v), "Escolha uma voz da lista."),
+  velocidade: z.enum(["devagar", "normal", "rapida"]),
+  jeito: z.enum(["acolhedor", "formal", "animado", "direto"]),
+});
+/** Lê o que está salvo; cada parte que falta ou não existe mais vira a padrão. */
+export function normalizarVoz(valor: unknown): VozDoAgente {
+  const v = (valor && typeof valor === "object" ? valor : {}) as Record<string, unknown>;
+  const { voz_id, velocidade, jeito } = vozDoAgenteSchema.shape;
+  return {
+    voz_id: voz_id.safeParse(v["voz_id"]).data ?? VOZ_DO_AGENTE.voz_id,
+    velocidade: velocidade.safeParse(v["velocidade"]).data ?? VOZ_DO_AGENTE.velocidade,
+    jeito: jeito.safeParse(v["jeito"]).data ?? VOZ_DO_AGENTE.jeito,
+  };
+}
+
+/** Letras do prompt do agente que vão para a ligação: a sala leva tudo, e o LiveKit aceita até 64 KB. */
+export const LIMITE_CONHECIMENTO = 20_000;
+export const LIMITE_REDIRECIONAMENTOS = 5;
+/** Com alguém em conversa redirecionada: a lista espera, ou segue com o próximo número livre. */
+export const ENQUANTO_ATENDE = { pausar: "Pausar a lista", proximo: "Usar o próximo número livre" } as const;
+/** O telefone do atendente na sala: é por este começo que a cobrança e a campanha o reconhecem. */
+export const PREFIXO_ATENDENTE = "atendente-";
+/** Quem recebe a ligação, na ordem. Campanhas antigas têm um número só, em `transferencia`. */
+export const numerosDeRedirecionamento = (d: { transferencias?: string[]; transferencia?: string }) =>
+  [...new Set(d.transferencias?.length ? d.transferencias : d.transferencia ? [d.transferencia] : [])];
 
 export const ligacaoIaSchema = z.object({
   telefone_destino: e164,
@@ -22,7 +52,10 @@ export const ligacaoIaSchema = z.object({
   voz_id: z.string().trim().refine((v) => !!vozDaLista(v), "Escolha uma voz da lista."),
   velocidade: z.enum(["devagar", "normal", "rapida"]).default("normal"),
   jeito: z.enum(["acolhedor", "formal", "animado", "direto"]).default("acolhedor"),
+  /** Campo antigo, de um número só. */
   transferencia: z.union([e164, z.literal("")]).default(""),
+  transferencias: z.array(e164.refine((n) => !!classificarNumero(n), "Só é possível redirecionar para telefones fixos e celulares do Brasil.")).max(LIMITE_REDIRECIONAMENTOS, `Use até ${LIMITE_REDIRECIONAMENTOS} números de redirecionamento.`).default([]),
+  enquanto_atende: z.enum(["pausar", "proximo"]).default("proximo"),
   quando_transferir: z.string().trim().max(500).default(""),
   /** Dita antes de desligar; vazia, a IA se despede do jeito dela. */
   despedida: z.string().trim().max(300).default(""),
@@ -57,15 +90,3 @@ export function lerResultadoIa(dados: unknown): { resultado: ResultadoIa; resumo
     return null;
   }
 }
-
-type Modelo = { id: string; nome: string; objetivo: string; sucesso: string; contexto: string; saudacao: string };
-/** Pontos de partida. O que está entre colchetes, fora [nome], é para a pessoa completar. */
-export const MODELOS_LIGACAO: readonly Modelo[] = [
-  { id: "horario", nome: "Confirmar horário", objetivo: "Confirmar com [nome] o horário de [dia e hora].", sucesso: "A pessoa confirmou ou escolheu outro horário.", contexto: "Endereço: \nOutros horários livres: ", saudacao: "Oi, [nome]! Sou a assistente virtual da [empresa]. Posso confirmar o seu horário de [dia e hora]?" },
-  { id: "orcamento", nome: "Retomar orçamento", objetivo: "Saber se [nome] ainda tem interesse no orçamento de [serviço] e tirar dúvidas.", sucesso: "A pessoa quis seguir ou aceitou falar com um vendedor.", contexto: "O que foi orçado: \nValor e condições: ", saudacao: "Oi, [nome]! Sou a assistente virtual da [empresa]. Você pediu um orçamento de [serviço]. Posso ajudar com alguma dúvida?" },
-  { id: "pesquisa", nome: "Pesquisa de satisfação", objetivo: "Pedir a [nome] uma nota de 0 a 10 para o atendimento e o motivo da nota.", sucesso: "A pessoa deu a nota e o motivo.", contexto: "Atendimento avaliado: ", saudacao: "Oi, [nome]! Sou a assistente virtual da [empresa]. Você tem um minuto para avaliar o nosso atendimento?" },
-  { id: "cobranca", nome: "Lembrete de pagamento", objetivo: "Avisar [nome] sobre o pagamento em aberto e combinar uma data. Só fale do assunto depois de confirmar que é a pessoa certa.", sucesso: "A pessoa informou quando vai pagar ou disse que já pagou.", contexto: "Valor e vencimento: \nFormas de pagamento: ", saudacao: "Oi! Sou a assistente virtual da [empresa]. Eu falo com [nome]?" },
-];
-
-/** Partes do modelo que ainda faltam completar, como [empresa]. */
-export const faltaCompletar = (...textos: string[]) => [...new Set(textos.flatMap((t) => t.match(/\[[^\[\]\n]{1,40}\]/g) ?? []).filter((c) => c.toLowerCase() !== "[nome]"))];

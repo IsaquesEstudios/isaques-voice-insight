@@ -6,6 +6,7 @@ import { LIMITE_AGENTES } from "@/lib/planos";
 import { podeAcessar } from "@/lib/equipe";
 import { exigirPagina } from "@/lib/permissao-middleware";
 import { normalizarLinkReuniao } from "./reuniao-link";
+import { VOZ_DO_AGENTE, vozDoAgenteSchema } from "./ligacao-ia";
 import { normalizarTemperatura, promptUnificado, TEMPERATURA_PADRAO } from "./assistente-config";
 
 const agentSchema = z.object({
@@ -44,6 +45,8 @@ const agentSchema = z.object({
     intervalo: z.number().int().min(0).max(240),
     linkPadrao: z.string().trim().max(2000).refine((v) => !v || !!normalizarLinkReuniao(v), "Informe um link de reunião válido com https://.").default(""),
   }).refine((r) => !r.ativo || (r.dias.length > 0 && r.fim > r.inicio), "Para reuniões automáticas, escolha ao menos um dia e um horário final depois do inicial.").optional(),
+  /** Ausente = não alterar (ex.: edição pelo MCP). */
+  voz: vozDoAgenteSchema.optional(),
   assuntos: z.array(z.object({ nome: z.string().trim().min(1, "Informe o nome do assunto.").max(80), gatilhos: z.string().trim().max(500), instrucoes: z.string().trim().min(1, "Preencha as instruções do assunto.").max(20000) })).max(20).default([]),
 });
 
@@ -114,7 +117,8 @@ export const listWhatsappAiAgents = createServerFn({ method: "GET" })
     const mapaA = new Map(((ass.error ? [] : ass.data) as { id: string; assuntos: unknown }[]).map((r) => [r.id, r.assuntos ?? []]));
     const mapaN = new Map(((notif.error ? [] : notif.data) as { id: string }[]).map((r) => [r.id, r]));
     const mapa = new Map(((retorno.error ? [] : retorno.data) as { id: string; retorno_ausencia: boolean | null; retorno_horas: unknown }[]).map((r) => [r.id, r]));
-    return (data as { id: string }[]).map((a) => ({ ...a, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null, temperatura: mapaT.get(a.id) ?? TEMPERATURA_PADRAO, mensagem_finalizacao: mapaF.get(a.id) ?? "" })) as unknown as typeof data;
+    const vozes = await (await import("./agente-ligacao.server")).vozesDosAgentes(context.userId);
+    return (data as { id: string }[]).map((a) => ({ ...a, voz: vozes.get(a.id) ?? VOZ_DO_AGENTE, retorno_ausencia: mapa.get(a.id)?.retorno_ausencia ?? false, retorno_horas: mapa.get(a.id)?.retorno_horas ?? [], ...(mapaN.get(a.id) ?? {}), assuntos: mapaA.get(a.id) ?? [], reunioes: mapaR.get(a.id) ?? null, temperatura: mapaT.get(a.id) ?? TEMPERATURA_PADRAO, mensagem_finalizacao: mapaF.get(a.id) ?? "" })) as unknown as typeof data;
   });
 
 export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
@@ -195,11 +199,12 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
     if (colunaAusente(error)) throw new Error(AVISO_COLUNAS);
     if (tabelaAusente(error)) throw new Error(AVISO_TABELAS);
     if (error) throw new Error(`Não foi possível salvar o assistente: ${error.message}`);
-    if (data.reunioes) {
+    if (data.reunioes || data.voz) {
       const alvo = data.id
         ? data.id
         : (await chatDb.from("whatsapp_ai_agents").select("id").eq("user_id", context.userId).eq("name", data.name).order("created_at", { ascending: false }).limit(1).maybeSingle<{ id: string }>()).data?.id;
-      if (alvo) {
+      if (alvo && data.voz) await (await import("./agente-ligacao.server")).salvarVozDoAgente(context.userId, alvo, data.voz);
+      if (alvo && data.reunioes) {
         const r = await chatDb.from("whatsapp_ai_agents").update({ reunioes: data.reunioes }).eq("id", alvo).eq("user_id", context.userId);
         if (r.error && data.reunioes.ativo) throw new Error("Para usar as reuniões automáticas, rode no banco externo o SQL docs/migrations/20261206_reunioes_ia.sql.");
       }
@@ -589,4 +594,18 @@ export const dividirPromptAgente = createServerFn({ method: "POST" })
     if (!cred?.gemini_api_key_ciphertext) throw new Error("Configure a chave do Gemini em Integrações.");
     const { decryptApiKey, dividirPromptEmAssuntos } = await import("./whatsapp-ai.server");
     return dividirPromptEmAssuntos({ apiKey: await decryptApiKey(cred.gemini_api_key_ciphertext), texto: data.texto });
+  });
+
+/** Amostra da voz com os ajustes da tela, gravada com a chave do Gemini da conta. */
+export const ouvirVoz = createServerFn({ method: "POST" })
+  .middleware([exigirPagina(["/assistentes", "/atendente-ia"])])
+  .inputValidator((input: unknown) => vozDoAgenteSchema.extend({ nome: z.string().trim().max(80).default("") }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const { data: cred } = await chatDb.from("whatsapp_ai_credentials").select("gemini_api_key_ciphertext").eq("user_id", context.userId).maybeSingle<{ gemini_api_key_ciphertext: string | null }>();
+    if (!cred?.gemini_api_key_ciphertext) throw new Error("Para ouvir a voz, configure a chave do Gemini em Outros → Integrações.");
+    const { decryptApiKey } = await import("./whatsapp-ai.server");
+    const { gerarAmostra } = await import("./amostra-voz.server");
+    const { nome, ...voz } = data;
+    return { audio: await gerarAmostra(await decryptApiKey(cred.gemini_api_key_ciphertext), voz, nome) };
   });
