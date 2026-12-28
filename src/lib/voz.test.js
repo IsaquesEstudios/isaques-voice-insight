@@ -56,9 +56,9 @@ const chatDb = {
     let valor, novo, apagar = false, um = false, cols = "*", fim = ""; const onde = [], ps = [];
     const p = (v) => `$${ps.push(v)}`;
     const q = {
-      select: (c) => { cols = c; return q; }, update: (v) => { valor = v; return q; }, insert: (v) => { novo = v; return q; }, delete: () => { apagar = true; return q; }, not: (c) => { onde.push(`${c} is not null`); return q; }, limit: (n) => { fim = ` limit ${n}`; return q; }, order: () => q, maybeSingle: () => { um = true; return q; },
+      select: (c) => { cols = c; return q; }, update: (v) => { valor = v; return q; }, insert: (v) => { novo = v; return q; }, delete: () => { apagar = true; return q; }, not: (c) => { onde.push(`${c} is not null`); return q; }, limit: (n) => { fim += ` limit ${n}`; return q; }, order: (c, o) => { fim += ` order by ${c}${o?.ascending === false ? " desc" : ""}`; return q; }, maybeSingle: () => { um = true; return q; },
       eq: (c, v) => { onde.push(`${c}::text = ${p(String(v))}`); return q; }, in: (c, v) => { onde.push(`${c}::text = any(${p(v)})`); return q; },
-      like: (c, v) => { onde.push(`${c} like ${p(v)}`); return q; }, is: (c) => { onde.push(`${c} is null`); return q; },
+      like: (c, v) => { onde.push(`${c} like ${p(v)}`); return q; }, gte: (c, v) => { onde.push(`${c} >= ${p(v)}`); return q; }, range: (de, ate) => { fim += ` limit ${ate - de + 1} offset ${de}`; return q; }, is: (c) => { onde.push(`${c} is null`); return q; },
       then: (ok, ruim) => (async () => {
         try {
           if (novo) { const ks = Object.keys(novo); await db.query(`insert into public.${t} (${ks}) values (${ks.map((k) => p(novo[k]))})`, ps); return { error: null }; }
@@ -501,6 +501,36 @@ describe.skipIf(!pg)("banco", () => {
     expect(discadas).toEqual([]);
     expect((await (await camp()).mudarCampanhaIa(A, id, "ativa")).ok).toBe(true); await rodar();
     expect(discadas.length).toBe(2);
+  });
+  const editar = async (id, o = {}, u = A) => (await camp()).editarCampanhaIa(u, { id, nome: "Nova", id_configuracao_sip: LA, proposito: PROPOSITO, simultaneas: 1, dias: [0], hora_inicio: 10, hora_fim: 20, tentativas: 3, ...o });
+  test("campanha: editar muda horário e texto do que falta ligar, sem mexer na lista nem na situação", async () => {
+    await recarregar(20); const { id } = await criarCamp();
+    const DOMINGO = new Date("2026-12-27T15:00:00Z");
+    await rodar(DOMINGO); expect(discadas).toEqual([]);
+    expect(await editar(id, { proposito: { ...PROPOSITO, objetivo: "Avisar [nome]." } })).toEqual({ ok: true });
+    await rodar(DOMINGO);
+    expect([discadas.length, JSON.parse(criadas[0].metadata).objetivo, await contatosCamp()]).toEqual([1, "Avisar P1.", ["P1 chamando 1", "P2 pendente 0", "P3 pendente 0"]]);
+    const c = await (await camp()).lerCampanhaIa(A, id);
+    expect([c.nome, c.dias, c.hora_inicio, c.hora_fim, c.simultaneas, c.tentativas, c.id_configuracao_sip, c.proposito.objetivo]).toEqual(["Nova", [0], 10, 20, 1, 3, LA, "Avisar [nome]."]);
+    expect(c.contatos.map((x) => [x.nome, x.campos.dia])).toEqual([["P1", "dia 1"], ["P2", "dia 2"], ["P3", "dia 3"]]);
+    expect((await situacaoCamp()).status).toBe("ativa");
+  });
+  test("campanha: editar recusa outra conta, linha alheia, coluna que falta e campanha terminada", async () => {
+    await recarregar(20); const { id } = await criarCamp();
+    expect(await (await camp()).lerCampanhaIa(B, id)).toBeNull();
+    expect((await editar(id, {}, B)).ok).toBe(false);
+    expect((await editar(id, { id_configuracao_sip: LB })).ok).toBe(false);
+    const r = await editar(id, { proposito: { ...PROPOSITO, objetivo: "Falar de [preço]." } });
+    expect([r.ok, r.erro]).toEqual([false, expect.stringContaining("3 contato")]);
+    await db.exec("update voz_campanhas set status = 'concluida'");
+    expect((await editar(id)).erro).toContain("terminou");
+    expect((await db.query("select nome from voz_campanhas")).rows[0].nome).toBe("Teste");
+  });
+  test("campanha: baixar as tentativas encerra quem já chegou no novo limite", async () => {
+    await recarregar(20); const { id } = await criarCamp({ contatos: [contato(1), contato(2)] });
+    await db.exec("update voz_campanha_contatos set tentativas = 1 where nome = 'P1'");
+    expect((await editar(id, { tentativas: 1 })).ok).toBe(true);
+    expect(await contatosCamp()).toEqual(["P1 nao_atendeu 1", "P2 pendente 0"]);
   });
   test("campanha: quem não atende é chamado de novo 2 horas depois, até o limite", async () => {
     await recarregar(20); await criarCamp({ contatos: [contato(1)] });

@@ -13,7 +13,7 @@ export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as
 export const propositoSchema = ligacaoIaSchema.omit({ telefone_destino: true, id_configuracao_sip: true, nome: true });
 export type Proposito = z.output<typeof propositoSchema>;
 
-export const campanhaIaSchema = z.object({
+const base = z.object({
   nome: z.string().trim().min(1, "Dê um nome à campanha.").max(100),
   id_configuracao_sip: z.string().min(1, "Escolha o número de origem."),
   proposito: propositoSchema,
@@ -23,17 +23,38 @@ export const campanhaIaSchema = z.object({
   hora_fim: z.number().int().min(HORA_MINIMA + 1).max(HORA_MAXIMA),
   tentativas: z.number().int().min(1).max(3),
   contatos: z.array(z.object({ nome: z.string().max(500), telefone: z.string().max(20), campos: z.record(z.string().max(60), z.string().max(500)) })).min(1, "Importe a lista de contatos.").max(LIMITE_CONTATOS, `A lista aceita até ${LIMITE_CONTATOS} contatos.`),
-}).refine((c) => c.hora_fim > c.hora_inicio, "O horário final precisa ser depois do inicial.");
+});
+const horarioCerto = [(c: { hora_inicio: number; hora_fim: number }) => c.hora_fim > c.hora_inicio, "O horário final precisa ser depois do inicial."] as const;
+export const campanhaIaSchema = base.refine(...horarioCerto);
 export type CampanhaIa = z.output<typeof campanhaIaSchema>;
+/** Tudo menos a lista, que fica como foi importada. */
+export const editarCampanhaIaSchema = base.omit({ contatos: true }).extend({ id: z.string().uuid() }).refine(...horarioCerto);
+export type EdicaoCampanhaIa = z.output<typeof editarCampanhaIaSchema>;
+/** Uma campanha pronta para editar, só com os contatos que ainda faltam. */
+export type CampanhaParaEditar = EdicaoCampanhaIa & { contatos: LeadCsv[] };
 
 type Janela = { dias: number[]; hora_inicio: number; hora_fim: number };
 const RELOGIO = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "numeric", hourCycle: "h23" });
 const SEMANA = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DIAS_INTEIROS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+function emBrasilia(agora: Date) {
+  const p = Object.fromEntries(RELOGIO.formatToParts(agora).map((x) => [x.type, x.value]));
+  return { dia: SEMANA.indexOf(p["weekday"] ?? ""), hora: Number(p["hour"]) };
+}
 /** Dia e hora de Brasília dentro do que a pessoa escolheu. */
 export function dentroDaJanela(j: Janela, agora: Date) {
-  const p = Object.fromEntries(RELOGIO.formatToParts(agora).map((x) => [x.type, x.value]));
-  const hora = Number(p["hour"]);
-  return j.dias.includes(SEMANA.indexOf(p["weekday"] ?? "")) && hora >= j.hora_inicio && hora < j.hora_fim;
+  const { dia, hora } = emBrasilia(agora);
+  return j.dias.includes(dia) && hora >= j.hora_inicio && hora < j.hora_fim;
+}
+/** Quando a campanha começa a ligar. Vazio = já está no horário (ou nenhum dia escolhido). */
+export function proximoInicio(j: Janela, agora: Date) {
+  if (dentroDaJanela(j, agora)) return "";
+  const { dia, hora } = emBrasilia(agora);
+  for (let i = hora < j.hora_inicio ? 0 : 1; i <= 7; i++) {
+    const d = (dia + i) % 7;
+    if (j.dias.includes(d)) return `${i === 0 ? "hoje" : i === 1 ? `amanhã, ${DIAS_INTEIROS[d]}` : i === 7 ? `${DIAS_INTEIROS[d]} que vem` : DIAS_INTEIROS[d]}, às ${j.hora_inicio}h`;
+  }
+  return "";
 }
 
 type Textos = Pick<LigacaoIa, "objetivo" | "sucesso" | "contexto" | "saudacao">;

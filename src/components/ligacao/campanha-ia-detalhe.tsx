@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pause, Play } from "lucide-react";
+import { Loader2, Pause, Pencil, Play } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { DIAS_SEMANA, type CampanhaResumo, type ContatoResumo } from "@/lib/campanha-ia";
+import { DIAS_SEMANA, proximoInicio, type CampanhaResumo, type ContatoResumo } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
 import { listarContatosCampanha, mudarCampanha } from "@/lib/ligacao.functions";
 import { RESULTADOS_IA, type ResultadoIa } from "@/lib/ligacao-ia";
@@ -33,7 +33,13 @@ const FILTROS = {
   sem: ["Sem conversa", (c) => ["nao_atendeu", "falhou", "nao_ligar"].includes(c.status)],
 } satisfies Record<string, [string, (c: ContatoResumo) => boolean]>;
 
-export function CampanhaIaDetalhe({ campanha: c }: { campanha: CampanhaResumo }) {
+/** Aviso de quando a campanha ativa volta a ligar; vazio dentro do horário. */
+export function esperaDaCampanha(c: CampanhaResumo) {
+  const quando = c.status === "ativa" && c.na_fila ? proximoInicio(c, new Date()) : "";
+  return quando ? `Fora do horário. As ligações começam ${quando}.` : "";
+}
+
+export function CampanhaIaDetalhe({ campanha: c, onEditar }: { campanha: CampanhaResumo; onEditar: () => void }) {
   const cliente = useQueryClient();
   const [filtro, setFiltro] = useState<keyof typeof FILTROS>("todos");
   const q = useQuery({ queryKey: [...CAMPANHAS_KEY, c.id], queryFn: () => listarContatosCampanha({ data: { id: c.id } }), refetchInterval: c.status === "ativa" || c.na_fila ? 5_000 : false });
@@ -44,6 +50,7 @@ export function CampanhaIaDetalhe({ campanha: c }: { campanha: CampanhaResumo })
     onError: (e) => toast.error(translateError(e)),
   });
   const feitos = c.total - c.na_fila;
+  const espera = esperaDaCampanha(c);
   const visiveis = contatos.filter(FILTROS[filtro][1]);
 
   return (
@@ -52,12 +59,16 @@ export function CampanhaIaDetalhe({ campanha: c }: { campanha: CampanhaResumo })
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">{c.nome}</h2>
           <p className="text-sm text-muted-foreground">{SITUACAO_CAMPANHA[c.status]}. {[...c.dias].sort().map((d) => DIAS_SEMANA[d]).join(", ")}, das {c.hora_inicio}h às {c.hora_fim}h.</p>
+          {espera ? <p role="status" className="max-w-prose text-sm font-medium">{espera} Para ligar em outro horário, use Editar.</p> : null}
           {c.motivo ? <p role="status" className="max-w-prose text-sm font-medium text-destructive">{c.motivo}</p> : null}
         </div>
         {c.status !== "concluida" ? (
+          <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={onEditar}><Pencil className="mr-2 h-4 w-4" />Editar</Button>
           <Button variant="outline" disabled={mudar.isPending} onClick={() => mudar.mutate()}>
             {c.status === "ativa" ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}{c.status === "ativa" ? "Pausar" : "Continuar"}
           </Button>
+          </div>
         ) : null}
       </div>
       <div className="space-y-2">

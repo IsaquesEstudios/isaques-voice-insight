@@ -1,6 +1,6 @@
 // Campanhas da IA: guarda a lista e, a cada minuto, chama os próximos contatos dentro do horário.
 import type { LeadCsv } from "./campanha-csv";
-import { dentroDaJanela, prepararContatos, textosDoContato, type CampanhaIa, type CampanhaResumo, type ContatoResumo, type Proposito } from "./campanha-ia";
+import { dentroDaJanela, prepararContatos, textosDoContato, type CampanhaIa, type CampanhaParaEditar, type CampanhaResumo, type ContatoResumo, type EdicaoCampanhaIa, type Proposito } from "./campanha-ia";
 import { adicionalVoz } from "./ligacao-ia";
 import { LIMITE_CONHECIMENTO, ligarComIa } from "./ligacao-ia.server";
 import { autorizarCampanha, bancoVoz, chamarBanco, vozAtiva } from "./voz.server";
@@ -30,6 +30,48 @@ export async function mudarCampanhaIa(userId: string, id: string, status: "ativa
   if (data.status === "concluida") return { ok: false as const, erro: "Esta campanha já terminou." };
   const { error: falha } = await banco.from("voz_campanhas").update({ status, motivo: null }).eq("id", id).eq("user_id", userId).in("status", ["ativa", "pausada"]);
   if (falha) throw new Error("Não foi possível mudar a campanha. Tente novamente.");
+  return { ok: true as const };
+}
+
+/** Quem ainda pode ser chamado, em páginas: o banco devolve no máximo 1000 linhas por vez. */
+async function contatosQueFaltam(id: string) {
+  const banco = await bancoVoz();
+  const todos: LeadCsv[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await banco.from("voz_campanha_contatos").select("nome, telefone, campos").eq("campanha_id", id).in("status", ["pendente", "chamando"]).order("ordem").range(de, de + 999);
+    if (error) throw new Error("Não foi possível abrir os contatos da campanha. Tente novamente.");
+    todos.push(...((data ?? []) as LeadCsv[]));
+    if ((data ?? []).length < 1000) return todos;
+  }
+}
+
+export async function lerCampanhaIa(userId: string, id: string): Promise<CampanhaParaEditar | null> {
+  const { data, error } = await (await bancoVoz()).from("voz_campanhas").select("id, nome, linha_id, proposito, simultaneas, dias, hora_inicio, hora_fim, tentativas").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Não foi possível abrir a campanha. Tente novamente.");
+  if (!data) return null;
+  const { linha_id, ...c } = data;
+  return { ...c, id_configuracao_sip: linha_id, contatos: await contatosQueFaltam(id) };
+}
+
+/** Vale para as próximas ligações; quem já está em conversa não é afetado. */
+export async function editarCampanhaIa(userId: string, d: EdicaoCampanhaIa, conhecimento = "") {
+  const banco = await bancoVoz();
+  const { data, error } = await banco.from("voz_campanhas").select("status").eq("id", d.id).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Não foi possível salvar a campanha. Tente novamente.");
+  if (!data) return { ok: false as const, erro: "Campanha não encontrada." };
+  if (data.status === "concluida") return { ok: false as const, erro: "Esta campanha já terminou." };
+  const { prontos, semCampo } = prepararContatos(d.proposito, await contatosQueFaltam(d.id));
+  if (semCampo) return { ok: false as const, erro: `${semCampo} contato(s) da lista não têm uma das colunas usadas no texto. Troque a coluna pelo texto certo.` };
+  const recusa = await autorizarCampanha(userId, { linhaId: d.id_configuracao_sip, telefones: prontos.map((c) => c.telefone), simultaneas: d.simultaneas, adicional: adicionalVoz(d.proposito.voz_id) });
+  if (recusa) return { ok: false as const, erro: recusa };
+  const { error: falha } = await banco.from("voz_campanhas").update({
+    nome: d.nome, linha_id: d.id_configuracao_sip, proposito: d.proposito, conhecimento: conhecimento.slice(0, LIMITE_CONHECIMENTO), simultaneas: d.simultaneas,
+    dias: [...new Set(d.dias)].sort(), hora_inicio: d.hora_inicio, hora_fim: d.hora_fim, tentativas: d.tentativas,
+  }).eq("id", d.id).eq("user_id", userId).in("status", ["ativa", "pausada"]);
+  if (falha) throw new Error("Não foi possível salvar a campanha. Tente novamente.");
+  // Com menos tentativas, quem já chegou no novo limite não é chamado de novo.
+  const { error: sobra } = await banco.from("voz_campanha_contatos").update({ status: "nao_atendeu" }).eq("campanha_id", d.id).eq("status", "pendente").gte("tentativas", d.tentativas);
+  if (sobra) throw new Error("A campanha foi salva, mas as tentativas não foram atualizadas. Salve de novo.");
   return { ok: true as const };
 }
 

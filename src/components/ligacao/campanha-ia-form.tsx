@@ -12,9 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { lerLeads, normalizarTelefone, type LeadCsv } from "@/lib/campanha-csv";
-import { DIAS_SEMANA, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, prepararContatos, textosDoContato } from "@/lib/campanha-ia";
+import { DIAS_SEMANA, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, prepararContatos, proximoInicio, textosDoContato, type CampanhaParaEditar } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
-import { criarCampanha, fazerLigacao, listarLinhasSip } from "@/lib/ligacao.functions";
+import { criarCampanha, editarCampanha, fazerLigacao, listarLinhasSip } from "@/lib/ligacao.functions";
 import { adicionalVoz } from "@/lib/ligacao-ia";
 import { classificarNumero, HORAS_INCLUSAS, moedaVoz, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
 import { cn } from "@/lib/utils";
@@ -53,18 +53,19 @@ function Escolha({ id, titulo, valor, opcoes, onChange }: { id: string; titulo: 
   );
 }
 
-export function CampanhaIaForm({ onCriada, onCancelar }: { onCriada: (id: string) => void; onCancelar: () => void }) {
-  const [nome, setNome] = useState("");
-  const [linha, setLinha] = useState("");
-  const [lista, setLista] = useState<Lista | null>(null);
+/** Com `editar`, a lista fica como foi importada e o resto pode mudar. */
+export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: CampanhaParaEditar; onSalva: (id: string) => void; onCancelar: () => void }) {
+  const [nome, setNome] = useState(editar?.nome ?? "");
+  const [linha, setLinha] = useState(editar?.id_configuracao_sip ?? "");
+  const [lista, setLista] = useState<Lista | null>(editar ? { arquivo: "", campos: [...new Set(editar.contatos.flatMap((c) => Object.keys(c.campos)))], contatos: editar.contatos, ignorados: 0 } : null);
   const [lendo, setLendo] = useState(false);
   const [arrastando, setArrastando] = useState(false);
-  const [ia, setIa] = useState(FORM_LIGACAO_IA);
-  const [dias, setDias] = useState([1, 2, 3, 4, 5]);
-  const [inicio, setInicio] = useState(9);
-  const [fim, setFim] = useState(18);
-  const [simultaneas, setSimultaneas] = useState(2);
-  const [tentativas, setTentativas] = useState(3);
+  const [ia, setIa] = useState({ ...FORM_LIGACAO_IA, ...editar?.proposito });
+  const [dias, setDias] = useState(editar?.dias ?? [1, 2, 3, 4, 5]);
+  const [inicio, setInicio] = useState(editar?.hora_inicio ?? 9);
+  const [fim, setFim] = useState(editar?.hora_fim ?? 18);
+  const [simultaneas, setSimultaneas] = useState(editar?.simultaneas ?? 2);
+  const [tentativas, setTentativas] = useState(editar?.tentativas ?? 3);
   const [meuNumero, setMeuNumero] = useState("");
   const [teste, setTeste] = useState<string | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -90,17 +91,26 @@ export function CampanhaIaForm({ onCriada, onCancelar }: { onCriada: (id: string
     semCampo ? `${semCampo} sem alguma coluna usada no texto` : "",
   ].filter(Boolean).join(", ");
 
-  const pendenciaTexto = !lista ? "Importe a lista de contatos." : pendenciaIa(ia, lista.campos) || (!prontos.length ? "Nenhum contato da lista pode ser chamado." : "");
+  const pendenciaTexto = !lista ? "Importe a lista de contatos." : pendenciaIa(ia, lista.campos) || (editar && semCampo ? `${semCampo} contato(s) não têm uma das colunas usadas no texto.` : !prontos.length ? "Nenhum contato da lista pode ser chamado." : "");
   const falta = !nome.trim() ? "Dê um nome à campanha." : !linhaId ? "Cadastre um número em Números." : pendenciaTexto || (!dias.length ? "Escolha ao menos um dia." : fim <= inicio ? "O horário final precisa ser depois do inicial." : "");
   /** O maior preço da lista: antes (0) ou depois (1) das horas incluídas. */
   const minuto = (faixa: 0 | 1) => Math.max(0, ...prontos.map((c) => { const t = classificarNumero(c.telefone); return t ? (doPainel ? TARIFAS[t] : TARIFA_LINHA_PROPRIA)[faixa] : 0; })) + adicionalVoz(ia.voz_id);
 
-  const criar = useMutation({
-    mutationFn: () => criarCampanha({ data: { nome, id_configuracao_sip: linhaId, proposito, simultaneas, dias, hora_inicio: inicio, hora_fim: fim, tentativas, contatos: lista?.contatos ?? [] } }),
+  const espera = dias.length && fim > inicio ? proximoInicio({ dias, hora_inicio: inicio, hora_fim: fim }, new Date()) : "";
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const dados = { nome, id_configuracao_sip: linhaId, proposito, simultaneas, dias, hora_inicio: inicio, hora_fim: fim, tentativas };
+      if (editar) {
+        const r = await editarCampanha({ data: { ...dados, id: editar.id } });
+        return r.ok ? { ok: true as const, id: editar.id, aviso: "Campanha salva." } : r;
+      }
+      const r = await criarCampanha({ data: { ...dados, contatos: lista?.contatos ?? [] } });
+      return r.ok ? { ok: true as const, id: r.id, aviso: `Campanha iniciada com ${r.contatos} contato(s).` } : r;
+    },
     onSuccess: (r) => {
       if (!r.ok) return void toast.error(r.erro);
-      toast.success(`Campanha iniciada com ${r.contatos} contato(s).`);
-      onCriada(r.id);
+      toast.success(r.aviso);
+      onSalva(r.id);
     },
     onError: (e) => toast.error(translateError(e)),
   });
@@ -125,10 +135,10 @@ export function CampanhaIaForm({ onCriada, onCancelar }: { onCriada: (id: string
       <section className="space-y-3" aria-labelledby="camp-lista">
         <div>
           <h2 id="camp-lista" className="text-base font-semibold">Lista de contatos</h2>
-          <p className="text-sm text-muted-foreground">Arquivo .csv com uma coluna de telefone. As outras colunas, como nome e data, podem entrar no texto.</p>
+          <p className="text-sm text-muted-foreground">{editar ? `A lista não muda. As alterações valem para ${editar.contatos.length} contato(s) que ainda faltam.` : "Arquivo .csv com uma coluna de telefone. As outras colunas, como nome e data, podem entrar no texto."}</p>
         </div>
         <input ref={arquivo} type="file" accept=".csv,text/csv" className="hidden" aria-label="Lista de contatos" onChange={(e) => void receber(e.target.files?.[0])} />
-        {lista ? (
+        {editar ? null : lista ? (
           <div className="flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3">
             <div className="flex min-w-0 gap-3">
               <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -172,6 +182,7 @@ export function CampanhaIaForm({ onCriada, onCancelar }: { onCriada: (id: string
           <Escolha id="camp-simultaneas" titulo="Ao mesmo tempo" valor={String(simultaneas)} onChange={(v) => setSimultaneas(Number(v))} opcoes={[["1", "1 ligação"], ["2", "2 ligações"]]} />
           <Escolha id="camp-tentativas" titulo="Tentativas" valor={String(tentativas)} onChange={(v) => setTentativas(Number(v))} opcoes={[["1", "1 vez"], ["2", "Até 2 vezes"], ["3", "Até 3 vezes"]]} />
         </div>
+        {espera ? <p role="status" className="text-sm font-medium">Agora está fora desse horário. As ligações começam {espera}.</p> : null}
       </section>
 
       <section className="space-y-3 border-t border-border pt-6" aria-labelledby="camp-teste">
@@ -191,7 +202,7 @@ export function CampanhaIaForm({ onCriada, onCancelar }: { onCriada: (id: string
 
       <div className="space-y-2 border-t border-border pt-6">
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={!!falta || criar.isPending} onClick={() => criar.mutate()}>{criar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Iniciar campanha</Button>
+          <Button size="lg" disabled={!!falta || salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{editar ? "Salvar alterações" : "Iniciar campanha"}</Button>
           <Button size="lg" variant="ghost" onClick={onCancelar}>Cancelar</Button>
         </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">

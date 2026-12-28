@@ -8,7 +8,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
-import { campanhaIaSchema } from "@/lib/campanha-ia";
+import { campanhaIaSchema, editarCampanhaIaSchema } from "@/lib/campanha-ia";
 import { ligacaoIaSchema, type ResultadoIa } from "@/lib/ligacao-ia";
 
 const e164 = z
@@ -478,6 +478,24 @@ export const listarContatosCampanha = createServerFn({ method: "GET" })
   .middleware([requireAcesso])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => (await import("./campanha-ia.server")).listarContatosIa(context.userId, data.id));
+
+export const lerCampanha = createServerFn({ method: "GET" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => (await import("./campanha-ia.server")).lerCampanhaIa(context.userId, data.id));
+
+export const editarCampanha = createServerFn({ method: "POST" })
+  .middleware([requireAcesso])
+  .inputValidator((input) => editarCampanhaIaSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+      const assistente = await assistenteDaLigacao(context.userId, data.proposito.id_assistente);
+      const { editarCampanhaIa } = await import("./campanha-ia.server");
+      return await editarCampanhaIa(context.userId, data, assistente?.prompt);
+    } catch (e) {
+      return { ok: false as const, erro: (e as Error).message };
+    }
+  });
 
 export const mudarCampanha = createServerFn({ method: "POST" })
   .middleware([requireAcesso])
