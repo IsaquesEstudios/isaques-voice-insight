@@ -142,8 +142,8 @@ describe.skipIf(!pg)("banco", () => {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users (id uuid primary key); grant usage on schema public to service_role, anon;
       create table assinaturas (user_id uuid, price_id text, status text, environment text, current_period_end timestamptz);
       create table configuracoes_sip (id uuid primary key default gen_random_uuid(), user_id uuid not null, telefone_associado text not null, livekit_trunk_id text, sip_trunk_id text, nome_identificacao text not null default '', sip_host text not null default '', sip_usuario text not null default '', sip_senha text not null default '');
-      create table atendentes_ia (user_id uuid, sip_trunk_id text, telefone text, usar_ia boolean, voz_id text);
-      create table whatsapp_ai_agents (id uuid primary key default gen_random_uuid(), user_id uuid, name text, knowledge text not null default '', quando_redirecionar text not null default '', assuntos jsonb not null default '[]');`);
+      create table atendentes_ia (user_id uuid, sip_trunk_id text, telefone text, usar_ia boolean, voz_id text, prompt text not null default '');
+      create table whatsapp_ai_agents (id uuid primary key default gen_random_uuid(), user_id uuid, name text, knowledge text not null default '', quando_redirecionar text not null default '', assuntos jsonb not null default '[]', language text);`);
     const sql = readFileSync(`${import.meta.dir}/../../docs/migrations/20261225_plano_voz.sql`, "utf8");
     await db.exec(sql); await db.exec(sql);
     const sqlIa = readFileSync(`${import.meta.dir}/../../docs/migrations/20261227_ligacao_ia.sql`, "utf8");
@@ -152,6 +152,8 @@ describe.skipIf(!pg)("banco", () => {
     await db.exec(sqlCampanhas); await db.exec(sqlCampanhas);
     const sqlAgente = readFileSync(`${import.meta.dir}/../../docs/migrations/20261228_voz_do_agente.sql`, "utf8");
     await db.exec(sqlAgente); await db.exec(sqlAgente);
+    const sqlRecepcao = readFileSync(`${import.meta.dir}/../../docs/migrations/20261229_recepcionista_agente.sql`, "utf8");
+    await db.exec(sqlRecepcao); await db.exec(sqlRecepcao);
     globalThis.fetch = async (url, o) => {
       if (String(url).startsWith("https://api.telnyx.com/")) return operadora(String(url).slice(25), o);
       const corpo = JSON.parse(o.body), metodo = String(url).split("/").pop();
@@ -276,7 +278,7 @@ describe.skipIf(!pg)("banco", () => {
     expect((await chamadas()).map((c) => [c.direcao, c.preco, c.custo])).toEqual([["entrada", 0.1, 0.2]]);
     expect(await carteira()).toEqual([19.8, 0]);
   });
-  const recepcionista = (voz, usarIa = true, u = A, tel = "+551130000001") => db.query("insert into atendentes_ia values ($1, 'ST_A', $2, $3, $4)", [u, tel, usarIa, voz]);
+  const recepcionista = (voz, usarIa = true, u = A, tel = "+551130000001") => db.query("insert into atendentes_ia (user_id, sip_trunk_id, telefone, usar_ia, voz_id) values ($1, 'ST_A', $2, $3, $4)", [u, tel, usarIa, voz]);
   const precoRecebida = async (sala = "r1") => { await aviso("participant_joined", sala, telefone({ entrada: true, status: "active" })); return (await chamadas()).find((c) => c.sala === sala)?.preco; };
   test("recebida com IA: o preço é o da voz, antes e depois das 20 horas", async () => {
     await recarregar(100);
@@ -457,12 +459,12 @@ describe.skipIf(!pg)("banco", () => {
   });
   const AG = "cccccccc-0000-4000-8000-000000000003", KORE = { voz_id: "google/gemini-live-1:Kore", velocidade: "devagar", jeito: "formal" };
   const agente = () => import("./agente-ligacao.server");
-  const criarAgente = () => db.exec(`truncate whatsapp_ai_agents; insert into whatsapp_ai_agents (id, user_id, name, knowledge) values ('${AG}', '${A}', 'Luna', 'Somos a Clínica Sorriso.')`);
+  const criarAgente = () => db.exec(`truncate whatsapp_ai_agents cascade; insert into whatsapp_ai_agents (id, user_id, name, knowledge, language) values ('${AG}', '${A}', 'Luna', 'Somos a Clínica Sorriso.', 'es')`);
   test("agente: a voz fica salva nele e vai com o prompt; outra conta não lê nem muda", async () => {
     await criarAgente(); const { agenteDaLigacao, salvarVozDoAgente } = await agente();
     expect((await agenteDaLigacao(A, AG)).voz.velocidade).toBe("normal"); // ainda sem voz escolhida
     await salvarVozDoAgente(A, AG, KORE); await salvarVozDoAgente(B, AG, { ...KORE, jeito: "animado" });
-    expect(await agenteDaLigacao(A, AG)).toEqual({ prompt: "Somos a Clínica Sorriso.", voz: KORE });
+    expect(await agenteDaLigacao(A, AG)).toEqual({ prompt: "Somos a Clínica Sorriso.", voz: KORE, agente: { nome: "Luna", idioma: "es" } });
     await expect(agenteDaLigacao(B, AG)).rejects.toThrow("não encontrado");
     expect(await agenteDaLigacao(A, undefined)).toBeNull();
   });
@@ -564,6 +566,22 @@ describe.skipIf(!pg)("banco", () => {
     expect((await chamadas()).find((c) => c.identidade.startsWith("atendente-"))).toMatchObject({ status: "nao_atendida", custo: 0 });
     await db.exec("update voz_carteiras set saldo = reservado"); await humano(0, N2);
     expect([removidas, desligadas]).toEqual([[], [[discadas[0].room_name, `atendente-${N2.slice(1)}`]]]);
+  });
+  test("campanha: cada ligação usa o agente como ele está agora; se foi excluído, usa a cópia", async () => {
+    await criarAgente(); await recarregar(20);
+    const proposito = { ...PROPOSITO, id_assistente: AG, agente: { nome: "Luna", idioma: "es" } };
+    await criarCamp({ simultaneas: 1, proposito });
+    await db.exec("update whatsapp_ai_agents set knowledge = 'Limpeza custa R$ 200.', name = 'Bia'"); await (await agente()).salvarVozDoAgente(A, AG, KORE);
+    await rodar();
+    expect(JSON.parse(criadas[0].metadata)).toMatchObject({ conhecimento: "Limpeza custa R$ 200.", agente: "Bia", idioma: "es", velocidade: "devagar" });
+    await terminar(0, { resultado: "cumprido" }); await db.exec("truncate whatsapp_ai_agents cascade"); await rodar();
+    expect(JSON.parse(criadas[1].metadata)).toMatchObject({ conhecimento: "", agente: "Luna", idioma: "es", velocidade: "normal" });
+  });
+  test("campanha: se o agente não puder ser lido, ninguém é chamado nessa rodada", async () => {
+    await criarAgente(); await recarregar(20); await criarCamp({ proposito: { ...PROPOSITO, id_assistente: AG } });
+    await db.exec("alter table whatsapp_ai_agents rename to agentes_fora");
+    try { await rodar(); expect([discadas, criadas]).toEqual([[], []]); } finally { await db.exec("alter table agentes_fora rename to whatsapp_ai_agents"); }
+    await rodar(); expect(discadas.length).toBe(2);
   });
   test("campanha: das 21h às 8h não disca; pausada também não", async () => {
     await recarregar(20); const { id } = await criarCamp();

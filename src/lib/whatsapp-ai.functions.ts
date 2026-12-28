@@ -66,7 +66,7 @@ const AVISO_TABELAS =
   "As tabelas de IA ainda não existem no banco externo. Rode o SQL enviado no SQL Editor do seu Supabase externo.";
 
 export const listWhatsappAiAgents = createServerFn({ method: "GET" })
-  .middleware([exigirPagina(["/assistentes", "/whatsapp-numeros", "/ligacao", "/campanhas"])])
+  .middleware([exigirPagina(["/assistentes", "/whatsapp-numeros", "/ligacao", "/campanhas", "/atendente-ia"])])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const base = "id, name, provider, area, mission, tone, emoji_usage, language, response_length, restrictions, knowledge, created_at";
@@ -209,6 +209,8 @@ export const saveWhatsappAiAgent = createServerFn({ method: "POST" })
         if (r.error && data.reunioes.ativo) throw new Error("Para usar as reuniões automáticas, rode no banco externo o SQL docs/migrations/20261206_reunioes_ia.sql.");
       }
     }
+    // Quem atende o telefone com este agente passa a usar a versão nova.
+    if (data.id) await (await import("./receptivo.server")).atualizarRecepcao(context.userId, data.id);
     return { ok: true as const };
   });
 
@@ -217,6 +219,8 @@ export const deleteWhatsappAiAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const [linha] = await (await import("./receptivo.server")).linhasDoAgente(context.userId, data.id);
+    if (linha) throw new Error(`Este agente atende o número ${linha.telefone || linha.nome || "de uma linha"} na Recepcionista IA. Escolha outro agente lá antes de excluir este.`);
     const { error } = await chatDb
       .from("whatsapp_ai_agents")
       .delete()
@@ -598,14 +602,14 @@ export const dividirPromptAgente = createServerFn({ method: "POST" })
 
 /** Amostra da voz com os ajustes da tela, gravada com a chave do Gemini da conta. */
 export const ouvirVoz = createServerFn({ method: "POST" })
-  .middleware([exigirPagina(["/assistentes", "/atendente-ia"])])
-  .inputValidator((input: unknown) => vozDoAgenteSchema.extend({ nome: z.string().trim().max(80).default("") }).parse(input))
+  .middleware([exigirPagina("/assistentes")])
+  .inputValidator((input: unknown) => vozDoAgenteSchema.extend({ nome: z.string().trim().max(80).default(""), idioma: agentSchema.shape.language }).parse(input))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { data: cred } = await chatDb.from("whatsapp_ai_credentials").select("gemini_api_key_ciphertext").eq("user_id", context.userId).maybeSingle<{ gemini_api_key_ciphertext: string | null }>();
     if (!cred?.gemini_api_key_ciphertext) throw new Error("Para ouvir a voz, configure a chave do Gemini em Outros → Integrações.");
     const { decryptApiKey } = await import("./whatsapp-ai.server");
     const { gerarAmostra } = await import("./amostra-voz.server");
-    const { nome, ...voz } = data;
-    return { audio: await gerarAmostra(await decryptApiKey(cred.gemini_api_key_ciphertext), voz, nome) };
+    const { nome, idioma, ...voz } = data;
+    return { audio: await gerarAmostra(await decryptApiKey(cred.gemini_api_key_ciphertext), voz, nome, idioma) };
   });

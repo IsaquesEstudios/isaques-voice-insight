@@ -1,6 +1,6 @@
 import { type AssuntoIa } from "@/lib/assuntos-ia";
 import { orientacaoAgenda, regrasAgendamento } from "@/lib/agenda-ia";
-import { normalizarTemperatura, promptUnificado } from "./assistente-config";
+import { IDIOMAS, normalizarTemperatura, promptUnificado } from "./assistente-config";
 import { agoraTexto } from "./historico-ia";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 // Contingência quando o modelo principal está sobrecarregado (só para erros temporários).
@@ -78,15 +78,6 @@ export async function decryptApiKey(value: string) {
   );
   return new TextDecoder().decode(decrypted);
 }
-
-const IDIOMAS: Record<string, string> = {
-  "pt-BR": "português do Brasil",
-  en: "inglês",
-  es: "espanhol",
-  fr: "francês",
-  it: "italiano",
-  de: "alemão",
-};
 
 const SAUDACAO_CLIENTE =
   /^\s*(ol[áa]|oi+e?|opa|e a[íi]|hey|hello|hi|hola|bom dia|boa tarde|boa noite|buenos d[íi]as|buenas tardes|buenas noches)(?=[\s,!.;:?]|$)/i;

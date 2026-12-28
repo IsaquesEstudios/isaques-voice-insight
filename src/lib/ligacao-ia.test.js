@@ -30,3 +30,11 @@ test("lê o resultado gravado pelo atendente e ignora o resto", () => {
   expect(lerResultadoIa('{"resultado":"cumprido","resumo":"Confirmou."}')).toEqual({ resultado: "cumprido", resumo: "Confirmou." });
   for (const v of ["", undefined, "x", "null", '{"resultado":"outro"}', '{"tipo":"saida"}']) expect(lerResultadoIa(v)).toBeNull();
 });
+
+test("prompt grande entra inteiro até o limite, e nunca passa do que a sala aguenta", async () => {
+  const { cortarConhecimento } = await import("./ligacao-ia");
+  const bytes = (t) => Buffer.byteLength(JSON.stringify(t));
+  expect(cortarConhecimento("a".repeat(33_489)).length).toBe(33_489);
+  expect(cortarConhecimento("a".repeat(60_000)).length).toBe(45_000);
+  for (const t of ["ção\n".repeat(15_000), "😀".repeat(30_000)]) { const c = cortarConhecimento(t); expect(bytes(c)).toBeLessThanOrEqual(48_000); expect([t.startsWith(c), c.isWellFormed(), bytes(c) > 47_000]).toEqual([true, true, true]); }
+});

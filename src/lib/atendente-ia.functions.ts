@@ -6,7 +6,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireAcesso } from "@/lib/acesso-middleware";
-import { vozDaLista } from "@/lib/vozes-atendente";
 
 const e164 = z
   .string()
@@ -18,9 +17,10 @@ export type AtendenteIaConfig = {
   telefone: string;
   nome: string;
   usar_ia: boolean;
-  prompt: string;
   saudacao: string;
-  voz_id: string | null;
+  /** Vazio = a linha ainda usa o texto antigo ou não foi configurada. */
+  id_assistente: string;
+  tem_texto_antigo: boolean;
   numeros_transferencia: Record<string, string>;
   numero_transferencia_padrao: string | null;
 };
@@ -62,9 +62,9 @@ export const listarAtendentesIa = createServerFn({ method: "GET" })
         telefone: String(l.telefone_associado ?? ""),
         nome: String(l.nome_identificacao ?? "Linha"),
         usar_ia: c ? Boolean(c.usar_ia) : true,
-        prompt: String(c?.prompt ?? ""),
         saudacao: String(c?.saudacao ?? ""),
-        voz_id: (c?.voz_id as string | null) ?? null,
+        id_assistente: String(c?.id_assistente ?? ""),
+        tem_texto_antigo: !!String(c?.prompt ?? "").trim(),
         numeros_transferencia:
           (c?.numeros_transferencia as Record<string, string> | undefined) ?? {},
         numero_transferencia_padrao: (c?.numero_transferencia_padrao as string | null) ?? null,
@@ -83,9 +83,8 @@ export const salvarAtendenteIa = createServerFn({ method: "POST" })
         telefone: z.string().trim().optional(),
         nome: z.string().trim().optional(),
         usar_ia: z.boolean(),
-        prompt: z.string().trim().max(8000).default(""),
         saudacao: z.string().trim().max(1000).default(""),
-        voz_id: z.string().trim().refine((v) => !!vozDaLista(v), "Escolha uma voz da lista.").optional(),
+        id_assistente: z.union([z.string().uuid(), z.literal("")]).default(""),
         numeros_transferencia: z.record(z.string().trim().min(1), e164).default({}),
         numero_transferencia_padrao: z
           .union([e164, z.literal("")])
@@ -107,124 +106,47 @@ export const salvarAtendenteIa = createServerFn({ method: "POST" })
     } catch (e) {
       return { ok: false as const, erro: (e as Error).message };
     }
+    const { aplicarRecepcao, semColunaAgente, SQL_RECEPCAO } = await import("./receptivo.server");
+    const { lerAgente } = await import("./agente-ligacao.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/admin.server");
-    const { error } = await supabaseAdmin.from("atendentes_ia").upsert(
-      {
-        user_id: context.userId,
-        sip_trunk_id: data.sip_trunk_id,
-        telefone: telefone || null,
-        nome: data.nome ?? null,
-        usar_ia: data.usar_ia,
-        prompt: data.prompt,
-        saudacao: data.saudacao,
-        voz_id: data.voz_id ?? null,
-        numeros_transferencia: data.numeros_transferencia,
-        numero_transferencia_padrao: data.numero_transferencia_padrao ?? null,
-      },
-      { onConflict: "user_id,sip_trunk_id" },
-    );
-    if (error) {
-      return { ok: false as const, erro: `Não foi possível salvar: ${error.message}` };
+    // A coluna `id_assistente` não consta nos tipos gerados.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const banco = supabaseAdmin as any;
+    const { data: salva, error: falhaLer } = await supabaseAdmin
+      .from("atendentes_ia").select("*").eq("user_id", context.userId).eq("sip_trunk_id", data.sip_trunk_id).maybeSingle();
+    if (falhaLer) return { ok: false as const, erro: "Não foi possível ler a configuração desta linha. Tente novamente." };
+    try {
+      if (data.id_assistente && !(await lerAgente(context.userId, data.id_assistente))) return { ok: false as const, erro: "O agente escolhido não existe mais. Escolha outro." };
+    } catch (e) {
+      return { ok: false as const, erro: (e as Error).message };
     }
+    if (data.usar_ia && !data.id_assistente && !salva?.prompt?.trim()) return { ok: false as const, erro: "Escolha o agente de IA que vai atender este número." };
+
+    // O texto e a voz antigos ficam guardados na linha; não são enviados aqui.
+    const linha = {
+      user_id: context.userId,
+      sip_trunk_id: data.sip_trunk_id,
+      telefone: telefone || null,
+      nome: data.nome ?? null,
+      usar_ia: data.usar_ia,
+      saudacao: data.saudacao,
+      numeros_transferencia: data.numeros_transferencia,
+      numero_transferencia_padrao: data.numero_transferencia_padrao ?? null,
+    };
+    const gravar = (l: object) => banco.from("atendentes_ia").upsert(l, { onConflict: "user_id,sip_trunk_id" });
+    let { error } = await gravar({ ...linha, id_assistente: data.id_assistente || null });
+    if (semColunaAgente(error)) {
+      if (data.id_assistente) return { ok: false as const, erro: SQL_RECEPCAO };
+      ({ error } = await gravar(linha));
+    }
+    if (error) return { ok: false as const, erro: `Não foi possível salvar: ${error.message}` };
 
     // Configura o recebimento de chamadas no LiveKit (tronco de entrada + regra de roteamento).
-    if (telefone) {
-      try {
-        await configurarReceptivoLivekit({
-          telefone,
-          troncoSaida: data.sip_trunk_id,
-          metadata: {
-            usar_ia: data.usar_ia,
-            prompt: data.prompt,
-            saudacao: data.saudacao,
-            voz_id: data.voz_id ?? null,
-            numeros_transferencia: data.numeros_transferencia,
-            numero_transferencia_padrao: data.numero_transferencia_padrao ?? null,
-            numero_do_cliente: telefone,
-            sip_trunk_id: data.sip_trunk_id,
-          },
-        });
-      } catch (e) {
-        return {
-          ok: false as const,
-          erro: `Configuração salva, mas o recebimento de chamadas falhou: ${
-            e instanceof Error ? e.message : String(e)
-          }`,
-        };
-      }
+    try {
+      await aplicarRecepcao({ ...linha, id_assistente: data.id_assistente || null, prompt: salva?.prompt ?? "", voz_id: salva?.voz_id ?? null });
+    } catch (e) {
+      return { ok: false as const, erro: `Configuração salva, mas o recebimento de chamadas falhou: ${e instanceof Error ? e.message : String(e)}` };
     }
 
     return { ok: true as const, mensagem: "Atendente configurado com sucesso!" };
   });
-
-/** Garante o tronco de entrada do número e a regra que leva a chamada para a IA. */
-async function configurarReceptivoLivekit(opts: {
-  telefone: string;
-  troncoSaida: string;
-  metadata: Record<string, unknown>;
-}): Promise<void> {
-  const { getLivekitEnv, livekitHttpUrl, signLivekitJwt } = await import("@/lib/livekit.server");
-  const env = getLivekitEnv();
-  const base = livekitHttpUrl(env.url);
-
-  // O token de serviço precisa do grant SIP admin, que signLivekitJwt não emite.
-  const { SignJWT } = await import("jose");
-  const now = Math.floor(Date.now() / 1000);
-  const jwt = await new SignJWT({
-    video: { roomCreate: true, roomAdmin: true, roomList: true },
-    sip: { admin: true, call: true },
-  })
-    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setIssuer(env.apiKey)
-    .setSubject(env.apiKey)
-    .setIssuedAt(now)
-    .setExpirationTime(now + 300)
-    .sign(new TextEncoder().encode(env.apiSecret));
-  void signLivekitJwt;
-
-  const twirp = async (method: string, body: unknown): Promise<Record<string, unknown>> => {
-    const res = await fetch(`${base}/twirp/livekit.SIP/${method}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const texto = await res.text();
-    if (!res.ok) throw new Error(`${method} (${res.status}): ${texto.slice(0, 200)}`);
-    return texto ? (JSON.parse(texto) as Record<string, unknown>) : {};
-  };
-
-  type Trunk = { sip_trunk_id: string; numbers?: string[] };
-  const entradas = ((await twirp("ListSIPInboundTrunk", {})).items ?? []) as Trunk[];
-  let inboundId = entradas.find((t) => (t.numbers ?? []).includes(opts.telefone))?.sip_trunk_id;
-
-  if (!inboundId) {
-    const criado = await twirp("CreateSIPInboundTrunk", {
-      trunk: {
-        name: `omniasyn-inbound-${opts.telefone}`,
-        numbers: [opts.telefone],
-        krisp_enabled: true,
-      },
-    });
-    inboundId = String(criado.sip_trunk_id ?? "");
-  }
-  if (!inboundId) throw new Error("LiveKit não devolveu o tronco de entrada.");
-
-  type Regra = { sip_dispatch_rule_id: string; trunk_ids?: string[] } & Record<string, unknown>;
-  const regras = ((await twirp("ListSIPDispatchRule", {})).items ?? []) as Regra[];
-  const antigas = regras.filter((r) => (r.trunk_ids ?? []).includes(inboundId));
-  for (const r of antigas) await twirp("DeleteSIPDispatchRule", { sip_dispatch_rule_id: r.sip_dispatch_rule_id });
-
-  await twirp("CreateSIPDispatchRule", {
-    trunk_ids: [inboundId],
-    name: `atendente-${opts.telefone}`,
-    metadata: JSON.stringify(opts.metadata),
-    rule: { dispatch_rule_individual: { room_prefix: "call-" } },
-  }).catch(async (erro) => {
-    // O serviço não aceita duas regras no mesmo número: se a nova falhar, devolve a antiga para o telefone não ficar mudo.
-    for (const { sip_dispatch_rule_id: _id, ...regra } of antigas) {
-      void _id;
-      await twirp("CreateSIPDispatchRule", regra).catch((e) => console.error("restaurar atendimento", e instanceof Error ? e.message : e));
-    }
-    throw erro;
-  });
-}

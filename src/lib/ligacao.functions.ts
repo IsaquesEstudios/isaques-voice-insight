@@ -296,7 +296,7 @@ export const deletarLinhaSip = createServerFn({ method: "POST" })
 /** A voz é sempre a que está salva no agente, não a que o navegador enviou. */
 async function comAgente<T extends { id_assistente?: string | undefined }>(userId: string, d: T) {
   const agente = await (await import("./agente-ligacao.server")).agenteDaLigacao(userId, d.id_assistente);
-  return { dados: agente ? { ...d, ...agente.voz } : d, prompt: agente?.prompt };
+  return { dados: agente ? { ...d, ...agente.voz, agente: agente.agente } : d, prompt: agente?.prompt };
 }
 
 /** A IA liga para uma pessoa com o propósito definido na tela. */

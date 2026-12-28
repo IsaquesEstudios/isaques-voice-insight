@@ -160,7 +160,7 @@ test("conta sem assinatura não envia retorno", async () => {
   expect(meta).toHaveLength(0);
 });
 
-const salvar = (tronco, telefone) => salvarAtendenteIa({ data: { sip_trunk_id: tronco, telefone, usar_ia: true, prompt: "p", saudacao: "s", numeros_transferencia: {}, numero_transferencia_padrao: "" } });
+const salvar = (tronco, telefone) => salvarAtendenteIa({ data: { sip_trunk_id: tronco, telefone, usar_ia: false, saudacao: "s", numeros_transferencia: {}, numero_transferencia_padrao: "" } });
 test("não altera o atendimento do número de outra conta", async () => {
   expect(await salvar("ST_outro", "+5511999990000")).toEqual({ ok: false, erro: "Esta linha não foi encontrada na sua conta." });
   tabelas.configuracoes_sip.push({ user_id: "eu", telefone_associado: "+5511999990000", livekit_trunk_id: "ST_copia" });

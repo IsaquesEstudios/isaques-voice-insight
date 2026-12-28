@@ -4,16 +4,17 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { translateError } from "@/lib/error-messages";
-import { JEITOS, VELOCIDADES, VOZ_DO_AGENTE, type VozDoAgente } from "@/lib/ligacao-ia";
-import { vozDaLista, vozDoAtendente, VOZES, type Voz } from "@/lib/vozes-atendente";
+import { JEITOS, VELOCIDADES, type VozDoAgente } from "@/lib/ligacao-ia";
+import { vozDoAtendente, VOZES, type Voz } from "@/lib/vozes-atendente";
 import { ouvirVoz } from "@/lib/whatsapp-ai.functions";
 
+type FalaIdioma = "pt-BR" | "en" | "es" | "fr" | "it" | "de";
 const FILTROS = [["todas", "Todas"], ["feminina", "Femininas"], ["masculina", "Masculinas"]] as const;
 const GENERO: Record<Voz["genero"], string> = { feminina: "Feminina", masculina: "Masculina" };
 /** Amostras já gravadas nesta visita: ouvir de novo não gasta outra gravação. */
 const gravadas = new Map<string, string>();
 
-function useAmostra(nome: string) {
+function useAmostra(nome: string, idioma: FalaIdioma) {
   const [estado, setEstado] = useState<{ chave: string; carregando: boolean } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   /** Muda a cada clique: a gravação que chega atrasada não toca por cima da nova. */
@@ -21,7 +22,7 @@ function useAmostra(nome: string) {
   const parar = () => { pedido.current += 1; audio.current?.pause(); audio.current = null; setEstado(null); };
   useEffect(() => () => { pedido.current += 1; audio.current?.pause(); }, []);
 
-  const chaveDe = (v: VozDoAgente) => [v.voz_id, v.velocidade, v.jeito, nome].join("|");
+  const chaveDe = (v: VozDoAgente) => [v.voz_id, v.velocidade, v.jeito, nome, idioma].join("|");
   const ouvir = async (v: VozDoAgente) => {
     const chave = chaveDe(v), era = estado?.chave === chave;
     parar();
@@ -31,7 +32,7 @@ function useAmostra(nome: string) {
       let som = gravadas.get(chave);
       if (!som) {
         setEstado({ chave, carregando: true });
-        som = (await ouvirVoz({ data: { ...v, nome } })).audio;
+        som = (await ouvirVoz({ data: { ...v, nome, idioma } })).audio;
         gravadas.set(chave, som);
       }
       if (meu !== pedido.current) return;
@@ -66,12 +67,10 @@ function Opcoes<T extends string>({ titulo, opcoes, valor, onChange }: { titulo:
   );
 }
 
-/** Lista de vozes com amostra gravada na hora. Com `onAjuste`, a velocidade e o jeito também mudam. */
-export function EscolhaVoz({ valor, salva, nome = "", onChange, onAjuste, nota }: {
-  valor: VozDoAgente; salva?: string | null; nome?: string; onChange: (id: string) => void; onAjuste?: (m: Partial<VozDoAgente>) => void; nota?: string;
-}) {
+/** Voz do agente, com amostra gravada na hora no idioma dele. */
+export function EscolhaVoz({ valor, nome, idioma, onChange }: { valor: VozDoAgente; nome: string; idioma: FalaIdioma; onChange: (m: Partial<VozDoAgente>) => void }) {
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number][0]>("todas");
-  const { ouvir, parar, situacao } = useAmostra(nome);
+  const { ouvir, parar, situacao } = useAmostra(nome, idioma);
   const escolhida = vozDoAtendente(valor.voz_id);
   const atual = { ...valor, voz_id: escolhida.id };
 
@@ -83,16 +82,13 @@ export function EscolhaVoz({ valor, salva, nome = "", onChange, onAjuste, nota }
           {GENERO[escolhida.genero]}, {escolhida.descricao.toLowerCase()}
         </p>
         <Button type="button" onClick={() => void ouvir(atual)}>
-          <Icone s={situacao(atual)} />{situacao(atual) === "gravando" ? "Gravando" : situacao(atual) === "tocando" ? "Parar" : onAjuste ? "Ouvir com estes ajustes" : "Ouvir"}
+          <Icone s={situacao(atual)} />{situacao(atual) === "gravando" ? "Gravando" : situacao(atual) === "tocando" ? "Parar" : "Ouvir com estes ajustes"}
         </Button>
       </div>
-      {salva && !vozDaLista(salva) ? <p className="text-sm text-muted-foreground">A voz salva antes não existe mais. A linha passa a usar {vozDoAtendente(null).nome}; escolha outra ou salve para manter.</p> : null}
-      {onAjuste ? (
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Opcoes titulo="Velocidade" opcoes={VELOCIDADES} valor={valor.velocidade} onChange={(velocidade) => { parar(); onAjuste({ velocidade }); }} />
-          <Opcoes titulo="Jeito de falar" opcoes={JEITOS} valor={valor.jeito} onChange={(jeito) => { parar(); onAjuste({ jeito }); }} />
-        </div>
-      ) : null}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Opcoes titulo="Velocidade" opcoes={VELOCIDADES} valor={valor.velocidade} onChange={(velocidade) => { parar(); onChange({ velocidade }); }} />
+        <Opcoes titulo="Jeito de falar" opcoes={JEITOS} valor={valor.jeito} onChange={(jeito) => { parar(); onChange({ jeito }); }} />
+      </div>
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Voz</legend>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar vozes">
@@ -111,17 +107,14 @@ export function EscolhaVoz({ valor, salva, nome = "", onChange, onAjuste, nota }
                     <span className="block text-sm font-semibold">{v.nome}</span>
                     <span className="block text-sm text-muted-foreground">{GENERO[v.genero]}, {v.descricao.toLowerCase()}</span>
                   </span>
-                  <input type="radio" name="voz-atendente" value={v.id} checked={ativa} onChange={() => { parar(); onChange(v.id); }} className="h-4 w-4 shrink-0 accent-primary" />
+                  <input type="radio" name="voz-atendente" value={v.id} checked={ativa} onChange={() => { parar(); onChange({ voz_id: v.id }); }} className="h-4 w-4 shrink-0 accent-primary" />
                 </label>
               </li>
             );
           })}
         </ul>
       </fieldset>
-      <p className="text-sm text-muted-foreground">Cada amostra leva alguns segundos e usa a sua chave do Gemini.{nota ? ` ${nota}` : ""}</p>
+      <p className="text-sm text-muted-foreground">Cada amostra leva alguns segundos e usa a sua chave do Gemini.</p>
     </div>
   );
 }
-
-/** Voz da linha recebida: só a voz muda. */
-export const vozSemAjuste = (voz_id: string): VozDoAgente => ({ ...VOZ_DO_AGENTE, voz_id });

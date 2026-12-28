@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { promptUnificado } from "@/lib/assistente-config";
+import { idiomaDoAgente, IDIOMAS, promptUnificado } from "@/lib/assistente-config";
 import { normalizarTelefone } from "@/lib/campanha-csv";
 import { marcadoresSemColuna } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
-import { JEITOS, LIMITE_CONHECIMENTO, LIMITE_REDIRECIONAMENTOS, normalizarVoz, VELOCIDADES } from "@/lib/ligacao-ia";
+import { cortarConhecimento, JEITOS, LIMITE_REDIRECIONAMENTOS, normalizarVoz, VELOCIDADES } from "@/lib/ligacao-ia";
 import { classificarNumero } from "@/lib/voz-tarifas";
 import { vozDoAtendente } from "@/lib/vozes-atendente";
 import { listWhatsappAiAgents } from "@/lib/whatsapp-ai.functions";
@@ -35,23 +35,24 @@ export function pendenciaIa(f: FormLigacaoIa) {
   return "";
 }
 
-type AgenteSalvo = { id: string; name: string; knowledge?: string | null; quando_redirecionar?: string | null; assuntos?: unknown; voz?: unknown };
+type AgenteSalvo = { id: string; name: string; language?: string | null; knowledge?: string | null; quando_redirecionar?: string | null; assuntos?: unknown; voz?: unknown };
 
 /** Agente de IA que fala na ligação: o prompt e a voz vêm dele e só mudam em Assistentes Virtuais. */
-export function EscolhaAgente({ valor, onChange }: { valor: string; onChange: (id: string) => void }) {
+export function EscolhaAgente({ valor, onChange, semAgente = "Nenhum, só a missão" }: { valor: string; onChange: (id: string) => void; /** Texto da opção sem agente; null = escolher é obrigatório. */ semAgente?: string | null }) {
   const q = useQuery({ queryKey: ["whatsapp-ai-agents"], queryFn: () => listWhatsappAiAgents() });
   const agentes = (q.data ?? []) as AgenteSalvo[];
   const agente = agentes.find((a) => a.id === valor);
   const prompt = agente ? promptUnificado(agente).trim() : "";
   const voz = normalizarVoz(agente?.voz);
+  const cabem = cortarConhecimento(prompt).length;
   return (
     <div className="space-y-3">
       <div className="space-y-2">
         <Label htmlFor="ia-agente">Agente de IA</Label>
-        <Select value={valor || SEM_AGENTE} onValueChange={(v) => onChange(v === SEM_AGENTE ? "" : v)}>
-          <SelectTrigger id="ia-agente"><SelectValue /></SelectTrigger>
+        <Select value={valor || (semAgente ? SEM_AGENTE : "")} onValueChange={(v) => onChange(v === SEM_AGENTE ? "" : v)}>
+          <SelectTrigger id="ia-agente"><SelectValue placeholder="Escolha um agente" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value={SEM_AGENTE}>Nenhum, só a missão</SelectItem>
+            {semAgente ? <SelectItem value={SEM_AGENTE}>{semAgente}</SelectItem> : null}
             {agentes.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -64,7 +65,7 @@ export function EscolhaAgente({ valor, onChange }: { valor: string; onChange: (i
           <CollapsibleTrigger className="group flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Prompt e voz de {agente.name}</span>
-              <span className="block text-sm text-muted-foreground">Voz {vozDoAtendente(voz.voz_id).nome}, velocidade {VELOCIDADES[voz.velocidade].toLowerCase()}, jeito {JEITOS[voz.jeito].toLowerCase()}</span>
+              <span className="block text-sm text-muted-foreground">Voz {vozDoAtendente(voz.voz_id).nome}, velocidade {VELOCIDADES[voz.velocidade].toLowerCase()}, jeito {JEITOS[voz.jeito].toLowerCase()}, em {IDIOMAS[idiomaDoAgente(agente.language)]}</span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
           </CollapsibleTrigger>
@@ -74,7 +75,7 @@ export function EscolhaAgente({ valor, onChange }: { valor: string; onChange: (i
           </CollapsibleContent>
         </Collapsible>
       ) : null}
-      {prompt.length > LIMITE_CONHECIMENTO ? <p role="status" className="text-sm font-medium">O prompt tem {prompt.length.toLocaleString("pt-BR")} letras. Na ligação entram as primeiras {LIMITE_CONHECIMENTO.toLocaleString("pt-BR")}.</p> : null}
+      {cabem < prompt.length ? <p role="status" className="text-sm font-medium">O prompt tem {prompt.length.toLocaleString("pt-BR")} letras. Na ligação entram as primeiras {cabem.toLocaleString("pt-BR")}.</p> : null}
     </div>
   );
 }

@@ -4,21 +4,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, Phone, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { EscolhaVoz, vozSemAjuste } from "@/components/voz/escolha-voz";
+import { EscolhaAgente } from "@/components/ligacao/ligacao-ia-form";
 import { LigacoesNav } from "@/components/voz/ligacoes-nav";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { translateError } from "@/lib/error-messages";
 import { listarAtendentesIa, salvarAtendenteIa } from "@/lib/atendente-ia.functions";
 import { moedaVoz } from "@/lib/voz-tarifas";
-import { PRECO_VOZ, vozDoAtendente } from "@/lib/vozes-atendente";
+import { PRECO_VOZ } from "@/lib/vozes-atendente";
 
 
 export const Route = createFileRoute("/_authenticated/atendente-ia")({
@@ -28,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/atendente-ia")({
       {
         name: "description",
         content:
-          "Configure o atendimento receptivo por IA de cada número: saudação, instruções, voz e transferências.",
+          "Configure o atendimento receptivo por IA de cada número: agente, saudação e transferências.",
       },
       { property: "og:title", content: "Atendente por IA — Omniasyn" },
       {
@@ -54,8 +53,7 @@ type Departamento = { id: number; nome: string; numero: string };
 type FormState = {
   usar_ia: boolean;
   saudacao: string;
-  prompt: string;
-  voz_id: string;
+  id_assistente: string;
   padrao: string;
   departamentos: Departamento[];
 };
@@ -66,8 +64,7 @@ function AtendenteIaPage() {
   const [form, setForm] = useState<FormState>({
     usar_ia: true,
     saudacao: "",
-    prompt: "",
-    voz_id: "",
+    id_assistente: "",
     padrao: "",
     departamentos: [],
   });
@@ -93,8 +90,7 @@ function AtendenteIaPage() {
     setForm({
       usar_ia: atual.usar_ia,
       saudacao: atual.saudacao,
-      prompt: atual.prompt,
-      voz_id: vozDoAtendente(atual.voz_id).id,
+      id_assistente: atual.id_assistente,
       padrao: atual.numero_transferencia_padrao ?? "",
       departamentos: Object.entries(atual.numeros_transferencia).map(([nome, numero], i) => ({
         id: i,
@@ -107,6 +103,7 @@ function AtendenteIaPage() {
   const salvar = useMutation({
     mutationFn: async () => {
       if (!atual) throw new Error("Selecione um número.");
+      if (form.usar_ia && !form.id_assistente && !atual.tem_texto_antigo) throw new Error("Escolha o agente de IA que vai atender este número.");
       const numeros_transferencia: Record<string, string> = {};
       for (const d of form.departamentos) {
         const nome = d.nome.trim();
@@ -127,9 +124,8 @@ function AtendenteIaPage() {
           telefone: atual.telefone,
           nome: atual.nome,
           usar_ia: form.usar_ia,
-          prompt: form.prompt,
+          id_assistente: form.id_assistente,
           saudacao: form.saudacao,
-          voz_id: form.voz_id || undefined,
           numeros_transferencia,
           numero_transferencia_padrao: form.padrao,
         },
@@ -164,7 +160,7 @@ function AtendenteIaPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Recepcionista IA</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Escolha um dos seus números e configure como a IA vai atender as ligações recebidas.
+            Escolha um dos seus números e o agente de IA que vai atender as ligações dele.
           </p>
         </div>
 
@@ -264,33 +260,30 @@ function AtendenteIaPage() {
 
                   {form.usar_ia && (
                     <>
+                      <EscolhaAgente
+                        valor={form.id_assistente}
+                        onChange={(id_assistente) => setForm((f) => ({ ...f, id_assistente }))}
+                        semAgente={atual.tem_texto_antigo ? "Instruções antigas deste número" : null}
+                      />
+                      {!form.id_assistente && atual.tem_texto_antigo ? (
+                        <p className="text-sm text-muted-foreground">Este número ainda atende com as instruções e a voz salvas antes nele. Escolha um agente para usar a mesma IA do WhatsApp e das ligações.</p>
+                      ) : null}
                       <div className="space-y-2">
                         <Label htmlFor="saudacao">Saudação (primeira fala)</Label>
                         <Input
                           id="saudacao"
+                          maxLength={1000}
                           value={form.saudacao}
                           onChange={(e) => setForm((f) => ({ ...f, saudacao: e.target.value }))}
                           placeholder="Olá! Bem-vindo à Clínica Sorriso. Como posso te ajudar hoje?"
                         />
+                        <p className="text-sm text-muted-foreground">Escreva no idioma do agente. A ligação recebida custa {moedaVoz(PRECO_VOZ)} por minuto iniciado.</p>
                       </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="prompt">Instruções da IA</Label>
-                        <Textarea
-                          id="prompt"
-                          rows={6}
-                          value={form.prompt}
-                          onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
-                          placeholder="Você é a recepcionista da clínica Sorriso. Seja alegre e prestativa..."
-                        />
-                      </div>
-
-                      <EscolhaVoz valor={vozSemAjuste(form.voz_id)} salva={atual.voz_id} onChange={(v) => setForm((f) => ({ ...f, voz_id: v }))} nota={`A ligação recebida custa ${moedaVoz(PRECO_VOZ)} por minuto iniciado, com qualquer voz.`} />
                     </>
                   )}
 
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <Label>Números de transferência</Label>
                       <Button
                         type="button"

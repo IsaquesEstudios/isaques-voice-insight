@@ -30,8 +30,25 @@ export function normalizarVoz(valor: unknown): VozDoAgente {
   };
 }
 
-/** Letras do prompt do agente que vão para a ligação: a sala leva tudo, e o LiveKit aceita até 64 KB. */
-export const LIMITE_CONHECIMENTO = 20_000;
+/** Quem fala na ligação, além da voz: o nome e o idioma do agente. */
+export type QuemFala = { nome: string; idioma: string };
+
+// A sala leva o prompt com os textos da ligação, e o LiveKit aceita até 64 KB no total.
+const LETRAS_CONHECIMENTO = 45_000;
+const BYTES_CONHECIMENTO = 48_000;
+/** O começo do prompt do agente que cabe na ligação. */
+export function cortarConhecimento(texto: string) {
+  const bytes = (t: string) => new TextEncoder().encode(JSON.stringify(t)).length;
+  let max = Math.min(texto.length, LETRAS_CONHECIMENTO), min = 0;
+  // Não separa as duas metades de um emoji.
+  const ate = (n: number) => texto.slice(0, n > 0 && n < texto.length && /[\uD800-\uDBFF]/.test(texto[n - 1] ?? "") ? n - 1 : n);
+  if (bytes(ate(max)) <= BYTES_CONHECIMENTO) return ate(max);
+  while (max - min > 1) {
+    const meio = Math.floor((min + max) / 2);
+    if (bytes(ate(meio)) <= BYTES_CONHECIMENTO) min = meio; else max = meio;
+  }
+  return ate(min);
+}
 export const LIMITE_REDIRECIONAMENTOS = 5;
 /** Com alguém em conversa redirecionada: a lista espera, ou segue com o próximo número livre. */
 export const ENQUANTO_ATENDE = { pausar: "Pausar a lista", proximo: "Usar o próximo número livre" } as const;

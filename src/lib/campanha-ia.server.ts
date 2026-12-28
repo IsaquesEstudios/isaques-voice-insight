@@ -1,7 +1,8 @@
 // Campanhas da IA: guarda a lista e, a cada minuto, chama os próximos contatos dentro do horário.
 import type { LeadCsv } from "./campanha-csv";
 import { dentroDaJanela, ehNoite, HORA_MAXIMA, HORA_MINIMA, prepararContatos, proximaManha, textosDoContato, type CampanhaIa, type CampanhaParaEditar, type CampanhaResumo, type ContatoResumo, type EdicaoCampanhaIa, type Proposito } from "./campanha-ia";
-import { adicionalVoz, LIMITE_CONHECIMENTO } from "./ligacao-ia";
+import { lerAgente } from "./agente-ligacao.server";
+import { adicionalVoz, cortarConhecimento, type QuemFala } from "./ligacao-ia";
 import { ligarComIa } from "./ligacao-ia.server";
 import { autorizarCampanha, bancoVoz, chamarBanco, vozAtiva } from "./voz.server";
 
@@ -24,7 +25,7 @@ export async function criarCampanhaIa(userId: string, d: CampanhaIa, conheciment
   const janela = janelaDe(inicio ?? agora);
   // Agendada nasce sem dias, para a rotina não ligar antes de a hora ser marcada.
   const id = await chamarBanco<string>("voz_campanha_criar", {
-    p_user: userId, p_linha: d.id_configuracao_sip, p_nome: d.nome, p_proposito: d.proposito, p_conhecimento: conhecimento.slice(0, LIMITE_CONHECIMENTO),
+    p_user: userId, p_linha: d.id_configuracao_sip, p_nome: d.nome, p_proposito: d.proposito, p_conhecimento: cortarConhecimento(conhecimento),
     p_simultaneas: d.simultaneas, p_dias: inicio ? [] : janela.dias, p_hora_inicio: janela.hora_inicio, p_hora_fim: janela.hora_fim, p_tentativas: d.tentativas, p_contatos: prontos,
   });
   if (inicio) {
@@ -109,7 +110,7 @@ export async function editarCampanhaIa(userId: string, d: EdicaoCampanhaIa, conh
   // "Agora" usa o relógio de verdade: é ele que o banco compara.
   if (inicio) await marcarInicio(d.id, d.inicio === "agora" ? new Date() : inicio);
   const { error: falha } = await banco.from("voz_campanhas").update({
-    nome: d.nome, linha_id: d.id_configuracao_sip, proposito: d.proposito, conhecimento: conhecimento.slice(0, LIMITE_CONHECIMENTO), simultaneas: d.simultaneas,
+    nome: d.nome, linha_id: d.id_configuracao_sip, proposito: d.proposito, conhecimento: cortarConhecimento(conhecimento), simultaneas: d.simultaneas,
     tentativas: d.tentativas, ...(inicio ? janelaDe(inicio) : {}),
   }).eq("id", d.id).eq("user_id", userId).in("status", ["ativa", "pausada"]);
   if (falha) throw new Error("Não foi possível salvar a campanha. Tente novamente.");
@@ -119,10 +120,16 @@ export async function editarCampanhaIa(userId: string, d: EdicaoCampanhaIa, conh
   return { ok: true as const };
 }
 
-type Ativa = { id: string; user_id: string; linha_id: string; proposito: Proposito; conhecimento: string; dias: number[]; hora_inicio: number; hora_fim: number; motivo: string | null };
+type Ativa = { id: string; user_id: string; linha_id: string; proposito: Proposito & { agente?: QuemFala }; conhecimento: string; dias: number[]; hora_inicio: number; hora_fim: number; motivo: string | null };
 type Tomado = LeadCsv & { id: string; tentativas: number };
 /** Motivos que valem para a conta toda: insistir com o próximo contato daria o mesmo erro. */
 const PAUSAM = new Set(["saldo", "limite_diario", "plano", "numero", "linha", "tronco", "config"]);
+
+/** A campanha usa o agente como ele está agora. Excluído, vale a cópia guardada; sem conseguir ler, dá erro e a rodada espera. */
+async function comAgenteAtual(c: Ativa): Promise<Ativa> {
+  const id = c.proposito.id_assistente, a = id ? await lerAgente(c.user_id, id) : null;
+  return a ? { ...c, conhecimento: a.prompt, proposito: { ...c.proposito, ...a.voz, agente: a.agente } } : c;
+}
 
 async function chamarContato(c: Ativa, t: Tomado, esperaAtendente?: number) {
   const banco = await bancoVoz();
@@ -171,8 +178,10 @@ export async function rodarCampanhas(o: { voltas?: number; intervaloMs?: number;
         const { error: adiar } = await banco.from("voz_campanha_contatos").update({ proxima_em: manha }).eq("campanha_id", c.id).eq("status", "pendente").gte("tentativas", 1).lt("proxima_em", manha);
         if (adiar) return console.error("campanha noite", adiar.message);
       }
+      const atual = await comAgenteAtual(c).catch((e) => console.error("campanha agente", e instanceof Error ? e.message : e));
+      if (!atual) return;
       const tomados = await chamarBanco<Tomado[]>("voz_campanha_tomar", { p_campanha: c.id });
-      await Promise.all(tomados.map((t) => chamarContato(c, t, esperaAtendente).catch((e) => console.error("campanha", e instanceof Error ? e.message : e))));
+      await Promise.all(tomados.map((t) => chamarContato(atual, t, esperaAtendente).catch((e) => console.error("campanha", e instanceof Error ? e.message : e))));
     }));
     await chamarBanco("voz_campanhas_conferir", {});
   }

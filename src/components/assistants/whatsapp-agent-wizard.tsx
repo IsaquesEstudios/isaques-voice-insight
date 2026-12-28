@@ -391,8 +391,8 @@ export function AgentWizardDialog({
 
               {etapa === 3 ? (
                 <>
-                  <p className="text-sm text-muted-foreground">Usada quando este agente fala por telefone, em Ligação e em Campanhas.</p>
-                  <EscolhaVoz valor={form.voz} nome={form.name.trim()} onChange={(voz_id) => setForm({ ...form, voz: { ...form.voz, voz_id } })} onAjuste={(m) => setForm({ ...form, voz: { ...form.voz, ...m } })} />
+                  <p className="text-sm text-muted-foreground">Usada quando este agente fala por telefone: Recepcionista IA, Ligação e Campanhas.</p>
+                  <EscolhaVoz valor={form.voz} nome={form.name.trim()} idioma={form.language} onChange={(m) => setForm({ ...form, voz: { ...form.voz, ...m } })} />
                 </>
               ) : null}
             </div>
