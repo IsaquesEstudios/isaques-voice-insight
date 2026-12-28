@@ -493,6 +493,10 @@ describe.skipIf(!pg)("banco", () => {
     expect(await (await camp()).listarContatosIa(B, l.id)).toEqual([]);
     expect((await (await camp()).listarContatosIa(A, l.id)).map((c) => c.resumo)).toEqual(["Resumo.", "Resumo.", "Resumo."]);
   });
+  test("campanha: finalização e redirecionamento chegam à IA, com o texto de cada contato", async () => {
+    await recarregar(20); await criarCamp({ contatos: [contato(1)], proposito: { ...PROPOSITO, despedida: "Até [dia], [nome]!", quando_transferir: "[nome] quiser um atendente", transferencia: "+5511988887777" } }); await rodar();
+    expect(JSON.parse(criadas[0].metadata)).toMatchObject({ despedida: "Até dia 1, P1!", quando_transferir: "P1 quiser um atendente", numero_transferencia_padrao: "+5511988887777" });
+  });
   test("campanha: das 21h às 8h não disca; pausada também não", async () => {
     await recarregar(20); const { id } = await criarCamp();
     await rodar(new Date("2026-12-29T00:00:00Z")); await rodar(new Date("2026-12-29T10:59:00Z"));

@@ -15,7 +15,7 @@ export const ligacaoIaSchema = z.object({
   telefone_destino: e164,
   id_configuracao_sip: z.string().min(1, "Escolha o número de origem."),
   nome: z.string().trim().max(80).default(""),
-  objetivo: z.string().trim().min(1, "Escreva o objetivo da ligação.").max(1000),
+  objetivo: z.string().trim().min(1, "Escreva o objetivo da ligação.").max(4000),
   sucesso: z.string().trim().max(500).default(""),
   contexto: z.string().trim().max(4000).default(""),
   saudacao: z.string().trim().min(1, "Escreva a primeira fala.").max(500),
@@ -23,6 +23,9 @@ export const ligacaoIaSchema = z.object({
   velocidade: z.enum(["devagar", "normal", "rapida"]).default("normal"),
   jeito: z.enum(["acolhedor", "formal", "animado", "direto"]).default("acolhedor"),
   transferencia: z.union([e164, z.literal("")]).default(""),
+  quando_transferir: z.string().trim().max(500).default(""),
+  /** Dita antes de desligar; vazia, a IA se despede do jeito dela. */
+  despedida: z.string().trim().max(300).default(""),
   id_assistente: z.string().uuid("Assistente inválido").optional(),
 });
 export type LigacaoIa = z.output<typeof ligacaoIaSchema>;

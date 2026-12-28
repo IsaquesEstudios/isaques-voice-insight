@@ -17,9 +17,9 @@ export const Route = createFileRoute("/_authenticated/campanhas")({
   head: () => ({
     meta: [
       { title: "Campanhas — Omniasyn" },
-      { name: "description", content: "A IA liga para a sua lista com um propósito e traz o resumo de cada conversa." },
+      { name: "description", content: "A IA liga para a sua lista com uma missão e traz o resumo de cada conversa." },
       { property: "og:title", content: "Campanhas — Omniasyn" },
-      { property: "og:description", content: "A IA liga para a sua lista com um propósito e traz o resumo de cada conversa." },
+      { property: "og:description", content: "A IA liga para a sua lista com uma missão e traz o resumo de cada conversa." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -60,7 +60,7 @@ function CampanhasPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{aberta === NOVA ? "Nova campanha" : editando ? "Editar campanha" : "Campanhas"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">A IA liga para a sua lista com um propósito e traz o resumo de cada conversa.</p>
+            <p className="mt-1 text-sm text-muted-foreground">A IA liga para a sua lista com uma missão e traz o resumo de cada conversa.</p>
           </div>
           {aberta
             ? <Button variant="outline" onClick={() => abrir("")}><ArrowLeft className="mr-2 h-4 w-4" />Todas as campanhas</Button>
@@ -85,7 +85,7 @@ function CampanhasPage() {
             ) : !campanhas.length ? (
               <div className="space-y-1 py-6 text-center">
                 <p className="font-medium">Nenhuma campanha ainda</p>
-                <p className="text-sm text-muted-foreground">Importe uma lista, escreva o propósito e a IA liga na hora ou no horário que você agendar.</p>
+                <p className="text-sm text-muted-foreground">Importe uma lista, escreva a missão e a IA liga na hora ou no horário que você agendar.</p>
               </div>
             ) : (
               <ul className="-mx-2 divide-y divide-border">

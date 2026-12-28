@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { campanhaIaSchema, deBrasilia, ehNoite, paraBrasilia, proximaManha, dentroDaJanela, editarCampanhaIaSchema, proximoInicio, prepararContatos, textosDoContato } from "./campanha-ia";
+import { campanhaIaSchema, deBrasilia, ehNoite, paraBrasilia, proximaManha, dentroDaJanela, editarCampanhaIaSchema, proximoInicio, pendenciaCampanha, prepararContatos, propositoAntigo, textosDoContato } from "./campanha-ia";
 
 const P = { objetivo: "Confirmar com [nome] o horário de [Dia e hora].", sucesso: "", contexto: "", saudacao: "Oi, [nome]!", voz_id: "xai/tts-1:ara", velocidade: "normal", jeito: "formal", transferencia: "" };
 const lead = (nome, telefone, campos = {}) => ({ nome, telefone, campos });
@@ -46,4 +46,21 @@ test("editar dispensa a lista e o início", () => {
   const ok = { id: "ab4818ab-f9d7-464b-b80c-a104cd7452c7", nome: "Teste", id_configuracao_sip: "l", proposito: P, simultaneas: 2, tentativas: 3 };
   expect(editarCampanhaIaSchema.safeParse(ok).success).toBe(true);
   for (const m of [{ id: "x" }, { inicio: "x" }]) expect(editarCampanhaIaSchema.safeParse({ ...ok, ...m }).success).toBe(false);
+});
+test("campanha pede missão, início e redirecionamento completo; o resto é opcional", () => {
+  const ok = { objetivo: "Convidar [nome].", saudacao: "Oi, [nome]!", despedida: "", quando_transferir: "", transferencia: "" };
+  const p = (m, colunas = []) => pendenciaCampanha({ ...ok, ...m }, colunas);
+  expect(p({})).toBe("");
+  expect(p({ objetivo: " " })).toContain("missão");
+  expect(p({ saudacao: "" })).toContain("início");
+  expect(p({ quando_transferir: "pedir" })).toContain("número");
+  expect(p({ transferencia: "11999998888" })).toContain("quando");
+  expect(p({ quando_transferir: "pedir", transferencia: "123" })).toContain("número");
+  expect(p({ quando_transferir: "pedir", transferencia: "11 99999-8888" })).toBe("");
+  expect(p({ despedida: "Até [dia]!" })).toContain("[dia]");
+  expect(p({ despedida: "Até [dia]!" }, ["dia"])).toBe("");
+});
+test("campanha antiga abre com tudo na missão", () => {
+  expect(propositoAntigo({ ...P, objetivo: "Vender.", sucesso: "Aceitou.", contexto: "Rua A.", transferencia: "+5511999998888" }))
+    .toMatchObject({ objetivo: "Vender.\nDeu certo se: Aceitou.\nRua A.", sucesso: "", contexto: "", quando_transferir: "A pessoa pedir para falar com alguém.", despedida: "" });
 });

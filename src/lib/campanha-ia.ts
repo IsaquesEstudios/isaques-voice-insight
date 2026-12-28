@@ -1,7 +1,7 @@
 // Campanha de ligações da IA: um propósito para a lista toda, com as colunas da planilha mudando por contato.
 import { z } from "zod";
 
-import { camposDesconhecidos, normalizarCampo, partesPrompt, preencherPrompt, type LeadCsv } from "./campanha-csv";
+import { camposDesconhecidos, normalizarCampo, normalizarTelefone, partesPrompt, preencherPrompt, type LeadCsv } from "./campanha-csv";
 import { ligacaoIaSchema, preencherNome, type LigacaoIa } from "./ligacao-ia";
 import { classificarNumero, LIMITE_SIMULTANEAS } from "./voz-tarifas";
 
@@ -75,8 +75,10 @@ export function proximaManha(agora: Date) {
 }
 export const dataEHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-type Textos = Pick<LigacaoIa, "objetivo" | "sucesso" | "contexto" | "saudacao">;
-const textosDe = (p: Textos) => [p.objetivo, p.sucesso, p.contexto, p.saudacao];
+const CAMPOS_TEXTO = ["objetivo", "sucesso", "contexto", "saudacao", "quando_transferir", "despedida"] as const;
+// Campanhas salvas antes de um campo existir não o têm.
+type Textos = Partial<Pick<LigacaoIa, (typeof CAMPOS_TEXTO)[number]>>;
+const textosDe = (p: Textos) => CAMPOS_TEXTO.map((c) => p[c] ?? "");
 
 /** O que a IA vai falar com este contato. */
 export function textosDoContato(p: Textos, c: LeadCsv) {
@@ -85,11 +87,30 @@ export function textosDoContato(p: Textos, c: LeadCsv) {
   const { nome: _nome, ...campos } = c.campos;
   void _nome;
   const trocar = (t: string) => preencherNome(preencherPrompt(t, campos), nome);
-  return { nome, objetivo: trocar(p.objetivo), sucesso: trocar(p.sucesso), contexto: trocar(p.contexto), saudacao: trocar(p.saudacao) };
+  return { nome, ...(Object.fromEntries(CAMPOS_TEXTO.map((t) => [t, trocar(p[t] ?? "")])) as Record<(typeof CAMPOS_TEXTO)[number], string>) };
 }
 
 /** Marcadores do texto que não são colunas da lista. */
 export const marcadoresSemColuna = (p: Textos, campos: string[]) => camposDesconhecidos(textosDe(p).join("\n"), [...campos, "nome"]);
+
+/** O que ainda falta escrever na campanha, em uma frase. Vazio = pronto. */
+export function pendenciaCampanha(p: Pick<LigacaoIa, "objetivo" | "saudacao" | "despedida" | "quando_transferir" | "transferencia">, colunas: string[]) {
+  if (!p.objetivo.trim()) return "Escreva a missão da campanha.";
+  if (!p.saudacao.trim()) return "Escreva a mensagem de início.";
+  if (p.quando_transferir.trim() && !classificarNumero(normalizarTelefone(p.transferencia))) return "Informe o número com DDD para redirecionar.";
+  if (p.transferencia.trim() && !p.quando_transferir.trim()) return "Escreva quando redirecionar, ou apague o número.";
+  const falta = marcadoresSemColuna(p, colunas);
+  return falta.length ? `Não há coluna ${falta.map((c) => `[${c}]`).join(", ")} na lista. Troque pelo texto certo.` : "";
+}
+
+/** Campanhas salvas com "deu certo se" e "o que ela precisa saber" abrem com tudo na missão. */
+export function propositoAntigo(p: Partial<Proposito>) {
+  return {
+    ...p, sucesso: "", contexto: "", despedida: p.despedida ?? "",
+    objetivo: [p.objetivo, p.sucesso && `Deu certo se: ${p.sucesso}`, p.contexto].filter(Boolean).join("\n"),
+    quando_transferir: p.quando_transferir || (p.transferencia ? "A pessoa pedir para falar com alguém." : ""),
+  };
+}
 
 /** Separa quem pode ser chamado: telefone do Brasil e todas as colunas usadas no texto preenchidas. */
 export function prepararContatos(p: Textos, contatos: LeadCsv[]) {

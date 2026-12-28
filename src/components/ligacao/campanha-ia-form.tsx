@@ -5,19 +5,23 @@ import Papa from "papaparse";
 import { toast } from "sonner";
 
 import { AndamentoIa } from "@/components/ligacao/andamento-ia";
-import { FORM_LIGACAO_IA, LigacaoIaForm, pendenciaIa } from "@/components/ligacao/ligacao-ia-form";
+import { EscolhaAssistente, FORM_LIGACAO_IA, VozEJeito } from "@/components/ligacao/ligacao-ia-form";
 import { LINHAS_KEY } from "@/components/ligacao/linhas-sip-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { lerLeads, normalizarTelefone, type LeadCsv } from "@/lib/campanha-csv";
-import { dataEHora, deBrasilia, ehNoite, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, paraBrasilia, prepararContatos, proximaManha, textosDoContato, type CampanhaParaEditar } from "@/lib/campanha-ia";
+import { dataEHora, deBrasilia, ehNoite, HORA_MAXIMA, HORA_MINIMA, LIMITE_CONTATOS, paraBrasilia, pendenciaCampanha, prepararContatos, propositoAntigo, proximaManha, textosDoContato, type CampanhaParaEditar } from "@/lib/campanha-ia";
 import { translateError } from "@/lib/error-messages";
 import { criarCampanha, editarCampanha, fazerLigacao, listarLinhasSip } from "@/lib/ligacao.functions";
 import { adicionalVoz } from "@/lib/ligacao-ia";
 import { classificarNumero, HORAS_INCLUSAS, moedaVoz, TARIFA_LINHA_PROPRIA, TARIFAS } from "@/lib/voz-tarifas";
 import { cn } from "@/lib/utils";
+
+/** Quem não atende é chamado até 3 vezes ao todo. */
+const TENTATIVAS = 3;
 
 type Lista = { arquivo: string; campos: string[]; contatos: LeadCsv[]; ignorados: number };
 
@@ -58,11 +62,11 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
   const [lista, setLista] = useState<Lista | null>(editar ? { arquivo: "", campos: [...new Set(editar.contatos.flatMap((c) => Object.keys(c.campos)))], contatos: editar.contatos, ignorados: 0 } : null);
   const [lendo, setLendo] = useState(false);
   const [arrastando, setArrastando] = useState(false);
-  const [ia, setIa] = useState({ ...FORM_LIGACAO_IA, ...editar?.proposito });
+  const [ia, setIa] = useState({ ...FORM_LIGACAO_IA, despedida: "", quando_transferir: "", ...(editar ? propositoAntigo(editar.proposito) : {}) });
+  const mudarIa = (m: Partial<typeof ia>) => setIa((a) => ({ ...a, ...m }));
   const [agendar, setAgendar] = useState(!!editar?.inicio);
   const [quando, setQuando] = useState(() => paraBrasilia(editar?.inicio ? new Date(editar.inicio) : proximaManha(new Date())));
   const [simultaneas, setSimultaneas] = useState(editar?.simultaneas ?? 2);
-  const [tentativas, setTentativas] = useState(editar?.tentativas ?? 3);
   const [meuNumero, setMeuNumero] = useState("");
   const [teste, setTeste] = useState<string | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -80,7 +84,7 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
 
   const { nome: _n, id_assistente, ...textos } = ia;
   void _n;
-  const proposito = { ...textos, ...(id_assistente ? { id_assistente } : {}) };
+  const proposito = { ...textos, transferencia: ia.transferencia.trim() ? normalizarTelefone(ia.transferencia) : "", ...(id_assistente ? { id_assistente } : {}) };
   const { prontos, fora, semCampo } = prepararContatos(ia, lista?.contatos ?? []);
   const deFora = [
     lista?.ignorados ? `${lista.ignorados} sem telefone válido ou repetidos` : "",
@@ -88,7 +92,7 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
     semCampo ? `${semCampo} sem alguma coluna usada no texto` : "",
   ].filter(Boolean).join(", ");
 
-  const pendenciaTexto = !lista ? "Importe a lista de contatos." : pendenciaIa(ia, lista.campos) || (editar && semCampo ? `${semCampo} contato(s) não têm uma das colunas usadas no texto.` : !prontos.length ? "Nenhum contato da lista pode ser chamado." : "");
+  const pendenciaTexto = !lista ? "Importe a lista de contatos." : pendenciaCampanha(ia, lista.campos) || (editar && semCampo ? `${semCampo} contato(s) não têm uma das colunas usadas no texto.` : !prontos.length ? "Nenhum contato da lista pode ser chamado." : "");
   /** Depois da primeira ligação, o início não muda mais. */
   const mudaInicio = !editar?.comecou;
   const marcado = agendar ? deBrasilia(quando.data, quando.hora) : null;
@@ -100,7 +104,7 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
   const inicio = agendar ? (marcado?.toISOString() ?? "") : "agora";
   const salvar = useMutation({
     mutationFn: async () => {
-      const dados = { nome, id_configuracao_sip: linhaId, proposito, simultaneas, tentativas };
+      const dados = { nome, id_configuracao_sip: linhaId, proposito, simultaneas, tentativas: editar?.tentativas ?? TENTATIVAS };
       if (editar) {
         const r = await editarCampanha({ data: { ...dados, id: editar.id, ...(mudaInicio ? { inicio } : {}) } });
         return r.ok ? { ok: true as const, id: editar.id, aviso: "Campanha salva." } : r;
@@ -165,12 +169,41 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
         )}
       </section>
 
-      <div className="border-t border-border pt-6"><LigacaoIaForm valor={ia} onChange={setIa} colunas={lista?.campos ?? []} /></div>
+      <section className="space-y-4 border-t border-border pt-6" aria-labelledby="camp-missao-titulo">
+        <div>
+          <h2 id="camp-missao-titulo" className="text-base font-semibold">O que a IA vai fazer</h2>
+          <p className="text-sm text-muted-foreground">Para mudar o texto em cada ligação, use {[...new Set(["nome", ...(lista?.campos ?? [])])].map((c) => `[${c}]`).join(" ")}.</p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="camp-missao">Missão</Label>
+          <Textarea id="camp-missao" rows={5} maxLength={4000} value={ia.objetivo} onChange={(e) => mudarIa({ objetivo: e.target.value })} placeholder="Convidar [nome] para conhecer o plano novo e tirar dúvidas. O plano custa R$ 99 por mês." />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="camp-abertura">Mensagem de início</Label>
+            <Textarea id="camp-abertura" rows={3} maxLength={500} value={ia.saudacao} onChange={(e) => mudarIa({ saudacao: e.target.value })} placeholder="Oi, [nome]! Sou a assistente virtual da Clínica Sorriso." />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="camp-final">Mensagem de finalização (opcional)</Label>
+            <Textarea id="camp-final" rows={3} maxLength={300} value={ia.despedida} onChange={(e) => mudarIa({ despedida: e.target.value })} placeholder="Obrigada pela atenção, [nome]. Até logo!" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="camp-quando-transferir">Redirecionar quando (opcional)</Label>
+            <Textarea id="camp-quando-transferir" rows={3} maxLength={500} value={ia.quando_transferir} onChange={(e) => mudarIa({ quando_transferir: e.target.value })} placeholder="A pessoa quiser contratar ou pedir um atendente." />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="camp-transferencia">Redirecionar para o número</Label>
+            <Input id="camp-transferencia" inputMode="tel" maxLength={20} value={ia.transferencia} onChange={(e) => mudarIa({ transferencia: e.target.value })} placeholder="11 99999-9999" />
+          </div>
+        </div>
+        <VozEJeito valor={ia} mudar={mudarIa} />
+        <div className="lg:max-w-[calc(50%-0.5rem)]"><EscolhaAssistente valor={ia.id_assistente} onChange={(id_assistente) => mudarIa({ id_assistente })} /></div>
+      </section>
 
       <section className="space-y-4 border-t border-border pt-6" aria-labelledby="camp-quando">
         <div>
           <h2 id="camp-quando" className="text-base font-semibold">Quando ligar</h2>
-          <p className="text-sm text-muted-foreground">Horário de Brasília. Quem não atender é chamado de novo 2 horas depois. Das {HORA_MAXIMA}h às {HORA_MINIMA}h as ligações param e continuam de manhã.</p>
+          <p className="text-sm text-muted-foreground">Horário de Brasília. Quem não atender é chamado de novo 2 horas depois, até {editar?.tentativas ?? TENTATIVAS} vezes ao todo. Das {HORA_MAXIMA}h às {HORA_MINIMA}h as ligações param e continuam de manhã.</p>
         </div>
         {mudaInicio ? (
           <div className="space-y-3">
@@ -195,14 +228,13 @@ export function CampanhaIaForm({ editar, onSalva, onCancelar }: { editar?: Campa
         ) : <p className="text-sm">A campanha já começou a ligar, então o início não muda mais.</p>}
         <div className="grid max-w-md grid-cols-2 gap-4">
           <Escolha id="camp-simultaneas" titulo="Ao mesmo tempo" valor={String(simultaneas)} onChange={(v) => setSimultaneas(Number(v))} opcoes={[["1", "1 ligação"], ["2", "2 ligações"]]} />
-          <Escolha id="camp-tentativas" titulo="Tentativas" valor={String(tentativas)} onChange={(v) => setTentativas(Number(v))} opcoes={[["1", "1 vez"], ["2", "Até 2 vezes"], ["3", "Até 3 vezes"]]} />
         </div>
       </section>
 
       <section className="space-y-3 border-t border-border pt-6" aria-labelledby="camp-teste">
         <div>
           <h2 id="camp-teste" className="text-base font-semibold">Testar antes (opcional)</h2>
-          <p className="text-sm text-muted-foreground">{prontos[0] ? `A IA liga para você como se fosse ${prontos[0].nome}. O teste é cobrado como uma ligação comum.` : "Depois de importar a lista e escrever o propósito, a IA pode ligar para você."}</p>
+          <p className="text-sm text-muted-foreground">{prontos[0] ? `A IA liga para você como se fosse ${prontos[0].nome}. O teste é cobrado como uma ligação comum.` : "Depois de importar a lista e escrever a missão, a IA pode ligar para você."}</p>
         </div>
         {teste ? <AndamentoIa key={teste} id={teste} para={numeroTeste} onNova={() => setTeste(null)} /> : (
           <div className="flex flex-col gap-2 sm:flex-row">
