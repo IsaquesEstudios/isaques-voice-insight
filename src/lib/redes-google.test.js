@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 let tabelas, pedidos, respostas;
-const combina = (l, fs) => fs.every(([c, v]) => l[c] === v);
+const combina = (l, fs) => fs.every(([c, v, antes]) => (antes ? l[c] < v : l[c] === v));
 const chatDb = { from: (t) => {
   let acao = "select", dados; const fs = [];
   const executar = () => {
@@ -13,7 +13,7 @@ const chatDb = { from: (t) => {
     if (acao === "upsert") { tabelas[t] = tabelas[t].filter((l) => !(l.user_id === dados.user_id && l.servico === dados.servico)); tabelas[t].push({ ...dados }); }
     return { data: alvo, error: null };
   };
-  const q = { select: () => q, eq: (c, v) => { fs.push([c, v]); return q; }, limit: () => q, update: (v) => { acao = "update"; dados = v; return q; }, delete: () => { acao = "delete"; return q; },
+  const q = { select: () => q, eq: (c, v) => { fs.push([c, v]); return q; }, limit: () => q, order: () => q, is: (c, v) => { fs.push([c, v]); return q; }, lt: (c, v) => { fs.push([c, v, true]); return q; }, update: (v) => { acao = "update"; dados = v; return q; }, delete: () => { acao = "delete"; return q; },
     upsert: (v) => { acao = "upsert"; dados = v; return q; }, maybeSingle: async () => { const r = executar(); return { ...r, data: r.data?.[0] ?? null }; }, then: (ok, e) => Promise.resolve(executar()).then(ok, e) };
   return q;
 } };
@@ -91,6 +91,31 @@ describe("conectar", () => {
 });
 
 describe("usar e desconectar", () => {
+  test("reconectar a mesma conta com a lista de empresas fora do ar mantém a empresa", async () => {
+    tabelas.google_redes_conexoes = [empresa()];
+    respostas = [["/token", json({ access_token: "A", refresh_token: "R", scope: r.ESCOPOS.google_negocio[0], id_token: idToken("a@x.com") })], ["/accounts?", json({}, 503)]];
+    expect(await c.concluirConexao("u1", "google_negocio", "code")).toBe("ok");
+    expect(tabelas.google_redes_conexoes[0]).toMatchObject({ conta_id: "77", refresh_ciphertext: "cifra(R)", conta_dados: { contaPai: "accounts/5" } });
+  });
+  test("Agenda sem e-mail gravado conta como em uso; ao sair dela sem outra conexão, retira a permissão", async () => {
+    tabelas.google_calendar_conexoes = [{ user_id: "u1", email_google: null }];
+    expect(await c.revogarSeLivre("u1", "a@x.com", "t")).toBe(false);
+    tabelas.google_calendar_conexoes = []; respostas = [["revoke", json({})]];
+    expect(await c.revogarSeLivre("u1", null, "t")).toBe(true);
+    tabelas.google_redes_conexoes = [linha()];
+    expect(await c.revogarSeLivre("u1", null, "t")).toBe(false);
+  });
+  test("rotina semanal atualiza o nome da conta e apaga a conexão retirada no Google", async () => {
+    const antiga = new Date(Date.now() - 8 * 864e5).toISOString();
+    tabelas.google_redes_conexoes = [linha({ atualizado_em: antiga })];
+    respostas = [["/channels", json({ items: [{ id: "UC1", snippet: { title: "Nome novo" } }] })]];
+    await c.revisarConexoes();
+    expect(tabelas.google_redes_conexoes[0].conta_nome).toBe("Nome novo");
+    Object.assign(tabelas.google_redes_conexoes[0], { atualizado_em: antiga, expires_at: new Date(0).toISOString() });
+    respostas = [["/token", json({ error: "invalid_grant" }, 400)]];
+    await c.revisarConexoes();
+    expect(tabelas.google_redes_conexoes).toEqual([]);
+  });
   test("renova o acesso vencido; autorização retirada pede nova conexão", async () => {
     tabelas.google_redes_conexoes = [linha({ expires_at: new Date(0).toISOString() })];
     respostas = [["/token", json({ access_token: "novo", expires_in: 3600 })]];
@@ -104,7 +129,7 @@ describe("usar e desconectar", () => {
     expect(await c.desconectar("u1", "youtube")).toEqual({ revogado: false });
     expect([pedidos.length, tabelas.google_redes_conexoes.length]).toEqual([0, 0]);
     tabelas.google_redes_conexoes = [empresa()];
-    expect(await c.revogarSeLivre("a@x.com", "agenda")).toBe(false);
+    expect(await c.revogarSeLivre("u1", "a@x.com", "agenda")).toBe(false);
   });
   test("única conexão: retira a permissão, sem o código no endereço, e apaga os dados", async () => {
     tabelas.google_redes_conexoes = [linha()]; tabelas.redes_contas = [{ user_id: "u1", rede: "youtube" }, { user_id: "u1", rede: "instagram" }];
@@ -114,7 +139,7 @@ describe("usar e desconectar", () => {
   });
   test("sem a tabela nova, a Agenda continua sendo retirada do Google", async () => {
     delete tabelas.google_redes_conexoes; respostas = [["revoke", json({})]];
-    expect(await c.revogarSeLivre("a@x.com", "t")).toBe(true);
+    expect(await c.revogarSeLivre("u1", "a@x.com", "t")).toBe(true);
   });
 });
 

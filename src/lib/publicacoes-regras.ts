@@ -22,7 +22,7 @@ export const REENVIAR = "O arquivo já foi apagado do painel. Crie a publicaçã
 
 /** Falha vinda da rede, com o que dá para fazer a respeito. */
 export class ErroRede extends Error {
-  constructor(mensagem: string, readonly tipo: "definitivo" | "temporario" | "limite" | "sem_resposta") {
+  constructor(mensagem: string, readonly tipo: "definitivo" | "temporario" | "limite" | "sem_resposta", /** A rede garantiu que nada foi criado. */ readonly nadaCriado = false) {
     super(mensagem);
   }
 }
@@ -64,7 +64,9 @@ export const arquivosDisponiveis = (c: Conteudo, opcoes: OpcoesPostagem) =>
   !c.arquivos_liberados_em || !arquivosDe(c.midias, [opcoes]).length;
 
 /** Como tentar de novo: aproveitar o que a rede já recebeu, reenviar os arquivos ou pedir outro envio. */
-export function planoRepeticao(d: Pick<LinhaDestino, "container_id" | "recebido_em" | "opcoes">, conteudo: Conteudo): "aproveitar" | "reenviar" | "sem_arquivo" {
+export function planoRepeticao(d: Pick<LinhaDestino, "container_id" | "recebido_em" | "opcoes"> & Partial<Pick<LinhaDestino, "rede" | "publicando_em">>, conteudo: Conteudo): "aproveitar" | "confirmar" | "reenviar" | "sem_arquivo" {
+  // Nas redes do Google, o pedido que cria a publicação já saiu e ficou sem confirmação: primeiro pergunta se ela existe.
+  if ((d.rede === "youtube" || d.rede === "google_negocio") && d.publicando_em) return "confirmar";
   // O passo seguinte confere o contêiner na rede antes de publicar, então nada sai duas vezes.
   if (d.container_id && d.recebido_em) return "aproveitar";
   return arquivosDisponiveis(conteudo, d.opcoes) ? "reenviar" : "sem_arquivo";

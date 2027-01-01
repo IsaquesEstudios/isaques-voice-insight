@@ -82,8 +82,8 @@ async function criar(userId: string, dados: ReturnType<typeof validaPublicacao>)
     console.error("publicacao_criar", error?.message);
     throw new Error("Não foi possível salvar a publicação.");
   }
-  // Os que são para agora começam já; se algo falhar aqui, a rotina de cada minuto continua.
-  await Promise.allSettled(dados.destinos.filter((d) => !d.agendadoPara)
+  // Vídeo do YouTube demora a subir e fica só com a rotina, para a tela não esperar. Os outros para agora começam já; se algo falhar aqui, a rotina de cada minuto continua.
+  await Promise.allSettled(dados.destinos.filter((d) => !d.agendadoPara && d.rede !== "youtube")
     .map((d) => fila.processarPublicacoes({ userId, rede: d.rede, contaId: d.contaId }, 3)));
   return { id: String(id), agendada: dados.destinos.every((d) => d.agendadoPara) };
 }
@@ -153,19 +153,17 @@ export const painelPostagensInstagram = createServerFn({ method: "POST" })
     return { limite, postagens, ativacaoPendente: false, falha: false };
   });
 
-/** Publicações da conta conectada no YouTube ou no Google Meu Negócio; também avança as que estão em andamento. */
+/** Publicações da conta conectada no YouTube ou no Google Meu Negócio. Só lê: quem envia é a rotina de cada minuto. */
 export const painelPublicacoesGoogle = createServerFn({ method: "POST" })
   .middleware([requirePublicacoesRedes])
   .inputValidator(validaServico)
   .handler(async ({ data, context }) => {
     podePublicarNa(data.servico, context);
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-    const fila = await import("./publicacoes-fila.server");
     const userId = String(context.userId);
     const { data: conta } = await chatDb.from("redes_contas").select("conta_id").eq("user_id", userId).eq("rede", data.servico).eq("ativa", true).maybeSingle();
     const contaId = (conta as { conta_id?: string } | null)?.conta_id;
     if (!contaId) return { postagens: [], falha: false };
-    await fila.processarPublicacoes({ userId, rede: data.servico, contaId }, 1).catch(() => undefined);
     const { data: linhas, error } = await chatDb.from(DESTINOS).select("id, tipo, legenda, opcoes, agendado_para, status, erro, aviso, permalink")
       .eq("user_id", userId).eq("rede", data.servico).eq("conta_id", contaId).order("agendado_para", { ascending: false }).limit(40);
     const postagens = ((linhas ?? []) as unknown as LinhaDestino[]).map((p) => ({
@@ -212,7 +210,8 @@ export const repetirPostagemInstagram = createServerFn({ method: "POST" })
     const plano = planoRepeticao(d, conteudo as unknown as Conteudo);
     if (plano === "sem_arquivo") throw new Error(REENVIAR);
     const { data: ok } = await chatDb.from(DESTINOS).update({
-      ...(plano === "aproveitar" ? { status: "pronto" } : { status: "agendado", filhos: [], container_id: null, recebido_em: null }),
+      ...(plano === "aproveitar" ? { status: "pronto" } : plano === "confirmar" ? { status: "publicando", preparado_em: new Date().toISOString() }
+        : { status: "agendado", filhos: [], container_id: null, recebido_em: null, publicando_em: null }),
       erro: null, aviso: null, avisado_em: null, tentativas: 0, proxima_em: null, agendado_para: new Date().toISOString(),
     } as never).eq("id", d.id).eq("user_id", userId).eq("status", d.status).select("id");
     if (!ok?.length) throw new Error("Publicação não encontrada.");

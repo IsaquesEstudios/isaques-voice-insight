@@ -70,7 +70,7 @@ export function useEnviarPublicacao({ servico, contaId, arquivo, conferir, monta
         throw e;
       }
     },
-    onSuccess: (r) => { toast.success(r.agendada ? "Publicação agendada." : "Publicação enviada. Acompanhe o andamento na lista abaixo."); setData(""); setQuando("agora"); limpar(); },
+    onSuccess: (r) => { toast.success(r.agendada ? "Publicação agendada." : servico === "youtube" ? "Vídeo na fila. O envio ao YouTube começa em cerca de 1 minuto." : "Publicação enviada. Acompanhe o andamento na lista abaixo."); setData(""); setQuando("agora"); limpar(); },
     onError: (e) => toast.error(mensagem(e, "Não foi possível publicar.")),
     onSettled: () => { setEtapa(""); void cliente.invalidateQueries({ queryKey: chave(servico) }); },
   });
@@ -93,7 +93,7 @@ export function useEnviarPublicacao({ servico, contaId, arquivo, conferir, monta
 export function ListaPublicacoes({ servico }: { servico: ServicoGoogle }) {
   const cliente = useQueryClient();
   const buscar = useServerFn(painelPublicacoesGoogle), excluir = useServerFn(excluirPostagemInstagram), repetir = useServerFn(repetirPostagemInstagram);
-  const lista = useQuery({ queryKey: chave(servico), queryFn: () => buscar({ data: { servico } }), refetchInterval: (q) => (q.state.data?.postagens.some((p) => EM_ANDAMENTO.includes(p.status)) ? 5000 : 60_000) });
+  const lista = useQuery({ queryKey: chave(servico), queryFn: () => buscar({ data: { servico } }), refetchInterval: (q) => (q.state.data?.postagens.some((p) => EM_ANDAMENTO.includes(p.status) || (p.status === "agendado" && Date.parse(p.agendadoPara) <= Date.now())) ? 10_000 : 60_000) });
   const acao = useMutation({
     mutationFn: (a: { id: string; repetir?: boolean }) => (a.repetir ? repetir({ data: { id: a.id } }) : excluir({ data: { id: a.id } })),
     onSuccess: () => void cliente.invalidateQueries({ queryKey: chave(servico) }), onError: (e) => toast.error(mensagem(e, "Não foi possível concluir.")),
@@ -105,13 +105,13 @@ export function ListaPublicacoes({ servico }: { servico: ServicoGoogle }) {
       {lista.isError || lista.data?.falha ? <FalhaCarregar texto={mensagem(lista.error, "Não foi possível carregar as publicações.")} tentar={() => void lista.refetch()} />
         : !itens.length ? <p className={apoio} role="status">{lista.isPending ? "Carregando publicações…" : "As publicações criadas aqui aparecem nesta lista."}</p> : null}
       {itens.map((p) => {
-        const andando = EM_ANDAMENTO.includes(p.status);
+        const andando = EM_ANDAMENTO.includes(p.status), naFila = p.status === "agendado" && Date.parse(p.agendadoPara) <= Date.now();
         return (
           <Card key={p.id}>
             <div className="flex flex-col gap-[var(--space-3)] sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 flex-col gap-[var(--space-2)]">
                 <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-                  <Badge variant={p.status === "publicado" ? "success" : p.status === "erro" ? "destructive" : andando ? "warning" : "primary"}>{p.status === "publicado" ? "Publicada" : p.status === "erro" ? "Não publicada" : andando ? "Publicando" : "Agendada"}</Badge>
+                  <Badge variant={p.status === "publicado" ? "success" : p.status === "erro" ? "destructive" : andando ? "warning" : "primary"}>{p.status === "publicado" ? "Publicada" : p.status === "erro" ? "Não publicada" : andando ? "Publicando" : naFila ? "Na fila" : "Agendada"}</Badge>
                   <span className={apoio}>{dataHora(p.agendadoPara)}</span>
                 </div>
                 <p className="line-clamp-2 break-words text-[length:var(--text-sm)] text-foreground">{p.titulo}</p>

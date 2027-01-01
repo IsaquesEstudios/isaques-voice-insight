@@ -112,10 +112,12 @@ async function googleSimulado(url, init = {}) {
     if (f === "caiu-e-venceu") { s.vencida = true; throw new Error("rede"); }
     return responder();
   }
+  if (u.host === "oauth2.googleapis.com") return google.semAutorizacao ? Response.json({ error: "invalid_grant" }, { status: 400 }) : Response.json({ access_token: "t", expires_in: 3600 });
   if (u.host === "mybusiness.googleapis.com") {
     if (init.method === "POST") {
       const f = falha();
       if (f === "caiu-antes") throw new Error("rede");
+      if (f === "espere") return Response.json({ error: { status: "RESOURCE_EXHAUSTED" } }, { status: 429 });
       if (f === "recusa") return Response.json({ error: { message: "foto pequena" } }, { status: 400 });
       const p = { name: `accounts/5/locations/777/localPosts/${google.posts.length + 1}`, createTime: new Date().toISOString(), ...JSON.parse(init.body) }; google.posts.push(p);
       if (f === "caiu-depois") throw new Error("rede");
@@ -474,8 +476,12 @@ suite("fila de publicações por conta", () => {
   const contasDe = (rede) => todos("select conta_id, ativa from redes_contas where rede = $1 order by conta_id", [rede]);
   const MB = 1024 * 1024;
   const salvarVideo = async (extra = {}, tamanho = 20 * MB) => {
-    const caminho = await subir("VIDEO"); guardados.set(caminho, tamanho);
-    return salvar([destino(CANAL, { rede: "youtube", tipo: "VIDEO", legenda: "desc", opcoes: { youtube: { titulo: "Aula", visibilidade: "public", infantil: false } }, ...extra })], [{ tipo: "VIDEO", caminho }]);
+    const caminho = await subir("VIDEO"), antes = google.aberturas; guardados.set(caminho, tamanho);
+    const r = await salvar([destino(CANAL, { rede: "youtube", tipo: "VIDEO", legenda: "desc", opcoes: { youtube: { titulo: "Aula", visibilidade: "public", infantil: false } }, ...extra })], [{ tipo: "VIDEO", caminho }]);
+    // Salvar não espera o envio do vídeo: quem envia é a rotina.
+    expect(google.aberturas).toBe(antes);
+    await fila.rodadaYoutube();
+    return r;
   };
   const salvarNegocio = async (extra = {}, midias) => salvar([destino("777", { rede: "google_negocio", tipo: "NOVIDADE", legenda: "Novidade", opcoes: { negocio: {} }, ...extra })], midias);
 
@@ -531,6 +537,37 @@ suite("fila de publicações por conta", () => {
     expect(google.aberturas).toBe(1);
   });
 
+  test("YouTube: repetir depois de perder a autorização confere a sessão antes de criar outro vídeo", async () => {
+    await conectarGoogle("youtube", CANAL); google.falhas = ["caiu-depois"];
+    await salvarVideo({}, MB);
+    await db.query("update google_redes_conexoes set expires_at = now() - interval '1 hour'"); google.semAutorizacao = true;
+    await passar(2); await rodada();
+    const [d] = await destinos();
+    expect(d).toMatchObject({ status: "erro", erro: expect.stringContaining("Confira no YouTube") });
+    expect(await todos("select 1 from google_redes_conexoes")).toEqual([]); // autorização retirada: os códigos são apagados
+    await conectarGoogle("youtube", CANAL); google.semAutorizacao = false;
+    await api.repetirPostagemInstagram({ data: { id: d.id } }); await rodada();
+    expect([(await destinos())[0].status, google.videos.length, google.aberturas]).toEqual(["publicado", 1, 1]);
+  });
+
+  test("YouTube: não confirmado na repetição só cria outro se a pessoa insistir", async () => {
+    await conectarGoogle("youtube", CANAL); google.falhas = ["caiu-e-venceu"];
+    await salvarVideo({}, MB); await passar(2); await rodada();
+    const [d] = await destinos();
+    expect([d.status, d.container_id]).toEqual(["erro", null]);
+    await api.repetirPostagemInstagram({ data: { id: d.id } }); await rodada();
+    expect(google.aberturas).toBe(2);
+  });
+
+  test("a rotina das outras redes não espera o YouTube", async () => {
+    await conectarGoogle("youtube", CANAL);
+    await salvarVideo({ agendadoPara: daqui(5) }); await salvar([destino("1001", { agendadoPara: daqui(5) })]); await passar(6);
+    await fila.rodadaPublicacoes();
+    expect([saiu("1001"), google.aberturas]).toEqual([1, 0]);
+    await fila.rodadaYoutube();
+    expect(google.videos).toHaveLength(1);
+  });
+
   test("YouTube: limite do dia vira aviso, sem repetir; o Instagram segue", async () => {
     await conectarGoogle("youtube", CANAL); google.recusa = { error: { errors: [{ reason: "quotaExceeded" }] } };
     await salvarVideo({}, MB); await salvar([destino("1001")]); await passar(30); await rodada();
@@ -554,6 +591,14 @@ suite("fila de publicações por conta", () => {
     google.falhas = ["caiu-antes"]; await salvarNegocio({ legenda: "Outra" }, []); await passar(5); await rodada();
     expect((await todos("select erro from publicacao_destinos where legenda = 'Outra'"))[0].erro).toContain("Confira no Google");
     expect(google.posts).toHaveLength(1);
+  });
+
+  test("Google Meu Negócio: pedido para esperar não cria nada e tenta de novo sozinho", async () => {
+    await conectarGoogle("google_negocio", "777", { contaPai: "accounts/5" }); google.falhas = ["espere"];
+    await salvarNegocio({}, []);
+    expect((await destinos())[0].status).toBe("agendado");
+    await passar(2); await rodada();
+    expect([(await destinos())[0].status, google.posts.length]).toEqual(["publicado", 1]);
   });
 
   test("Google Meu Negócio: recusa mostra o motivo e agendada espera a hora", async () => {

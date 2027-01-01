@@ -12,7 +12,7 @@ export const urlConexaoGoogle = createServerFn({ method: "POST" })
       scope: SCOPES,
       access_type: "offline",
       prompt: "consent",
-      include_granted_scopes: "true",
+      // Sem include_granted_scopes: o acesso da Agenda não pode valer também para o YouTube e o Google Meu Negócio.
       state: await assinarState(context.userId),
     });
     return { url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` };
@@ -36,6 +36,6 @@ export const desconectarGoogle = createServerFn({ method: "POST" })
     await chatDb.from("google_calendar_conexoes").delete().eq("user_id", context.userId);
     // Retirar a permissão vale para o aplicativo inteiro: não pode derrubar o YouTube ou o Google Meu Negócio da mesma conta Google.
     const { revogarSeLivre } = await import("./redes-google-conexao.server");
-    await revogarSeLivre((data?.email_google as string | null) ?? null, tk ?? null).catch(() => false);
+    await revogarSeLivre(String(context.userId), (data?.email_google as string | null) ?? null, tk ?? null).catch(() => false);
     return { ok: true };
   });

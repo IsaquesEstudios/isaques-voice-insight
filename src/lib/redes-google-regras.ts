@@ -8,7 +8,8 @@ export const PAGINA_CONFIGURACOES: Record<ServicoGoogle, string> = { youtube: "/
 const AUTH = "https://www.googleapis.com/auth";
 /** Só o que as telas usam: o Google exige ver cada permissão em uso. */
 export const ESCOPOS: Record<ServicoGoogle, readonly string[]> = {
-  youtube: [`${AUTH}/youtube.force-ssl`, `${AUTH}/yt-analytics.readonly`],
+  // A consulta de métricas exige youtube.readonly, segundo a documentação de reports.query.
+  youtube: [`${AUTH}/youtube.force-ssl`, `${AUTH}/youtube.readonly`, `${AUTH}/yt-analytics.readonly`],
   google_negocio: [`${AUTH}/business.manage`],
 };
 
@@ -57,7 +58,7 @@ export function erroGoogle(servico: ServicoGoogle, corpo: CorpoErroGoogle | null
   if (tem("quotaExceeded", "dailyLimitExceeded")) return new ErroRede(`O limite diário do ${nome} acabou. Ele volta amanhã.`, "limite");
   if (tem("commentsDisabled")) return new ErroRede("Os comentários deste vídeo estão desativados.", "definitivo");
   if (tem("youtubeSignupRequired")) return new ErroRede("Esta conta do Google ainda não tem um canal no YouTube.", "definitivo");
-  if (http === 429 || tem("rateLimitExceeded", "userRateLimitExceeded")) return new ErroRede(`O ${nome} pediu para esperar um pouco. Tente novamente em alguns minutos.`, "temporario");
+  if (http === 429 || tem("rateLimitExceeded", "userRateLimitExceeded")) return new ErroRede(`O ${nome} pediu para esperar um pouco. Tente novamente em alguns minutos.`, "temporario", true);
   if (http >= 500) return new ErroRede(`O ${nome} está instável agora. Tente novamente em alguns minutos.`, "temporario");
   if (http === 404) return new ErroRede(`O ${nome} não encontrou este item. Atualize a página.`, "definitivo");
   return new ErroRede(`O ${nome} recusou o pedido.${e?.message ? ` Motivo: ${e.message.replace(/<[^>]+>/g, "").slice(0, 300)}` : ""}`, "definitivo");

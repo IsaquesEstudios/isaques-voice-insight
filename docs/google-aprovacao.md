@@ -4,7 +4,7 @@
 Usar o mesmo projeto do Google Agenda do painel.
 - Ativar: YouTube Data API v3, YouTube Analytics API, My Business Account Management API, My Business Business Information API, Business Profile Performance API e Google My Business API. As do Google Meu Negócio só aparecem depois do acesso liberado.
 - Endereço de retorno do cliente OAuth: `https://app.omniasyn.com/api/public/google-redes/callback`
-- Permissões a declarar: `youtube.force-ssl`, `yt-analytics.readonly`, `business.manage`.
+- Permissões a declarar: `youtube.force-ssl`, `youtube.readonly`, `yt-analytics.readonly`, `business.manage`.
 
 ## 2. Pedido de acesso ao Google Meu Negócio
 Formulário: https://support.google.com/business/contact/api_default, opção "Application for Basic API Access".
@@ -14,7 +14,8 @@ Texto sugerido:
 > Omniasyn (https://app.omniasyn.com) is a customer service platform for small businesses. Business owners connect their own Business Profile to see performance metrics, read and reply to reviews, and create posts. Every reply and post is written or approved by the business owner. We never act on a profile without the owner's authorization.
 
 ## 3. Justificativa das permissões
-- `youtube.force-ssl`: Omniasyn lists the comments on the user's own channel, publishes the replies the user submits, and uploads the videos the user creates in the app. Posting comment replies requires this scope, and it also covers reading the channel and uploading, so no other YouTube Data API scope is requested.
+- `youtube.force-ssl`: Omniasyn lists the comments on the user's own channel, publishes the replies the user submits, and uploads the videos the user creates in the app. Posting comment replies requires this scope, and it also covers uploading.
+- `youtube.readonly`: required by the YouTube Analytics API `reports.query` method, used to show the metrics of the user's own channel.
 - `yt-analytics.readonly`: Omniasyn shows the user views, watch time and subscriber changes for their own channel. This data is not available in the YouTube Data API.
 - `business.manage`: Omniasyn shows performance metrics and reviews of the user's own business, publishes the review replies and posts the user submits, and provides the review link. This is the only scope available for these APIs.
 

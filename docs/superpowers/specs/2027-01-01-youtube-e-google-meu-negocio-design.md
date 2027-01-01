@@ -57,6 +57,7 @@ A seção Em breve ganha dois itens, com os mesmos atalhos no topo usados pelo I
 | Permissão | Uso |
 |---|---|
 | `youtube.force-ssl` | canal, vídeos, comentários, respostas e envio |
+| `youtube.readonly` | exigida pela consulta de métricas |
 | `yt-analytics.readonly` | tempo assistido e evolução |
 | `business.manage` | todas as funções do Google Meu Negócio |
 

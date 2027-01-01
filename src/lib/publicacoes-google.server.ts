@@ -19,11 +19,15 @@ type Passo = Promise<LinhaDestino | null>;
 
 const MINUTO = 60_000;
 const PARTE = 8 * 1024 * 1024;
-const TEMPO_RODADA = 25_000;
+const TEMPO_RODADA = 20_000;
 const iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
 const desde = (v: string | null) => (v ? Date.now() - Date.parse(v) : 0);
 const esperarHora = (d: LinhaDestino) => Date.parse(d.agendado_para) > Date.now();
 const CONFIRA = (rede: string) => `Não foi possível confirmar a publicação. Confira no ${rede} se ela já saiu antes de tentar de novo.`;
+
+/** A rede não tem como dizer se saiu. Solta a marca: se a pessoa conferir e insistir, aí sim cria outra. */
+const naoConfirmada = (d: LinhaDestino, rede: string, f: Ferramentas) => f.parar(d, { status: "erro", erro: CONFIRA(rede), container_id: null, publicando_em: null, proxima_em: null });
+const recusada = (d: LinhaDestino, erro: string, f: Ferramentas) => f.parar(d, { status: "erro", erro, container_id: null, publicando_em: null, proxima_em: null });
 
 // --- YouTube ---------------------------------------------------------------
 async function lerFaixa(url: string, inicio: number, fim: number) {
@@ -84,10 +88,12 @@ async function abrirSessao(d: LinhaDestino, f: Ferramentas): Passo {
 }
 
 // Um envio por vez em cada servidor: cada parte ocupa memória, e a fila chama vários destinos juntos.
-let enviando = false;
+// Tem validade: se o servidor cortar a execução no meio, a vez é liberada sozinha.
+let ocupadoAte = 0;
 async function enviarPartes(d: LinhaDestino, f: Ferramentas): Passo {
-  if (enviando) return f.parar(d, { proxima_em: iso(20_000) });
-  enviando = true;
+  if (desde(d.preparado_em) > 6 * 60 * MINUTO) return f.falhar(d, d.status === "publicando" ? CONFIRA("YouTube") : "O envio ao YouTube demorou demais. Tente novamente.");
+  if (Date.now() < ocupadoAte) return f.parar(d, { proxima_em: iso(20_000) });
+  ocupadoAte = Date.now() + 4 * MINUTO;
   let atual = d;
   try {
     const inicio = Date.now(), { token } = await tokenRedeGoogle(d.user_id, "youtube");
@@ -97,7 +103,7 @@ async function enviarPartes(d: LinhaDestino, f: Ferramentas): Passo {
     let s = await falarComSessao(d.container_id ?? "", token, `bytes */${total}`);
     for (;;) {
       if (s.situacao === "pronto") return await concluirVideo(atual, s.videoId, f);
-      if (s.situacao === "vencida") return atual.status === "publicando" ? await f.falhar(atual, CONFIRA("YouTube")) : await f.reenviar(atual, "O envio ao YouTube expirou.");
+      if (s.situacao === "vencida") return atual.status === "publicando" ? await naoConfirmada(atual, "YouTube", f) : await f.reenviar(atual, "O envio ao YouTube expirou.");
       if (Date.now() - inicio > TEMPO_RODADA) return await f.parar(atual, { status: "processando", proxima_em: null });
       const de = s.recebidos, ate = Math.min(de + PARTE, total) - 1;
       const { partes } = await lerFaixa(url, de, ate);
@@ -112,10 +118,9 @@ async function enviarPartes(d: LinhaDestino, f: Ferramentas): Passo {
     }
   } catch (e) {
     const erro = e instanceof ErroRede ? e : new ErroRede("Falha ao enviar o vídeo.", "temporario");
-    if (erro.tipo === "definitivo" || erro.tipo === "limite") return await f.falhar(atual, erro.message);
-    if (desde(atual.preparado_em) > 6 * 60 * MINUTO) return await f.falhar(atual, atual.status === "publicando" ? CONFIRA("YouTube") : "O envio ao YouTube demorou demais. Tente novamente.");
+    if (erro.tipo === "definitivo" || erro.tipo === "limite") return await f.falhar(atual, atual.status === "publicando" ? `${erro.message} ${CONFIRA("YouTube")}` : erro.message);
     return await f.parar(atual, { proxima_em: iso(MINUTO) });
-  } finally { enviando = false; }
+  } finally { ocupadoAte = 0; }
 }
 
 export async function passoYoutube(d: LinhaDestino, f: Ferramentas): Passo {
@@ -131,7 +136,7 @@ export async function passoYoutube(d: LinhaDestino, f: Ferramentas): Passo {
 // --- Google Meu Negócio ------------------------------------------------------
 type Postagem = { name: string; summary?: string; createTime?: string; state?: string; searchUrl?: string };
 async function registrar(d: LinhaDestino, p: Postagem, f: Ferramentas): Passo {
-  if (p.state === "REJECTED") return f.falhar(d, "O Google recusou esta publicação por não seguir as regras dele. Revise o texto e a foto.");
+  if (p.state === "REJECTED") return recusada(d, "O Google recusou esta publicação por não seguir as regras dele. Revise o texto e a foto.", f);
   // Enquanto o Google analisa, a foto continua guardada: ele ainda pode precisar buscá-la.
   if (p.state === "PROCESSING" && desde(d.publicando_em) < 30 * MINUTO) return f.parar(d, { container_id: p.name, proxima_em: iso(MINUTO) });
   return f.parar(d, {
@@ -151,8 +156,9 @@ async function criarPostagem(d: LinhaDestino, f: Ferramentas): Passo {
   try {
     return await registrar(atual, await chamarGoogle<Postagem>("google_negocio", token, `${API_V4}/${caminho}/localPosts`, { method: "POST", corpo: corpoNegocio(d, foto) }), f);
   } catch (e) {
+    if (e instanceof ErroRede && e.nadaCriado) return f.reenviar(atual, e.message);
     if (!(e instanceof ErroRede) || e.tipo === "sem_resposta" || e.tipo === "temporario") return f.parar(atual, { proxima_em: iso(MINUTO) });
-    return f.falhar(atual, e.message);
+    return recusada(atual, e.message, f);
   }
 }
 
@@ -163,7 +169,7 @@ async function confirmarPostagem(d: LinhaDestino, f: Ferramentas): Passo {
   const desdeQuando = Date.parse(d.publicando_em ?? "") - MINUTO;
   const achada = (r.localPosts ?? []).find((p) => (p.summary ?? "").trim() === d.legenda && Date.parse(p.createTime ?? "") >= desdeQuando);
   if (achada) return registrar(d, achada, f);
-  return desde(d.publicando_em) > 3 * MINUTO ? f.falhar(d, CONFIRA("Google")) : f.parar(d, { proxima_em: iso(MINUTO) });
+  return desde(d.publicando_em) > 3 * MINUTO ? naoConfirmada(d, "Google", f) : f.parar(d, { proxima_em: iso(MINUTO) });
 }
 
 export async function passoNegocio(d: LinhaDestino, f: Ferramentas): Passo {

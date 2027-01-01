@@ -13,8 +13,12 @@ async function executar(request: Request) {
   const { processarPendentes } = await import("@/lib/whatsapp-disparos.server");
   const { processarRetornos } = await import("@/lib/whatsapp-retorno.server");
   // Publicações nas redes: começam primeiro, para sair no horário mesmo quando o resto da rodada demora.
-  const { avisarFalhas, rodadaPublicacoes } = await import("@/lib/publicacoes-fila.server");
+  const { avisarFalhas, rodadaPublicacoes, rodadaYoutube } = await import("@/lib/publicacoes-fila.server");
   const publicacoes = rodadaPublicacoes().catch(() => ({ publicacoes: 0 }));
+  // Vídeos do YouTube sobem à parte, sem segurar o resto da rodada.
+  const { emSegundoPlano } = await import("@/lib/segundo-plano.server");
+  const { revisarConexoes } = await import("@/lib/redes-google-conexao.server");
+  const videos = emSegundoPlano(rodadaYoutube().then(() => revisarConexoes()).catch((e) => console.error("youtube", e instanceof Error ? e.message : e)));
   // Disparos e lembretes também começam logo, para não esperar as outras rotinas.
   const envios = processarPendentes().catch((e) => { console.error("disparos", e instanceof Error ? e.message : e); return { campanhas: 0, lembretes: 0 }; });
   // Ligações em andamento: saldo, tempo e encerramento.
@@ -48,6 +52,7 @@ async function executar(request: Request) {
   const resumos = await enviarResumosSemanais().catch(() => 0);
   const backups = await gerarBackupsSemanais().catch(() => 0);
   await operadora;
+  await videos;
   const resultado = { ...(await ligacoes), ...(await campanhasVoz), numerosTelefone: await numeros, resumos, backups, armazenamento, ...postagens, ...lembretes, ...pendentes, ...(await processarRetornos().catch(() => ({ retornos: 0 }))), recuperacao };
   return new Response(JSON.stringify({ ok: true, ...resultado }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },

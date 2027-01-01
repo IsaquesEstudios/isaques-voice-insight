@@ -67,7 +67,7 @@ export function ConexaoGoogleCard({ servico }: { servico: ServicoGoogle }) {
               <Campo id="empresa" nome="Empresa" ajuda={conta ? "Trocar de empresa cancela as publicações agendadas da atual." : undefined}>
                 <Select id="empresa" value={escolha} disabled={salvar.isPending} onChange={(e) => setEscolha(e.target.value)}><option value="">Selecione</option>{contas.data.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.detalhe ? ` — ${c.detalhe}` : ""}</option>)}</Select>
               </Campo>
-              <div><Button type="submit" disabled={!escolha || salvar.isPending}>{salvar.isPending ? "Salvando…" : "Usar esta empresa"}</Button></div>
+              <div className="flex flex-wrap gap-[var(--space-2)]"><Button type="submit" disabled={!escolha || salvar.isPending}>{salvar.isPending ? "Salvando…" : "Usar esta empresa"}</Button>{conta ? <Button type="button" variant="ghost" disabled={salvar.isPending} onClick={() => setTrocar(false)}>Manter a atual</Button> : null}</div>
             </form>
         ) : null}
 

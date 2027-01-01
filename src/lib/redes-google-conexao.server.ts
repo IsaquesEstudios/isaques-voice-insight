@@ -50,7 +50,7 @@ export async function chamarGoogle<T>(servico: ServicoGoogle, token: string, url
       ...(init.corpo === undefined ? {} : { body: JSON.stringify(init.corpo) }),
     });
   } catch {
-    throw new ErroRede(`O ${NOMES_SERVICO[servico]} não respondeu. Tente novamente.`, "sem_resposta");
+    throw new ErroRede(`O ${NOMES_SERVICO[servico]} não respondeu. ${init.method && init.method !== "GET" ? "Confira lá se já foi publicado antes de tentar de novo." : "Tente novamente."}`, "sem_resposta");
   }
   const corpo = (await r.json().catch(() => null)) as unknown;
   if (!r.ok) throw erroGoogle(servico, corpo as CorpoErroGoogle | null, r.status);
@@ -77,12 +77,14 @@ async function tokenDaLinha(l: Linha): Promise<string> {
     .catch(() => { throw new ErroRede("O Google não respondeu. Tente novamente.", "temporario"); });
   const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
   if (!r.ok || !j.access_token) {
+    // Retirada no Google (ou vencida): os códigos não servem mais e não ficam guardados. A condição evita apagar uma conexão refeita agora.
+    if (j.error === "invalid_grant") await chatDb.from(TABELA).delete().eq("user_id", l.user_id).eq("servico", l.servico).eq("refresh_ciphertext", l.refresh_ciphertext);
     if (j.error === "invalid_grant") throw new ErroRede(`A autorização do ${nome} não vale mais. Conecte novamente em Configurações.`, "definitivo");
     console.error("google redes renovar", l.servico, r.status, j.error);
     throw new ErroRede(`Não foi possível acessar o ${nome} agora. Tente novamente.`, "temporario");
   }
   await chatDb.from(TABELA).update({
-    access_ciphertext: await encryptApiKey(j.access_token), expires_at: new Date(Date.now() + (j.expires_in ?? 3600) * 1000).toISOString(), atualizado_em: new Date().toISOString(),
+    access_ciphertext: await encryptApiKey(j.access_token), expires_at: new Date(Date.now() + (j.expires_in ?? 3600) * 1000).toISOString(),
   } as never).eq("user_id", l.user_id).eq("servico", l.servico);
   return j.access_token;
 }
@@ -159,11 +161,13 @@ export async function situacaoConexao(userId: string, servico: ServicoGoogle) {
  * Retirar a permissão no Google derruba o aplicativo inteiro para aquela conta Google, inclusive a Agenda.
  * Por isso só acontece quando nenhuma outra conexão usa o mesmo e-mail. Chamar depois de apagar a conexão.
  */
-export async function revogarSeLivre(email: string | null, token: string | null): Promise<boolean> {
-  if (!email || !token) return false;
+export async function revogarSeLivre(userId: string, email: string | null, token: string | null): Promise<boolean> {
+  if (!token) return false;
   const usos = await Promise.all([
-    chatDb.from("google_calendar_conexoes").select("user_id").eq("email_google", email).limit(1),
-    chatDb.from(TABELA).select("user_id").eq("email", email).limit(1),
+    // Sem e-mail gravado não dá para comparar: conta como em uso.
+    chatDb.from("google_calendar_conexoes").select("user_id").eq("user_id", userId).is("email_google", null).limit(1),
+    ...(email ? [chatDb.from("google_calendar_conexoes").select("user_id").eq("email_google", email).limit(1), chatDb.from(TABELA).select("user_id").eq("email", email).limit(1)]
+      : [chatDb.from(TABELA).select("user_id").eq("user_id", userId).limit(1)]),
   ]);
   if (usos.some((u) => (u.error ? !ausente(u.error) : (u.data ?? []).length > 0))) return false;
   const r = await fetch("https://oauth2.googleapis.com/revoke", {
@@ -175,12 +179,11 @@ export async function revogarSeLivre(email: string | null, token: string | null)
 export async function desconectar(userId: string, servico: ServicoGoogle) {
   const l = await lerLinha(userId, servico);
   if (!l) return { revogado: true };
-  const { error } = await chatDb.from(TABELA).delete().eq("user_id", userId).eq("servico", servico);
-  if (error) throw new Error("Não foi possível desconectar. Tente novamente.");
-  // Nome da conta e histórico de publicações desta rede também saem.
+  // Primeiro o nome da conta e o histórico de publicações desta rede; se falhar, nada fica pela metade.
   const limpeza = await chatDb.from("redes_contas").delete().eq("user_id", userId).eq("rede", servico);
-  if (limpeza.error) console.error("google redes limpar", limpeza.error.message);
-  return { revogado: await revogarSeLivre(l.email, await decryptApiKey(l.refresh_ciphertext).catch(() => null)) };
+  const { error } = limpeza.error ? limpeza : await chatDb.from(TABELA).delete().eq("user_id", userId).eq("servico", servico);
+  if (error) throw new Error("Não foi possível desconectar. Tente novamente.");
+  return { revogado: await revogarSeLivre(userId, l.email, await decryptApiKey(l.refresh_ciphertext).catch(() => null)) };
 }
 
 export type ResultadoConexao = "ok" | "escolher" | "permissao" | "sem_canal" | "erro";
@@ -191,17 +194,20 @@ export async function concluirConexao(userId: string, servico: ServicoGoogle, co
   if (!r?.ok || !j?.access_token || !j.refresh_token) { console.error("google redes token", servico, r?.status, j?.error); return "erro"; }
   let email: string | null = null;
   try { email = (JSON.parse(Buffer.from(j.id_token!.split(".")[1]!, "base64url").toString()) as { email?: string }).email ?? null; } catch { /* sem e-mail */ }
-  if (!permissoesCompletas(servico, j.scope)) { await revogarSeLivre(email, j.refresh_token); return "permissao"; }
+  if (!permissoesCompletas(servico, j.scope)) { await revogarSeLivre(userId, email, j.refresh_token); return "permissao"; }
 
   const anterior = await lerLinha(userId, servico);
-  let contas: ContaGoogle[] = [];
+  let contas: ContaGoogle[] = [], falhou = false;
   try { contas = await listarContas(servico, j.access_token); }
   catch (e) {
     console.error("google redes contas", servico, e instanceof Error ? e.message : "falha");
+    falhou = true;
     // A empresa pode ser escolhida depois; sem canal não há o que conectar.
-    if (servico === "youtube") { await revogarSeLivre(email, j.refresh_token); return "erro"; }
+    if (servico === "youtube") { await revogarSeLivre(userId, email, j.refresh_token); return "erro"; }
   }
-  if (servico === "youtube" && !contas.length) { await revogarSeLivre(email, j.refresh_token); return "sem_canal"; }
+  if (servico === "youtube" && !contas.length) { await revogarSeLivre(userId, email, j.refresh_token); return "sem_canal"; }
+  // Lista fora do ar ao reconectar: mantém a empresa, para não cancelar o que está agendado.
+  if (falhou && email && anterior?.email === email && anterior.conta_id) contas = [{ id: anterior.conta_id, nome: anterior.conta_nome, detalhe: "", dados: anterior.conta_dados }];
   const mesma = anterior?.email === email ? contas.find((c) => c.id === anterior?.conta_id) : undefined;
   const conta = mesma ?? (contas.length === 1 ? contas[0] : undefined);
   const { error } = await chatDb.from(TABELA).upsert({
@@ -211,4 +217,24 @@ export async function concluirConexao(userId: string, servico: ServicoGoogle, co
   } as never, { onConflict: "user_id,servico" });
   if (error) { console.error("google redes salvar", error.message); return "erro"; }
   return conta ? "ok" : "escolher";
+}
+
+const DIA = 86_400_000;
+/** O YouTube exige conferir a autorização e renovar os dados guardados a cada 30 dias; aqui é a cada 7. Poucas por rodada. */
+export async function revisarConexoes(limite = 3) {
+  const { data, error } = await chatDb.from(TABELA).select("*").lt("atualizado_em", new Date(Date.now() - 7 * DIA).toISOString()).order("atualizado_em", { ascending: true }).limit(limite);
+  if (error) return;
+  for (const l of (data ?? []) as unknown as Linha[]) {
+    const gravar = (campos: Record<string, unknown>) => chatDb.from(TABELA).update(campos as never).eq("user_id", l.user_id).eq("servico", l.servico);
+    try {
+      const conta = (await listarContas(l.servico, await tokenDaLinha(l))).find((c) => c.id === l.conta_id);
+      await gravar({ atualizado_em: new Date().toISOString(), ...(conta ? { conta_nome: conta.nome, conta_dados: conta.dados } : {}) });
+    } catch (e) {
+      console.error("google redes revisar", l.servico, e instanceof Error ? e.message : "falha");
+      // Tenta de novo amanhã, sem travar as próximas da fila.
+      await gravar({ atualizado_em: new Date(Date.now() - 6 * DIA).toISOString() });
+    }
+  }
+  // Conta do YouTube sem conexão há 25 dias: o nome e o histórico também saem.
+  await chatDb.from("redes_contas").delete().eq("rede", "youtube").eq("ativa", false).lt("atualizada_em", new Date(Date.now() - 25 * DIA).toISOString());
 }

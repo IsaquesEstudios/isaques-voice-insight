@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/google-redes/callback")({
         const url = new URL(request.url);
         const codigo = new RegExp(`(?:^|;\\s*)${COOKIE_CONEXAO}=([\\w-]+)`).exec(request.headers.get("cookie") ?? "")?.[1];
         const estado = await lerEstado(url.searchParams.get("state") ?? "", codigo);
-        if (!estado) return voltar("youtube", "erro");
+        if (!estado) return voltar((url.searchParams.get("state") ?? "").split(".")[1] === "google_negocio" ? "google_negocio" : "youtube", "erro");
         const code = url.searchParams.get("code");
         if (!code) return voltar(estado.servico, url.searchParams.get("error") === "access_denied" ? "cancelado" : "erro");
         return voltar(estado.servico, await concluirConexao(estado.userId, estado.servico, code).catch((e) => {

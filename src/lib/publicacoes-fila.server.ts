@@ -71,7 +71,7 @@ const esperarVaga = (d: LinhaDestino) => parar(d, {
 async function reenviar(d: LinhaDestino, motivo: string): Promise<null> {
   if (d.tentativas >= MAX_TENTATIVAS) return falhar(d, motivo);
   if (!arquivosDisponiveis(await lerConteudo(d), d.opcoes)) return falhar(d, `${motivo} ${REENVIAR}`.slice(0, 500));
-  return parar(d, { status: "agendado", filhos: [], container_id: null, recebido_em: null, proxima_em: iso(esperaTentativa(d.tentativas)) });
+  return parar(d, { status: "agendado", filhos: [], container_id: null, recebido_em: null, publicando_em: null, proxima_em: iso(esperaTentativa(d.tentativas)) });
 }
 
 async function entregar(d: LinhaDestino): Promise<LinhaDestino | null> {
@@ -199,12 +199,21 @@ export async function avancarDestino(inicial: LinhaDestino): Promise<void> {
 export async function rodadaPublicacoes({ grupo = 20, teto = 60, tempoMs = 40_000 } = {}) {
   const inicio = Date.now();
   let publicacoes = 0, arquivosExcluidos = 0;
-  while (publicacoes < teto && Date.now() - inicio < tempoMs) {
-    const r = await processarPublicacoes(undefined, Math.min(grupo, teto - publicacoes));
-    publicacoes += r.publicacoes; arquivosExcluidos += r.arquivosExcluidos;
-    if (!r.publicacoes) break;
-  }
+  // Cada rede tem a própria vez. O YouTube fica de fora: um vídeo grande não pode atrasar as outras.
+  await Promise.all((["instagram", "google_negocio"] as const).map(async (rede) => {
+    for (let feitas = 0; feitas < teto && Date.now() - inicio < tempoMs;) {
+      const r = await processarPublicacoes({ rede }, Math.min(grupo, teto - feitas));
+      feitas += r.publicacoes; publicacoes += r.publicacoes; arquivosExcluidos += r.arquivosExcluidos;
+      if (!r.publicacoes) break;
+    }
+  }));
   return { publicacoes, arquivosExcluidos };
+}
+
+/** Vídeos do YouTube, um por vez. O que não couber no tempo continua da parte confirmada no minuto seguinte. */
+export async function rodadaYoutube(tempoMs = 20_000) {
+  const inicio = Date.now();
+  while (Date.now() - inicio < tempoMs && (await processarPublicacoes({ rede: "youtube" }, 1)).publicacoes) { /* próximo vídeo */ }
 }
 
 /** Apaga do armazenamento o que as redes já receberam e o que foi abandonado; o que falhar volta na próxima rodada. */
@@ -225,7 +234,7 @@ export async function excluirArquivosLiberados(limite = 100) {
 }
 
 /** Destinos na hora, de um cliente e conta (tela aberta) ou de todos (rotina de cada minuto). */
-export async function processarPublicacoes(filtro?: { userId: string; rede: string; contaId: string }, limite = 12) {
+export async function processarPublicacoes(filtro?: { userId?: string; rede: string; contaId?: string }, limite = 12) {
   const { data, error } = await chatDb.rpc("publicacoes_reservar", {
     p_user: filtro?.userId ?? null, p_rede: filtro?.rede ?? null, p_conta: filtro?.contaId ?? null, p_limite: limite,
   });
