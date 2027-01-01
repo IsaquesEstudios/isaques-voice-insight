@@ -42,6 +42,18 @@ export const SECOES_EQUIPE: readonly SecaoEquipe[] = [
     { id: "facebook.metricas", nome: "Métricas do Facebook", paths: ["/facebook-metricas"] },
     { id: "facebook.configuracoes", nome: "Configurações do Facebook", paths: ["/facebook-configuracoes"] },
   ] },
+  { id: "youtube", nome: "YouTube", paginas: [
+    { id: "youtube.metricas", nome: "Métricas do YouTube", paths: ["/youtube-metricas"] },
+    { id: "youtube.comentarios", nome: "Comentários do YouTube", paths: ["/youtube-comentarios"] },
+    { id: "youtube.publicar", nome: "Publicações do YouTube", paths: ["/youtube-publicar"] },
+    { id: "youtube.configuracoes", nome: "Configurações do YouTube", paths: ["/youtube-configuracoes"] },
+  ] },
+  { id: "google_negocio", nome: "Google Meu Negócio", paginas: [
+    { id: "google_negocio.metricas", nome: "Métricas do Google Meu Negócio", paths: ["/google-negocio-metricas"] },
+    { id: "google_negocio.avaliacoes", nome: "Avaliações do Google Meu Negócio", paths: ["/google-negocio-avaliacoes"] },
+    { id: "google_negocio.publicar", nome: "Publicações do Google Meu Negócio", paths: ["/google-negocio-publicar"] },
+    { id: "google_negocio.configuracoes", nome: "Configurações do Google Meu Negócio", paths: ["/google-negocio-configuracoes"] },
+  ] },
   {
     id: "outros",
     nome: "Gestão",

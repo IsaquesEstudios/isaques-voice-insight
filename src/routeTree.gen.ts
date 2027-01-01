@@ -31,6 +31,10 @@ import { Route as AuthenticatedFacebookConfiguracoesRouteImport } from './routes
 import { Route as AuthenticatedFacebookMessengerRouteImport } from './routes/_authenticated/facebook-messenger'
 import { Route as AuthenticatedFacebookMetricasRouteImport } from './routes/_authenticated/facebook-metricas'
 import { Route as AuthenticatedGanheConoscoRouteImport } from './routes/_authenticated/ganhe-conosco'
+import { Route as AuthenticatedGoogleNegocioAvaliacoesRouteImport } from './routes/_authenticated/google-negocio-avaliacoes'
+import { Route as AuthenticatedGoogleNegocioConfiguracoesRouteImport } from './routes/_authenticated/google-negocio-configuracoes'
+import { Route as AuthenticatedGoogleNegocioMetricasRouteImport } from './routes/_authenticated/google-negocio-metricas'
+import { Route as AuthenticatedGoogleNegocioPublicarRouteImport } from './routes/_authenticated/google-negocio-publicar'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
 import { Route as AuthenticatedIaAudioRouteImport } from './routes/_authenticated/ia-audio'
 import { Route as AuthenticatedInstagramComentariosRouteImport } from './routes/_authenticated/instagram-comentarios'
@@ -54,11 +58,16 @@ import { Route as AuthenticatedWhatsappFluxosRouteImport } from './routes/_authe
 import { Route as AuthenticatedWhatsappGruposRouteImport } from './routes/_authenticated/whatsapp-grupos'
 import { Route as AuthenticatedWhatsappNumerosRouteImport } from './routes/_authenticated/whatsapp-numeros'
 import { Route as AuthenticatedWhatsappTemplatesRouteImport } from './routes/_authenticated/whatsapp-templates'
+import { Route as AuthenticatedYoutubeComentariosRouteImport } from './routes/_authenticated/youtube-comentarios'
+import { Route as AuthenticatedYoutubeConfiguracoesRouteImport } from './routes/_authenticated/youtube-configuracoes'
+import { Route as AuthenticatedYoutubeMetricasRouteImport } from './routes/_authenticated/youtube-metricas'
+import { Route as AuthenticatedYoutubePublicarRouteImport } from './routes/_authenticated/youtube-publicar'
 import { Route as AtaCodeRouteImport } from './routes/ata.$code'
 import { Route as ReuniaoCodeRouteImport } from './routes/reuniao.$code'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicTranscriptRouteImport } from './routes/api/public/transcript'
 import { Route as ApiPublicCronWhatsappDisparosRouteImport } from './routes/api/public/cron/whatsapp-disparos'
+import { Route as ApiPublicGoogleRedesCallbackRouteImport } from './routes/api/public/google-redes/callback'
 import { Route as ApiPublicGoogleCallbackRouteImport } from './routes/api/public/google/callback'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicWebhooksFacebookRouteImport } from './routes/api/public/webhooks/facebook'
@@ -182,6 +191,30 @@ const AuthenticatedGanheConoscoRoute =
   AuthenticatedGanheConoscoRouteImport.update({
     id: '/ganhe-conosco',
     path: '/ganhe-conosco',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedGoogleNegocioAvaliacoesRoute =
+  AuthenticatedGoogleNegocioAvaliacoesRouteImport.update({
+    id: '/google-negocio-avaliacoes',
+    path: '/google-negocio-avaliacoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedGoogleNegocioConfiguracoesRoute =
+  AuthenticatedGoogleNegocioConfiguracoesRouteImport.update({
+    id: '/google-negocio-configuracoes',
+    path: '/google-negocio-configuracoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedGoogleNegocioMetricasRoute =
+  AuthenticatedGoogleNegocioMetricasRouteImport.update({
+    id: '/google-negocio-metricas',
+    path: '/google-negocio-metricas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedGoogleNegocioPublicarRoute =
+  AuthenticatedGoogleNegocioPublicarRouteImport.update({
+    id: '/google-negocio-publicar',
+    path: '/google-negocio-publicar',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHistoricoRoute = AuthenticatedHistoricoRouteImport.update({
@@ -315,6 +348,30 @@ const AuthenticatedWhatsappTemplatesRoute =
     path: '/whatsapp-templates',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedYoutubeComentariosRoute =
+  AuthenticatedYoutubeComentariosRouteImport.update({
+    id: '/youtube-comentarios',
+    path: '/youtube-comentarios',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedYoutubeConfiguracoesRoute =
+  AuthenticatedYoutubeConfiguracoesRouteImport.update({
+    id: '/youtube-configuracoes',
+    path: '/youtube-configuracoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedYoutubeMetricasRoute =
+  AuthenticatedYoutubeMetricasRouteImport.update({
+    id: '/youtube-metricas',
+    path: '/youtube-metricas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedYoutubePublicarRoute =
+  AuthenticatedYoutubePublicarRouteImport.update({
+    id: '/youtube-publicar',
+    path: '/youtube-publicar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AtaCodeRoute = AtaCodeRouteImport.update({
   id: '/ata/$code',
   path: '/ata/$code',
@@ -339,6 +396,12 @@ const ApiPublicCronWhatsappDisparosRoute =
   ApiPublicCronWhatsappDisparosRouteImport.update({
     id: '/api/public/cron/whatsapp-disparos',
     path: '/api/public/cron/whatsapp-disparos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicGoogleRedesCallbackRoute =
+  ApiPublicGoogleRedesCallbackRouteImport.update({
+    id: '/api/public/google-redes/callback',
+    path: '/api/public/google-redes/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicGoogleCallbackRoute = ApiPublicGoogleCallbackRouteImport.update({
@@ -405,6 +468,10 @@ export interface FileRoutesByFullPath {
   '/facebook-messenger': typeof AuthenticatedFacebookMessengerRoute
   '/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
+  '/google-negocio-avaliacoes': typeof AuthenticatedGoogleNegocioAvaliacoesRoute
+  '/google-negocio-configuracoes': typeof AuthenticatedGoogleNegocioConfiguracoesRoute
+  '/google-negocio-metricas': typeof AuthenticatedGoogleNegocioMetricasRoute
+  '/google-negocio-publicar': typeof AuthenticatedGoogleNegocioPublicarRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/ia-audio': typeof AuthenticatedIaAudioRoute
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
@@ -428,11 +495,16 @@ export interface FileRoutesByFullPath {
   '/whatsapp-grupos': typeof AuthenticatedWhatsappGruposRoute
   '/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
+  '/youtube-comentarios': typeof AuthenticatedYoutubeComentariosRoute
+  '/youtube-configuracoes': typeof AuthenticatedYoutubeConfiguracoesRoute
+  '/youtube-metricas': typeof AuthenticatedYoutubeMetricasRoute
+  '/youtube-publicar': typeof AuthenticatedYoutubePublicarRoute
   '/ata/$code': typeof AtaCodeRoute
   '/reuniao/$code': typeof ReuniaoCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/transcript': typeof ApiPublicTranscriptRoute
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
+  '/api/public/google-redes/callback': typeof ApiPublicGoogleRedesCallbackRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
@@ -463,6 +535,10 @@ export interface FileRoutesByTo {
   '/facebook-messenger': typeof AuthenticatedFacebookMessengerRoute
   '/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
+  '/google-negocio-avaliacoes': typeof AuthenticatedGoogleNegocioAvaliacoesRoute
+  '/google-negocio-configuracoes': typeof AuthenticatedGoogleNegocioConfiguracoesRoute
+  '/google-negocio-metricas': typeof AuthenticatedGoogleNegocioMetricasRoute
+  '/google-negocio-publicar': typeof AuthenticatedGoogleNegocioPublicarRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/ia-audio': typeof AuthenticatedIaAudioRoute
   '/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
@@ -486,11 +562,16 @@ export interface FileRoutesByTo {
   '/whatsapp-grupos': typeof AuthenticatedWhatsappGruposRoute
   '/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
+  '/youtube-comentarios': typeof AuthenticatedYoutubeComentariosRoute
+  '/youtube-configuracoes': typeof AuthenticatedYoutubeConfiguracoesRoute
+  '/youtube-metricas': typeof AuthenticatedYoutubeMetricasRoute
+  '/youtube-publicar': typeof AuthenticatedYoutubePublicarRoute
   '/ata/$code': typeof AtaCodeRoute
   '/reuniao/$code': typeof ReuniaoCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/transcript': typeof ApiPublicTranscriptRoute
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
+  '/api/public/google-redes/callback': typeof ApiPublicGoogleRedesCallbackRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
@@ -523,6 +604,10 @@ export interface FileRoutesById {
   '/_authenticated/facebook-messenger': typeof AuthenticatedFacebookMessengerRoute
   '/_authenticated/facebook-metricas': typeof AuthenticatedFacebookMetricasRoute
   '/_authenticated/ganhe-conosco': typeof AuthenticatedGanheConoscoRoute
+  '/_authenticated/google-negocio-avaliacoes': typeof AuthenticatedGoogleNegocioAvaliacoesRoute
+  '/_authenticated/google-negocio-configuracoes': typeof AuthenticatedGoogleNegocioConfiguracoesRoute
+  '/_authenticated/google-negocio-metricas': typeof AuthenticatedGoogleNegocioMetricasRoute
+  '/_authenticated/google-negocio-publicar': typeof AuthenticatedGoogleNegocioPublicarRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
   '/_authenticated/ia-audio': typeof AuthenticatedIaAudioRoute
   '/_authenticated/instagram-comentarios': typeof AuthenticatedInstagramComentariosRoute
@@ -546,11 +631,16 @@ export interface FileRoutesById {
   '/_authenticated/whatsapp-grupos': typeof AuthenticatedWhatsappGruposRoute
   '/_authenticated/whatsapp-numeros': typeof AuthenticatedWhatsappNumerosRoute
   '/_authenticated/whatsapp-templates': typeof AuthenticatedWhatsappTemplatesRoute
+  '/_authenticated/youtube-comentarios': typeof AuthenticatedYoutubeComentariosRoute
+  '/_authenticated/youtube-configuracoes': typeof AuthenticatedYoutubeConfiguracoesRoute
+  '/_authenticated/youtube-metricas': typeof AuthenticatedYoutubeMetricasRoute
+  '/_authenticated/youtube-publicar': typeof AuthenticatedYoutubePublicarRoute
   '/ata/$code': typeof AtaCodeRoute
   '/reuniao/$code': typeof ReuniaoCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/transcript': typeof ApiPublicTranscriptRoute
   '/api/public/cron/whatsapp-disparos': typeof ApiPublicCronWhatsappDisparosRoute
+  '/api/public/google-redes/callback': typeof ApiPublicGoogleRedesCallbackRoute
   '/api/public/google/callback': typeof ApiPublicGoogleCallbackRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/webhooks/facebook': typeof ApiPublicWebhooksFacebookRoute
@@ -583,6 +673,10 @@ export interface FileRouteTypes {
     | '/facebook-messenger'
     | '/facebook-metricas'
     | '/ganhe-conosco'
+    | '/google-negocio-avaliacoes'
+    | '/google-negocio-configuracoes'
+    | '/google-negocio-metricas'
+    | '/google-negocio-publicar'
     | '/historico'
     | '/ia-audio'
     | '/instagram-comentarios'
@@ -606,11 +700,16 @@ export interface FileRouteTypes {
     | '/whatsapp-grupos'
     | '/whatsapp-numeros'
     | '/whatsapp-templates'
+    | '/youtube-comentarios'
+    | '/youtube-configuracoes'
+    | '/youtube-metricas'
+    | '/youtube-publicar'
     | '/ata/$code'
     | '/reuniao/$code'
     | '/.lovable/oauth/consent'
     | '/api/public/transcript'
     | '/api/public/cron/whatsapp-disparos'
+    | '/api/public/google-redes/callback'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
     | '/api/public/webhooks/facebook'
@@ -641,6 +740,10 @@ export interface FileRouteTypes {
     | '/facebook-messenger'
     | '/facebook-metricas'
     | '/ganhe-conosco'
+    | '/google-negocio-avaliacoes'
+    | '/google-negocio-configuracoes'
+    | '/google-negocio-metricas'
+    | '/google-negocio-publicar'
     | '/historico'
     | '/ia-audio'
     | '/instagram-comentarios'
@@ -664,11 +767,16 @@ export interface FileRouteTypes {
     | '/whatsapp-grupos'
     | '/whatsapp-numeros'
     | '/whatsapp-templates'
+    | '/youtube-comentarios'
+    | '/youtube-configuracoes'
+    | '/youtube-metricas'
+    | '/youtube-publicar'
     | '/ata/$code'
     | '/reuniao/$code'
     | '/.lovable/oauth/consent'
     | '/api/public/transcript'
     | '/api/public/cron/whatsapp-disparos'
+    | '/api/public/google-redes/callback'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
     | '/api/public/webhooks/facebook'
@@ -700,6 +808,10 @@ export interface FileRouteTypes {
     | '/_authenticated/facebook-messenger'
     | '/_authenticated/facebook-metricas'
     | '/_authenticated/ganhe-conosco'
+    | '/_authenticated/google-negocio-avaliacoes'
+    | '/_authenticated/google-negocio-configuracoes'
+    | '/_authenticated/google-negocio-metricas'
+    | '/_authenticated/google-negocio-publicar'
     | '/_authenticated/historico'
     | '/_authenticated/ia-audio'
     | '/_authenticated/instagram-comentarios'
@@ -723,11 +835,16 @@ export interface FileRouteTypes {
     | '/_authenticated/whatsapp-grupos'
     | '/_authenticated/whatsapp-numeros'
     | '/_authenticated/whatsapp-templates'
+    | '/_authenticated/youtube-comentarios'
+    | '/_authenticated/youtube-configuracoes'
+    | '/_authenticated/youtube-metricas'
+    | '/_authenticated/youtube-publicar'
     | '/ata/$code'
     | '/reuniao/$code'
     | '/.lovable/oauth/consent'
     | '/api/public/transcript'
     | '/api/public/cron/whatsapp-disparos'
+    | '/api/public/google-redes/callback'
     | '/api/public/google/callback'
     | '/api/public/payments/webhook'
     | '/api/public/webhooks/facebook'
@@ -750,6 +867,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicTranscriptRoute: typeof ApiPublicTranscriptRoute
   ApiPublicCronWhatsappDisparosRoute: typeof ApiPublicCronWhatsappDisparosRoute
+  ApiPublicGoogleRedesCallbackRoute: typeof ApiPublicGoogleRedesCallbackRoute
   ApiPublicGoogleCallbackRoute: typeof ApiPublicGoogleCallbackRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiPublicWebhooksFacebookRoute: typeof ApiPublicWebhooksFacebookRoute
@@ -915,6 +1033,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGanheConoscoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/google-negocio-avaliacoes': {
+      id: '/_authenticated/google-negocio-avaliacoes'
+      path: '/google-negocio-avaliacoes'
+      fullPath: '/google-negocio-avaliacoes'
+      preLoaderRoute: typeof AuthenticatedGoogleNegocioAvaliacoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/google-negocio-configuracoes': {
+      id: '/_authenticated/google-negocio-configuracoes'
+      path: '/google-negocio-configuracoes'
+      fullPath: '/google-negocio-configuracoes'
+      preLoaderRoute: typeof AuthenticatedGoogleNegocioConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/google-negocio-metricas': {
+      id: '/_authenticated/google-negocio-metricas'
+      path: '/google-negocio-metricas'
+      fullPath: '/google-negocio-metricas'
+      preLoaderRoute: typeof AuthenticatedGoogleNegocioMetricasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/google-negocio-publicar': {
+      id: '/_authenticated/google-negocio-publicar'
+      path: '/google-negocio-publicar'
+      fullPath: '/google-negocio-publicar'
+      preLoaderRoute: typeof AuthenticatedGoogleNegocioPublicarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/historico': {
       id: '/_authenticated/historico'
       path: '/historico'
@@ -1076,6 +1222,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWhatsappTemplatesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/youtube-comentarios': {
+      id: '/_authenticated/youtube-comentarios'
+      path: '/youtube-comentarios'
+      fullPath: '/youtube-comentarios'
+      preLoaderRoute: typeof AuthenticatedYoutubeComentariosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/youtube-configuracoes': {
+      id: '/_authenticated/youtube-configuracoes'
+      path: '/youtube-configuracoes'
+      fullPath: '/youtube-configuracoes'
+      preLoaderRoute: typeof AuthenticatedYoutubeConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/youtube-metricas': {
+      id: '/_authenticated/youtube-metricas'
+      path: '/youtube-metricas'
+      fullPath: '/youtube-metricas'
+      preLoaderRoute: typeof AuthenticatedYoutubeMetricasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/youtube-publicar': {
+      id: '/_authenticated/youtube-publicar'
+      path: '/youtube-publicar'
+      fullPath: '/youtube-publicar'
+      preLoaderRoute: typeof AuthenticatedYoutubePublicarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/ata/$code': {
       id: '/ata/$code'
       path: '/ata/$code'
@@ -1109,6 +1283,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/cron/whatsapp-disparos'
       fullPath: '/api/public/cron/whatsapp-disparos'
       preLoaderRoute: typeof ApiPublicCronWhatsappDisparosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/google-redes/callback': {
+      id: '/api/public/google-redes/callback'
+      path: '/api/public/google-redes/callback'
+      fullPath: '/api/public/google-redes/callback'
+      preLoaderRoute: typeof ApiPublicGoogleRedesCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/google/callback': {
@@ -1179,6 +1360,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFacebookMessengerRoute: typeof AuthenticatedFacebookMessengerRoute
   AuthenticatedFacebookMetricasRoute: typeof AuthenticatedFacebookMetricasRoute
   AuthenticatedGanheConoscoRoute: typeof AuthenticatedGanheConoscoRoute
+  AuthenticatedGoogleNegocioAvaliacoesRoute: typeof AuthenticatedGoogleNegocioAvaliacoesRoute
+  AuthenticatedGoogleNegocioConfiguracoesRoute: typeof AuthenticatedGoogleNegocioConfiguracoesRoute
+  AuthenticatedGoogleNegocioMetricasRoute: typeof AuthenticatedGoogleNegocioMetricasRoute
+  AuthenticatedGoogleNegocioPublicarRoute: typeof AuthenticatedGoogleNegocioPublicarRoute
   AuthenticatedHistoricoRoute: typeof AuthenticatedHistoricoRoute
   AuthenticatedIaAudioRoute: typeof AuthenticatedIaAudioRoute
   AuthenticatedInstagramComentariosRoute: typeof AuthenticatedInstagramComentariosRoute
@@ -1202,6 +1387,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWhatsappGruposRoute: typeof AuthenticatedWhatsappGruposRoute
   AuthenticatedWhatsappNumerosRoute: typeof AuthenticatedWhatsappNumerosRoute
   AuthenticatedWhatsappTemplatesRoute: typeof AuthenticatedWhatsappTemplatesRoute
+  AuthenticatedYoutubeComentariosRoute: typeof AuthenticatedYoutubeComentariosRoute
+  AuthenticatedYoutubeConfiguracoesRoute: typeof AuthenticatedYoutubeConfiguracoesRoute
+  AuthenticatedYoutubeMetricasRoute: typeof AuthenticatedYoutubeMetricasRoute
+  AuthenticatedYoutubePublicarRoute: typeof AuthenticatedYoutubePublicarRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1221,6 +1410,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFacebookMessengerRoute: AuthenticatedFacebookMessengerRoute,
   AuthenticatedFacebookMetricasRoute: AuthenticatedFacebookMetricasRoute,
   AuthenticatedGanheConoscoRoute: AuthenticatedGanheConoscoRoute,
+  AuthenticatedGoogleNegocioAvaliacoesRoute:
+    AuthenticatedGoogleNegocioAvaliacoesRoute,
+  AuthenticatedGoogleNegocioConfiguracoesRoute:
+    AuthenticatedGoogleNegocioConfiguracoesRoute,
+  AuthenticatedGoogleNegocioMetricasRoute:
+    AuthenticatedGoogleNegocioMetricasRoute,
+  AuthenticatedGoogleNegocioPublicarRoute:
+    AuthenticatedGoogleNegocioPublicarRoute,
   AuthenticatedHistoricoRoute: AuthenticatedHistoricoRoute,
   AuthenticatedIaAudioRoute: AuthenticatedIaAudioRoute,
   AuthenticatedInstagramComentariosRoute:
@@ -1246,6 +1443,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWhatsappGruposRoute: AuthenticatedWhatsappGruposRoute,
   AuthenticatedWhatsappNumerosRoute: AuthenticatedWhatsappNumerosRoute,
   AuthenticatedWhatsappTemplatesRoute: AuthenticatedWhatsappTemplatesRoute,
+  AuthenticatedYoutubeComentariosRoute: AuthenticatedYoutubeComentariosRoute,
+  AuthenticatedYoutubeConfiguracoesRoute:
+    AuthenticatedYoutubeConfiguracoesRoute,
+  AuthenticatedYoutubeMetricasRoute: AuthenticatedYoutubeMetricasRoute,
+  AuthenticatedYoutubePublicarRoute: AuthenticatedYoutubePublicarRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1265,6 +1467,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicTranscriptRoute: ApiPublicTranscriptRoute,
   ApiPublicCronWhatsappDisparosRoute: ApiPublicCronWhatsappDisparosRoute,
+  ApiPublicGoogleRedesCallbackRoute: ApiPublicGoogleRedesCallbackRoute,
   ApiPublicGoogleCallbackRoute: ApiPublicGoogleCallbackRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiPublicWebhooksFacebookRoute: ApiPublicWebhooksFacebookRoute,

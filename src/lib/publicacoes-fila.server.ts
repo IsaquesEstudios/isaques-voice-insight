@@ -2,7 +2,7 @@
 // O banco reserva os destinos de forma justa (docs/migrations/20261223_publicacoes_redes.sql) e só quem tem a reserva grava.
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import {
-  arquivosDisponiveis, erroDoContainer, ErroRede, esperaTentativa, MAX_TENTATIVAS, REENVIAR, type Conteudo, type LinhaDestino,
+  arquivosDisponiveis, erroDoContainer, ErroRede, esperaTentativa, MAX_TENTATIVAS, NOMES_REDE, REENVIAR, type Conteudo, type LinhaDestino,
 } from "./publicacoes-regras";
 import {
   enviarMidias, finalizarPublicacao, juntarCarrossel, limiteInstagram, publicarContainer, situacaoContainer, tokenInstagram,
@@ -20,7 +20,7 @@ export function tabelaAusente(erro: { code?: string } | null) {
   return Boolean(erro && ["42P01", "42883", "PGRST202", "PGRST205"].includes(erro.code ?? ""));
 }
 
-type Campos = Partial<Omit<LinhaDestino, "id" | "user_id">>;
+export type Campos = Partial<Omit<LinhaDestino, "id" | "user_id">>;
 
 /** Grava só se o destino continua no mesmo ponto e com a mesma reserva; cancelado ou assumido por outro, devolve null. */
 async function gravar(d: LinhaDestino, campos: Campos): Promise<LinhaDestino | null> {
@@ -68,7 +68,7 @@ const esperarVaga = (d: LinhaDestino) => parar(d, {
 });
 
 /** Recomeça a entrega dos arquivos, se ainda houver tentativa e arquivo. */
-async function reenviar(d: LinhaDestino, motivo: string) {
+async function reenviar(d: LinhaDestino, motivo: string): Promise<null> {
   if (d.tentativas >= MAX_TENTATIVAS) return falhar(d, motivo);
   if (!arquivosDisponiveis(await lerConteudo(d), d.opcoes)) return falhar(d, `${motivo} ${REENVIAR}`.slice(0, 500));
   return parar(d, { status: "agendado", filhos: [], container_id: null, recebido_em: null, proxima_em: iso(esperaTentativa(d.tentativas)) });
@@ -161,6 +161,10 @@ async function confirmar(d: LinhaDestino): Promise<LinhaDestino | null> {
 }
 
 async function passo(d: LinhaDestino): Promise<LinhaDestino | null> {
+  if (d.rede === "youtube" || d.rede === "google_negocio") {
+    const { passoNegocio, passoYoutube } = await import("./publicacoes-google.server");
+    return (d.rede === "youtube" ? passoYoutube : passoNegocio)(d, { gravar, parar, falhar, reenviar, lerConteudo, urlPublica });
+  }
   if (d.rede !== "instagram") return falhar(d, "Ainda não é possível publicar nesta rede.");
   switch (d.status) {
     case "agendado": return entregar(d);
@@ -184,7 +188,7 @@ export async function avancarDestino(inicial: LinhaDestino): Promise<void> {
     const definitivo = e instanceof ErroRede && e.tipo === "definitivo";
     if (!(e instanceof ErroRede)) console.error("publicacao", ultimo.id, texto(e));
     const naoConfirmado = ultimo.status === "publicando" && desde(ultimo.publicando_em) > 60 * MINUTO;
-    if (naoConfirmado) await falhar(ultimo, "Não foi possível confirmar a publicação. Confira no Instagram se ela já saiu antes de tentar de novo.").catch(() => undefined);
+    if (naoConfirmado) await falhar(ultimo, `Não foi possível confirmar a publicação. Confira no ${NOMES_REDE[ultimo.rede]} se ela já saiu antes de tentar de novo.`).catch(() => undefined);
     else if (definitivo && ultimo.status !== "publicando") await falhar(ultimo, texto(e)).catch(() => undefined);
     else await parar(ultimo, { proxima_em: iso(2 * MINUTO) }).catch(() => undefined);
   }

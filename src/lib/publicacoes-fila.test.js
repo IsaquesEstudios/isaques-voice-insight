@@ -65,7 +65,7 @@ if (pg) {
   mock.module("@/integrations/supabase/external-auth-middleware", () => ({ requireSupabaseAuth: {} }));
   mock.module("@/lib/acesso-middleware", () => ({ requireAcesso: {} }));
   mock.module("./acesso.server", () => ({ automacaoLiberada: async (u) => !semAcesso.has(u) }));
-  mock.module("@/lib/whatsapp-ai.server", () => ({ decryptApiKey: async (t) => t }));
+  mock.module("@/lib/whatsapp-ai.server", () => ({ decryptApiKey: async (t) => t, encryptApiKey: async (t) => t }));
   mock.module("./email-templates/send-email", () => ({ sendTemplateEmail: async (...a) => { emails.push(a); return { sent: true }; } }));
   mock.module("@tanstack/react-start", () => ({
     createMiddleware: () => { const m = { middleware: () => m, server: (f) => ({ verificar: f }) }; return m; },
@@ -82,7 +82,50 @@ if (pg) {
 
 const suite = pg ? describe : describe.skip;
 const originalFetch = globalThis.fetch;
-let fila, api;
+let fila, api, google;
+const CANAL = `UC${"a".repeat(22)}`;
+/** YouTube, Google Meu Negócio e a leitura por faixa dos arquivos guardados. */
+async function googleSimulado(url, init = {}) {
+  const u = new URL(url), cab = new Headers(init.headers), falha = () => google.falhas.shift();
+  if (u.host === "arquivos.test" && cab.has("range")) {
+    const total = guardados.get(u.pathname.slice(1)), [, de, ate] = /bytes=(\d+)-(\d+)/.exec(cab.get("range")), fim = Math.min(Number(ate), total - 1);
+    return new Response(new Uint8Array(fim - de + 1), { status: 206, headers: { "Content-Range": `bytes ${de}-${fim}/${total}` } });
+  }
+  if (u.pathname === "/upload/youtube/v3/videos" && init.method === "POST") {
+    google.aberturas++;
+    if (google.recusa) return Response.json(google.recusa, { status: 403 });
+    const id = `s${google.aberturas}`; google.sessoes[id] = { recebidos: 0, total: Number(cab.get("x-upload-content-length")), corpo: JSON.parse(init.body) };
+    return new Response(null, { headers: { Location: `https://www.googleapis.com/sessao/${id}` } });
+  }
+  if (u.pathname.startsWith("/sessao/")) {
+    const s = google.sessoes[u.pathname.split("/")[2]];
+    if (!s || s.vencida) return new Response(null, { status: 404 });
+    const faixa = /bytes (\d+)-(\d+)\//.exec(cab.get("content-range"));
+    const responder = () => (s.video ? Response.json({ id: s.video }, { status: 201 }) : new Response(null, { status: 308, headers: s.recebidos ? { Range: `bytes=0-${s.recebidos - 1}` } : {} }));
+    if (!faixa) return responder();
+    const f = falha();
+    if (f === "caiu-antes") throw new Error("rede");
+    if (Number(faixa[1]) !== s.recebidos || init.body.length !== faixa[2] - faixa[1] + 1) throw new Error("parte errada");
+    s.recebidos = Number(faixa[2]) + 1;
+    if (s.recebidos === s.total) { s.video = `video${google.videos.length + 1}`; google.videos.push(s.corpo); }
+    if (f === "caiu-depois") throw new Error("rede");
+    if (f === "caiu-e-venceu") { s.vencida = true; throw new Error("rede"); }
+    return responder();
+  }
+  if (u.host === "mybusiness.googleapis.com") {
+    if (init.method === "POST") {
+      const f = falha();
+      if (f === "caiu-antes") throw new Error("rede");
+      if (f === "recusa") return Response.json({ error: { message: "foto pequena" } }, { status: 400 });
+      const p = { name: `accounts/5/locations/777/localPosts/${google.posts.length + 1}`, createTime: new Date().toISOString(), ...JSON.parse(init.body) }; google.posts.push(p);
+      if (f === "caiu-depois") throw new Error("rede");
+      return Response.json({ ...p, state: google.estado });
+    }
+    if (u.pathname.endsWith("/localPosts")) return Response.json({ localPosts: google.posts.map((p) => ({ ...p, state: google.estado })) });
+    return Response.json({ ...google.posts.find((p) => u.pathname.endsWith(p.name)), state: google.estado, searchUrl: "https://g.test/p" });
+  }
+  return null;
+}
 const um = async (sql, ps) => texto((await db.query(sql, ps)).rows)[0];
 const todos = async (sql, ps) => texto((await db.query(sql, ps)).rows);
 const destinos = () => todos("select * from publicacao_destinos order by conta_id, agendado_para");
@@ -113,9 +156,14 @@ suite("fila de publicações por conta", () => {
     const sql = readFileSync(new URL("../../docs/migrations/20261223_publicacoes_redes.sql", import.meta.url), "utf8");
     await db.exec(sql);
     await db.exec(sql); // repetir não pode quebrar nem duplicar
+    const google = readFileSync(new URL("../../docs/migrations/20270101_youtube_google_negocio.sql", import.meta.url), "utf8");
+    await db.exec(google);
+    await db.exec(google);
     fila = await import("./publicacoes-fila.server");
     api = await import("./instagram-publicacoes.functions");
     globalThis.fetch = async (url, init) => {
+      const doGoogle = await googleSimulado(url, init);
+      if (doGoogle) return doGoogle;
       const u = new URL(url), corpo = init.body ? JSON.parse(init.body) : null, partes = u.pathname.split("/").slice(2);
       if (u.host !== "graph.facebook.com") throw new Error(`Chamada externa inesperada: ${url}`);
       if (u.search.includes("access_token")) throw new Error("token no endereço");
@@ -143,9 +191,10 @@ suite("fila de publicações por conta", () => {
   });
   afterAll(async () => { globalThis.fetch = originalFetch; await db.close(); });
   beforeEach(async () => {
-    await db.exec(`delete from publicacoes; delete from publicacao_arquivos; delete from instagram_conexoes; delete from facebook_conexoes; delete from tiktok_conexoes; delete from redes_contas;
+    await db.exec(`delete from publicacoes; delete from publicacao_arquivos; delete from instagram_conexoes; delete from facebook_conexoes; delete from tiktok_conexoes; delete from google_redes_conexoes; delete from redes_contas;
       insert into instagram_conexoes (user_id, ig_id, username, token_ciphertext) values ('${A}', '1001', 'loja', 'tok'), ('${A}', '1002', 'filial', 'tok'), ('${B}', '2001', 'outra', 'tok'), ('${C}', '3001', 'terceira', 'tok');`);
     meta = { seq: 0, uso: {}, containers: {}, publicadas: [], falhaEntrega: {}, falhaPublicar: {}, estado: "FINISHED" };
+    google = { sessoes: {}, videos: [], posts: [], falhas: [], estado: "LIVE", aberturas: 0 };
     guardados = new Map(); emails = []; semAcesso = new Set(); falhaStorage = false;
     contexto = { userId: A, isOwner: true, memberPermissions: null };
   });
@@ -418,5 +467,113 @@ suite("fila de publicações por conta", () => {
     await db.query("begin"); await db.query("delete from auth.users where id = $1", [A]);
     expect((await destinos()).map((d) => d.conta_id)).toEqual(["2001"]);
     await db.query("rollback");
+  });
+
+  const conectarGoogle = (servico, conta, dados = {}) => db.query(`insert into google_redes_conexoes (user_id, servico, access_ciphertext, refresh_ciphertext, expires_at, conta_id, conta_nome, conta_dados)
+    values ($1, $2, 't', 'r', now() + interval '30 days', $3, 'Nome', $4)`, [A, servico, conta, JSON.stringify(dados)]);
+  const contasDe = (rede) => todos("select conta_id, ativa from redes_contas where rede = $1 order by conta_id", [rede]);
+  const MB = 1024 * 1024;
+  const salvarVideo = async (extra = {}, tamanho = 20 * MB) => {
+    const caminho = await subir("VIDEO"); guardados.set(caminho, tamanho);
+    return salvar([destino(CANAL, { rede: "youtube", tipo: "VIDEO", legenda: "desc", opcoes: { youtube: { titulo: "Aula", visibilidade: "public", infantil: false } }, ...extra })], [{ tipo: "VIDEO", caminho }]);
+  };
+  const salvarNegocio = async (extra = {}, midias) => salvar([destino("777", { rede: "google_negocio", tipo: "NOVIDADE", legenda: "Novidade", opcoes: { negocio: {} }, ...extra })], midias);
+
+  test("conexões do Google: sem empresa não cria conta; trocar encerra os agendamentos; apagar desativa", async () => {
+    await conectarGoogle("google_negocio", null);
+    expect(await contasDe("google_negocio")).toEqual([]);
+    await db.query("update google_redes_conexoes set conta_id = '777', conta_dados = '{\"contaPai\":\"accounts/5\"}'");
+    await salvarNegocio({ agendadoPara: daqui(60) });
+    await db.query("update google_redes_conexoes set conta_id = '888'");
+    expect(await contasDe("google_negocio")).toEqual([{ conta_id: "777", ativa: false }, { conta_id: "888", ativa: true }]);
+    expect((await destinos())[0]).toMatchObject({ status: "erro", erro: expect.stringContaining("desconectada") });
+    await db.query("delete from google_redes_conexoes");
+    expect((await contasDe("google_negocio")).every((c) => !c.ativa)).toBe(true);
+    await expect(salvarNegocio()).rejects.toThrow("não está conectada");
+  });
+
+  test("YouTube: envia em partes, publica uma vez e apaga o arquivo", async () => {
+    await conectarGoogle("youtube", CANAL);
+    await salvarVideo();
+    expect((await destinos())[0]).toMatchObject({ status: "publicado", media_id: "video1", permalink: "https://youtu.be/video1" });
+    expect(google.videos).toEqual([{ snippet: { title: "Aula", description: "desc", categoryId: "22" }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }]);
+    expect(guardados.size).toBe(0);
+  });
+
+  test("YouTube agendado não sai antes da hora", async () => {
+    await conectarGoogle("youtube", CANAL);
+    await salvarVideo({ agendadoPara: daqui(10) }); await rodada();
+    expect([google.aberturas, (await destinos())[0].status]).toEqual([0, "agendado"]);
+    await passar(11); await rodada();
+    expect(google.videos).toHaveLength(1);
+  });
+
+  test("YouTube: queda no meio continua da parte confirmada", async () => {
+    await conectarGoogle("youtube", CANAL); google.falhas = [null, "caiu-antes"];
+    await salvarVideo();
+    expect([(await destinos())[0].status, google.sessoes.s1.recebidos, guardados.size]).toEqual(["processando", 8 * MB, 1]);
+    await passar(2); await rodada();
+    expect([(await destinos())[0].status, google.aberturas, google.videos.length]).toEqual(["publicado", 1, 1]);
+  });
+
+  test("YouTube: resposta perdida no fim não publica de novo", async () => {
+    await conectarGoogle("youtube", CANAL); google.falhas = ["caiu-depois"];
+    await salvarVideo({}, MB);
+    expect((await destinos())[0].status).toBe("publicando");
+    await passar(2); await rodada();
+    expect([(await destinos())[0].status, google.videos.length, google.aberturas]).toEqual(["publicado", 1, 1]);
+  });
+
+  test("YouTube: sem como confirmar, pede para conferir em vez de reenviar", async () => {
+    await conectarGoogle("youtube", CANAL); google.falhas = ["caiu-e-venceu"];
+    await salvarVideo({}, MB); await passar(2); await rodada(); await passar(20); await rodada();
+    expect((await destinos())[0]).toMatchObject({ status: "erro", erro: expect.stringContaining("Confira no YouTube") });
+    expect(google.aberturas).toBe(1);
+  });
+
+  test("YouTube: limite do dia vira aviso, sem repetir; o Instagram segue", async () => {
+    await conectarGoogle("youtube", CANAL); google.recusa = { error: { errors: [{ reason: "quotaExceeded" }] } };
+    await salvarVideo({}, MB); await salvar([destino("1001")]); await passar(30); await rodada();
+    expect((await todos("select erro from publicacao_destinos where rede = 'youtube'"))[0].erro).toContain("volta amanhã");
+    expect([google.aberturas, saiu("1001")]).toEqual([1, 1]);
+  });
+
+  test("Google Meu Negócio: publica, e a foto espera a análise do Google", async () => {
+    await conectarGoogle("google_negocio", "777", { contaPai: "accounts/5" }); google.estado = "PROCESSING";
+    await salvarNegocio({}, await foto());
+    expect([(await destinos())[0].status, guardados.size]).toEqual(["publicando", 1]);
+    google.estado = "LIVE"; await passar(2); await rodada();
+    expect((await destinos())[0]).toMatchObject({ status: "publicado", permalink: "https://g.test/p" });
+    expect([google.posts.length, guardados.size]).toEqual([1, 0]);
+  });
+
+  test("Google Meu Negócio: resposta perdida reconhece a publicação; se não achar, pede para conferir", async () => {
+    await conectarGoogle("google_negocio", "777", { contaPai: "accounts/5" }); google.falhas = ["caiu-depois"];
+    await salvarNegocio({}, []); await passar(2); await rodada();
+    expect([(await destinos())[0].status, google.posts.length]).toEqual(["publicado", 1]);
+    google.falhas = ["caiu-antes"]; await salvarNegocio({ legenda: "Outra" }, []); await passar(5); await rodada();
+    expect((await todos("select erro from publicacao_destinos where legenda = 'Outra'"))[0].erro).toContain("Confira no Google");
+    expect(google.posts).toHaveLength(1);
+  });
+
+  test("Google Meu Negócio: recusa mostra o motivo e agendada espera a hora", async () => {
+    await conectarGoogle("google_negocio", "777", { contaPai: "accounts/5" });
+    await salvarNegocio({ agendadoPara: daqui(10) }, []); await rodada();
+    expect(google.posts).toHaveLength(0);
+    google.estado = "REJECTED"; await passar(11); await rodada();
+    expect((await destinos())[0].erro).toContain("recusou");
+    google.falhas = ["recusa"]; await salvarNegocio({ legenda: "b" }, []);
+    expect((await todos("select erro from publicacao_destinos where legenda = 'b'"))[0].erro).toContain("foto pequena");
+  });
+
+  test("quem só publica no YouTube não publica, cancela nem repete no Instagram", async () => {
+    await salvar([destino("1001", { agendadoPara: daqui(60) })]);
+    const [d] = await destinos();
+    contexto = { userId: A, isOwner: false, memberPermissions: ["youtube.publicar"] };
+    const midias = await foto();
+    await expect(salvar([destino("1001")], midias)).rejects.toThrow("permissão");
+    await expect(api.excluirPostagemInstagram({ data: { id: d.id } })).rejects.toThrow("permissão");
+    await db.query("update publicacao_destinos set status = 'erro', erro = 'x'");
+    await expect(api.repetirPostagemInstagram({ data: { id: d.id } })).rejects.toThrow("permissão");
   });
 });

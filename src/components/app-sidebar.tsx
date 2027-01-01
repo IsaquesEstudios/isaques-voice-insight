@@ -40,6 +40,8 @@ import {
   Mail,
   Instagram,
   Facebook,
+  Store,
+  Youtube,
   MessageSquare,
   Layers3,
   Share2,
@@ -165,6 +167,8 @@ const groups: NavGroup[] = [
     label: "Em breve",
     icon: Rocket,
     items: [
+      { title: "YouTube", url: "/youtube-metricas", icon: Youtube, activePaths: ["/youtube-metricas", "/youtube-comentarios", "/youtube-publicar", "/youtube-configuracoes"] },
+      { title: "Google Meu Negócio", url: "/google-negocio-metricas", icon: Store, activePaths: ["/google-negocio-metricas", "/google-negocio-avaliacoes", "/google-negocio-publicar", "/google-negocio-configuracoes"] },
       { title: "Ligação", url: "/ligacao", icon: PhoneCall },
       { title: "Recepcionista IA", url: "/atendente-ia", icon: Bot },
       { title: "Campanhas de ligação", url: "/campanhas", icon: Megaphone },

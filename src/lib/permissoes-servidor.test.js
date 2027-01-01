@@ -25,7 +25,7 @@ test("nenhuma função fica sem conferência de permissão", () => {
       const nome = trecho.match(/^(\w+) = createServerFn/)?.[1];
       if (!nome || livres?.includes(nome)) continue;
       const guarda = trecho.split(".handler(")[0].match(/middleware\(\[(\w+)/)?.[1] ?? "";
-      if (!/^(exigirPagina|exigirPaginaSemAssinatura|require(Publicacoes|Facebook\w*|Marketing|DonoMarketing))$/.test(guarda)) abertas.push(`${arquivo}: ${nome}`);
+      if (!/^(exigirPagina|exigirPaginaSemAssinatura|require(Publicacoes|PublicacoesRedes|Facebook\w*|Marketing|DonoMarketing))$/.test(guarda)) abertas.push(`${arquivo}: ${nome}`);
     }
   }
   expect(abertas).toEqual([]);

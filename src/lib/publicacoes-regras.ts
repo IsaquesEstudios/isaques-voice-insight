@@ -1,15 +1,16 @@
 // Regras da fila de publicações que valem para qualquer rede. Módulo puro, usado pelo servidor e pelos testes.
 import type { MidiaPostagem, OpcoesPostagem, TipoPostagem } from "./instagram-publicacoes";
+import type { OpcoesNegocio, OpcoesYoutube, TipoNegocio } from "./publicacoes-google";
 
-export type Rede = "instagram" | "facebook" | "tiktok";
+export type Rede = "instagram" | "facebook" | "tiktok" | "youtube" | "google_negocio";
 /** Redes em que já é possível publicar; o banco aceita as demais, que entram quando tiverem envio próprio. */
-export const REDES_PUBLICACAO: readonly Rede[] = ["instagram"];
-export const NOMES_REDE: Record<Rede, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+export const REDES_PUBLICACAO: readonly Rede[] = ["instagram", "youtube", "google_negocio"];
+export const NOMES_REDE: Record<Rede, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", google_negocio: "Google Meu Negócio" };
 
 export type StatusDestino = "agendado" | "preparando" | "processando" | "pronto" | "publicando" | "publicado" | "vencido" | "erro";
 export type LinhaDestino = {
-  id: string; publicacao_id: string; user_id: string; rede: Rede; conta_id: string; tipo: TipoPostagem; legenda: string;
-  opcoes: OpcoesPostagem; agendado_para: string; status: StatusDestino; filhos: string[]; container_id: string | null;
+  id: string; publicacao_id: string; user_id: string; rede: Rede; conta_id: string; tipo: TipoPostagem | "VIDEO" | TipoNegocio; legenda: string;
+  opcoes: OpcoesPostagem & { youtube?: OpcoesYoutube; negocio?: OpcoesNegocio }; agendado_para: string; status: StatusDestino; filhos: string[]; container_id: string | null;
   preparado_em: string | null; recebido_em: string | null; publicando_em: string | null; tentativas: number; proxima_em: string | null;
   reserva: string | null; reservado_ate: string | null; erro: string | null; aviso: string | null; media_id: string | null;
   permalink: string | null; publicado_em: string | null; criado_em: string; atualizado_em: string;

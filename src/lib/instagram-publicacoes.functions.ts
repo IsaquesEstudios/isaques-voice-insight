@@ -1,16 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requirePublicacoes } from "@/lib/permissao-middleware";
-import { LIMITES_POSTAGEM, normalizarPostagem, type EntradaPostagem, type MidiaPostagem, type TipoMidia } from "./instagram-publicacoes";
+import { podePublicarNa, requirePublicacoes, requirePublicacoesRedes } from "@/lib/permissao-middleware";
+import { LIMITES_POSTAGEM, normalizarPostagem, type EntradaPostagem, type MidiaPostagem, type OpcoesPostagem, type TipoMidia, type TipoPostagem } from "./instagram-publicacoes";
+import { normalizarNegocio, normalizarYoutube, type EntradaNegocio, type EntradaYoutube } from "./publicacoes-google";
+import { validaServico } from "./redes-google-regras";
 import { arquivosDe, NOMES_REDE, planoRepeticao, REDES_PUBLICACAO, REENVIAR, statusParaTela, type Conteudo, type LinhaDestino, type Rede } from "./publicacoes-regras";
 
 type Conta = { igId: string };
-type DestinoEntrada = Omit<EntradaPostagem, "midias"> & { rede: Rede; contaId: string };
+type DestinoEntrada = { contaId: string } & (
+  | (Omit<EntradaPostagem, "midias"> & { rede: "instagram" })
+  | (Omit<EntradaYoutube, "midias"> & { rede: "youtube" })
+  | (Omit<EntradaNegocio, "midias"> & { rede: "google_negocio" }));
 const DESTINOS = "publicacao_destinos";
 const PASTA = "agendadas";
 const NAO_ATIVADO = "O agendamento de publicações ainda não foi ativado no banco de dados.";
 
 const validaIg = (id: unknown) => {
   if (!/^\d{3,30}$/.test(String(id ?? ""))) throw new Error("Conecte o Instagram novamente.");
+  return String(id);
+};
+const validaConta = (rede: Rede, id: unknown) => {
+  if (rede === "instagram") return validaIg(id);
+  if (!(rede === "youtube" ? /^UC[\w-]{22}$/ : /^\d{3,40}$/).test(String(id ?? ""))) throw new Error(`Conecte o ${NOMES_REDE[rede]} novamente.`);
   return String(id);
 };
 const validaId = (i: { id: string }) => {
@@ -25,10 +35,12 @@ function validaPublicacao(i: { midias: MidiaPostagem[]; destinos: DestinoEntrada
   const vistos = new Set<string>();
   const destinos = i.destinos.map((d) => {
     if (!REDES_PUBLICACAO.includes(d?.rede)) throw new Error(`Ainda não é possível publicar no ${NOMES_REDE[d?.rede] ?? "destino escolhido"} por aqui.`);
-    const contaId = validaIg(d.contaId);
+    const contaId = validaConta(d.rede, d.contaId);
     if (vistos.has(`${d.rede}:${contaId}`)) throw new Error("A mesma conta foi escolhida mais de uma vez.");
     vistos.add(`${d.rede}:${contaId}`);
-    return { rede: d.rede, contaId, ...normalizarPostagem({ ...d, midias: i.midias }) };
+    const midias = i.midias ?? [];
+    const postagem = d.rede === "youtube" ? normalizarYoutube({ ...d, midias }) : d.rede === "google_negocio" ? normalizarNegocio({ ...d, midias }) : normalizarPostagem({ ...d, midias });
+    return { rede: d.rede as Rede, contaId, ...postagem };
   });
   return { midias: destinos[0]?.midias ?? [], destinos };
 }
@@ -55,7 +67,7 @@ async function conferirArquivos(userId: string, midias: MidiaPostagem[], caminho
 async function criar(userId: string, dados: ReturnType<typeof validaPublicacao>) {
   const { chatDb } = await import("@/integrations/supabase/chat-db.server");
   const fila = await import("./publicacoes-fila.server");
-  const arquivos = arquivosDe(dados.midias, dados.destinos.map((d) => d.opcoes));
+  const arquivos = arquivosDe(dados.midias, dados.destinos.map((d) => d.opcoes as OpcoesPostagem));
   await conferirArquivos(userId, dados.midias, arquivos);
   const { data: id, error } = await chatDb.rpc("publicacao_criar", {
     p_user: userId, p_midias: dados.midias, p_arquivos: arquivos,
@@ -78,9 +90,12 @@ async function criar(userId: string, dados: ReturnType<typeof validaPublicacao>)
 
 /** Uma publicação para várias contas; cada conta com formato, legenda, opções e horário próprios. */
 export const salvarPublicacaoRedes = createServerFn({ method: "POST" })
-  .middleware([requirePublicacoes])
+  .middleware([requirePublicacoesRedes])
   .inputValidator(validaPublicacao)
-  .handler(({ data, context }) => criar(String(context.userId), data));
+  .handler(({ data, context }) => {
+    for (const d of data.destinos) podePublicarNa(d.rede, context);
+    return criar(String(context.userId), data);
+  });
 
 /** Atalho da tela atual: uma conta do Instagram por vez. */
 export const salvarPostagemInstagram = createServerFn({ method: "POST" })
@@ -132,31 +147,56 @@ export const painelPostagensInstagram = createServerFn({ method: "POST" })
       .eq("user_id", userId).eq("rede", "instagram").eq("conta_id", data.igId).order("agendado_para", { ascending: false }).limit(60);
     if (error) return { limite, postagens: [], ativacaoPendente: fila.tabelaAusente(error), falha: !fila.tabelaAusente(error) };
     const postagens = ((linhas ?? []) as unknown as (LinhaDestino & { publicacoes: { midias: MidiaPostagem[] } | null })[]).map((p) => ({
-      id: p.id, tipo: p.tipo, legenda: p.legenda, itens: p.publicacoes?.midias.length ?? 0, colaboradores: p.opcoes.colaboradores ?? [],
+      id: p.id, tipo: p.tipo as TipoPostagem, legenda: p.legenda, itens: p.publicacoes?.midias.length ?? 0, colaboradores: p.opcoes.colaboradores ?? [],
       agendadoPara: p.agendado_para, status: statusParaTela(p.status, p.agendado_para), erro: p.erro, aviso: p.aviso, permalink: p.permalink, publicadoEm: p.publicado_em,
     }));
     return { limite, postagens, ativacaoPendente: false, falha: false };
   });
 
+/** Publicações da conta conectada no YouTube ou no Google Meu Negócio; também avança as que estão em andamento. */
+export const painelPublicacoesGoogle = createServerFn({ method: "POST" })
+  .middleware([requirePublicacoesRedes])
+  .inputValidator(validaServico)
+  .handler(async ({ data, context }) => {
+    podePublicarNa(data.servico, context);
+    const { chatDb } = await import("@/integrations/supabase/chat-db.server");
+    const fila = await import("./publicacoes-fila.server");
+    const userId = String(context.userId);
+    const { data: conta } = await chatDb.from("redes_contas").select("conta_id").eq("user_id", userId).eq("rede", data.servico).eq("ativa", true).maybeSingle();
+    const contaId = (conta as { conta_id?: string } | null)?.conta_id;
+    if (!contaId) return { postagens: [], falha: false };
+    await fila.processarPublicacoes({ userId, rede: data.servico, contaId }, 1).catch(() => undefined);
+    const { data: linhas, error } = await chatDb.from(DESTINOS).select("id, tipo, legenda, opcoes, agendado_para, status, erro, aviso, permalink")
+      .eq("user_id", userId).eq("rede", data.servico).eq("conta_id", contaId).order("agendado_para", { ascending: false }).limit(40);
+    const postagens = ((linhas ?? []) as unknown as LinhaDestino[]).map((p) => ({
+      id: p.id, tipo: p.tipo, titulo: p.opcoes.youtube?.titulo ?? p.opcoes.negocio?.evento?.titulo ?? p.legenda.slice(0, 120),
+      agendadoPara: p.agendado_para, status: statusParaTela(p.status, p.agendado_para), erro: p.erro, aviso: p.aviso, permalink: p.permalink,
+    }));
+    return { postagens, falha: Boolean(error) };
+  });
+
 /** Cancela ou remove do histórico só este destino; as outras contas da mesma publicação seguem. */
 export const excluirPostagemInstagram = createServerFn({ method: "POST" })
-  .middleware([requirePublicacoes])
+  .middleware([requirePublicacoesRedes])
   .inputValidator(validaId)
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
     const { excluirArquivosLiberados } = await import("./publicacoes-fila.server");
+    const { data: alvo } = await chatDb.from(DESTINOS).select("rede").eq("id", data.id).eq("user_id", String(context.userId)).maybeSingle();
+    if (!alvo) throw new Error("Publicação não encontrada.");
+    podePublicarNa((alvo as unknown as { rede: Rede }).rede, context);
     // Até "pronto" nada foi publicado, e quem estiver processando perde a vez ao não achar a linha.
     const { data: removidas, error } = await chatDb.from(DESTINOS).delete().eq("id", data.id).eq("user_id", String(context.userId))
       .in("status", ["agendado", "preparando", "processando", "pronto", "erro", "vencido", "publicado"]).select("id");
     if (error) throw new Error("Não foi possível cancelar a publicação. Tente novamente.");
-    if (!removidas?.length) throw new Error("Esta publicação já está saindo no Instagram e não pode ser cancelada.");
+    if (!removidas?.length) throw new Error("Esta publicação já está saindo e não pode ser cancelada.");
     await excluirArquivosLiberados().catch(() => 0);
     return { ok: true };
   });
 
 /** Tenta de novo (ou confirma uma que passou do horário) só neste destino. */
 export const repetirPostagemInstagram = createServerFn({ method: "POST" })
-  .middleware([requirePublicacoes])
+  .middleware([requirePublicacoesRedes])
   .inputValidator(validaId)
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
@@ -164,6 +204,7 @@ export const repetirPostagemInstagram = createServerFn({ method: "POST" })
     const { data: linha } = await chatDb.from(DESTINOS).select("*").eq("id", data.id).eq("user_id", userId).in("status", ["erro", "vencido"]).maybeSingle();
     if (!linha) throw new Error("Publicação não encontrada.");
     const d = linha as unknown as LinhaDestino;
+    podePublicarNa(d.rede, context);
     const { data: conta } = await chatDb.from("redes_contas").select("ativa").eq("user_id", userId).eq("rede", d.rede).eq("conta_id", d.conta_id).maybeSingle();
     if (!(conta as { ativa?: boolean } | null)?.ativa) throw new Error("Esta conta não está conectada. Conecte novamente em Configurações.");
     const { data: conteudo } = await chatDb.from("publicacoes").select("midias, arquivos_liberados_em").eq("id", d.publicacao_id).eq("user_id", userId).maybeSingle();
@@ -180,7 +221,7 @@ export const repetirPostagemInstagram = createServerFn({ method: "POST" })
 
 /** Endereço temporário para enviar um arquivo que fica guardado só até a rede receber. */
 export const prepararArquivoPostagem = createServerFn({ method: "POST" })
-  .middleware([requirePublicacoes])
+  .middleware([requirePublicacoesRedes])
   .inputValidator((i: { nome: string; tipo: TipoMidia }) => {
     const ext = (i?.nome ?? "").split(".").pop()?.toLowerCase() ?? "";
     const ok = i?.tipo === "IMAGE" ? ["jpg", "jpeg"].includes(ext) : i?.tipo === "VIDEO" && ["mp4", "mov"].includes(ext);
@@ -203,7 +244,7 @@ export const prepararArquivoPostagem = createServerFn({ method: "POST" })
 
 /** Descarta um envio que não virou publicação; arquivo em uso nunca é apagado por aqui. */
 export const descartarArquivoPostagem = createServerFn({ method: "POST" })
-  .middleware([requirePublicacoes])
+  .middleware([requirePublicacoesRedes])
   .inputValidator((i: { caminho: string }) => ({ caminho: String(i?.caminho ?? "").slice(0, 300) }))
   .handler(async ({ data, context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");

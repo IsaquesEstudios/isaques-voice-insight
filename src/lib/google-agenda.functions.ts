@@ -31,9 +31,11 @@ export const desconectarGoogle = createServerFn({ method: "POST" })
   .middleware([exigirPagina("/chaves-api")])
   .handler(async ({ context }) => {
     const { chatDb } = await import("@/integrations/supabase/chat-db.server");
-    const { data } = await chatDb.from("google_calendar_conexoes").select("refresh_token, access_token").eq("user_id", context.userId).maybeSingle();
+    const { data } = await chatDb.from("google_calendar_conexoes").select("refresh_token, access_token, email_google").eq("user_id", context.userId).maybeSingle();
     const tk = data?.refresh_token || data?.access_token;
-    if (tk) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(tk)}`, { method: "POST" }).catch(() => {});
     await chatDb.from("google_calendar_conexoes").delete().eq("user_id", context.userId);
+    // Retirar a permissão vale para o aplicativo inteiro: não pode derrubar o YouTube ou o Google Meu Negócio da mesma conta Google.
+    const { revogarSeLivre } = await import("./redes-google-conexao.server");
+    await revogarSeLivre((data?.email_google as string | null) ?? null, tk ?? null).catch(() => false);
     return { ok: true };
   });

@@ -1,7 +1,7 @@
 // Conversa com a Meta para publicar no Instagram. A ordem dos passos e as tentativas ficam em publicacoes-fila.server.ts.
 import { chatDb } from "@/integrations/supabase/chat-db.server";
 import { decryptApiKey } from "@/lib/whatsapp-ai.server";
-import { corpoCarrossel, corpoMidia, situacaoLimite, type MidiaPostagem } from "./instagram-publicacoes";
+import { corpoCarrossel, corpoMidia, situacaoLimite, type MidiaPostagem, type TipoPostagem } from "./instagram-publicacoes";
 import { classificarErroMeta, ErroRede, type LinhaDestino } from "./publicacoes-regras";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
@@ -45,13 +45,13 @@ export async function enviarMidias(d: LinhaDestino, midias: { midia: MidiaPostag
   const ids: string[] = [];
   for (let i = 0; i < midias.length; i += 5) {
     ids.push(...await Promise.all(midias.slice(i, i + 5).map(async ({ midia, url }) =>
-      (await graph<{ id: string }>(`/${d.conta_id}/media`, token, corpoMidia(d, midia, url, capaUrl))).id)));
+      (await graph<{ id: string }>(`/${d.conta_id}/media`, token, corpoMidia({ ...d, tipo: d.tipo as TipoPostagem }, midia, url, capaUrl))).id)));
   }
   return ids;
 }
 
 export async function juntarCarrossel(d: LinhaDestino, token: string) {
-  return (await graph<{ id: string }>(`/${d.conta_id}/media`, token, corpoCarrossel(d, d.filhos))).id;
+  return (await graph<{ id: string }>(`/${d.conta_id}/media`, token, corpoCarrossel({ ...d, tipo: d.tipo as TipoPostagem }, d.filhos))).id;
 }
 
 export async function situacaoContainer(id: string, token: string) {
